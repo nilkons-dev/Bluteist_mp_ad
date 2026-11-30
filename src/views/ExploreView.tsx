@@ -174,3 +174,40 @@ export function ExploreView() {
     </div>
   );
 }
+
+/**
+ * Browse-all tiles for the phone's Search page: every category of the region as a solid colour tile, with no
+ * artwork to fetch (the Explore page's sleeves load a cover per card; here the grid appears at once).
+ */
+export function MoodTiles({ limit = 40 }: { limit?: number }) {
+  const [moods, setMoods] = useState<MoodEntry[]>(moodCache?.moods ?? FALLBACK_MOODS);
+  const setQuery = useUI((s) => s.setSearchQuery);
+  const navigate = useUI((s) => s.navigate);
+  useEffect(() => {
+    let alive = true;
+    void loadMoods().then((m) => {
+      if (alive) setMoods(m);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return (
+    <div className="m-mood-grid">
+      {moods.slice(0, limit).map((m) => (
+        <button
+          key={`${m.title}-${m.params ?? ""}`}
+          className="m-mood m-tap"
+          style={tone(m.color ?? "#5b4bd6")}
+          onClick={() => {
+            if (m.params && m.browseId === MOOD_BROWSE_ID) return navigate({ name: "mood", param: m.params });
+            setQuery(m.title);
+            navigate({ name: "search" });
+          }}
+        >
+          <span>{m.title}</span>
+        </button>
+      ))}
+    </div>
+  );
+}

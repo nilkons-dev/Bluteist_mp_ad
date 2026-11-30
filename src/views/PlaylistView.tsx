@@ -260,7 +260,7 @@ function PlaylistTrackRow({
     >
       {isCurrent && <PlayingLight thumb={track.thumb} />}
       {/* The playlist's own running order: numbered rows, play on hover. */}
-      <div data-ghost-hide className="w-7 shrink-0 grid place-items-center text-[13px] text-ink-faint tabular-nums">
+      <div data-ghost-hide className="tl-idx w-7 shrink-0 grid place-items-center text-[13px] text-ink-faint tabular-nums">
         {isCurrent && playing ? (
           <EqBars />
         ) : (
@@ -291,7 +291,7 @@ function PlaylistTrackRow({
       </div>
       <div
         data-ghost-hide
-        className="w-[88px] shrink-0 flex items-center justify-end gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity"
+        className="tl-actions w-[88px] shrink-0 flex items-center justify-end gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity"
       >
         <button
           onClick={(e) => {
@@ -300,7 +300,7 @@ function PlaylistTrackRow({
           }}
           title={liked ? "Remove from Liked" : "Add to Liked"}
           aria-label={liked ? "Remove from Liked" : "Add to Liked"}
-          className="p-1.5 rounded-md text-ink-faint hover:text-ink-hi hover:bg-ink-hi/[0.07] transition-colors"
+          className="tl-like p-1.5 rounded-md text-ink-faint hover:text-ink-hi hover:bg-ink-hi/[0.07] transition-colors"
         >
           <Heart key={liked ? "liked" : "unliked"} className={`w-4 h-4 animate-icon-pop ${liked ? "fill-ink-hi text-ink-hi" : ""}`} />
         </button>
@@ -319,7 +319,7 @@ function PlaylistTrackRow({
           <MoreHorizontal className="w-4 h-4" />
         </button>
       </div>
-      <div className="w-11 shrink-0 text-right text-xs text-ink-faint tabular-nums">
+      <div className="tl-time w-11 shrink-0 text-right text-xs text-ink-faint tabular-nums">
         {track.duration > 0 ? fmtTime(track.duration) : "—"}
       </div>
     </div>

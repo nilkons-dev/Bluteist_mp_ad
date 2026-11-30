@@ -19,7 +19,7 @@ import { CaptionButtons } from "../components/TopBar";
 import { CoverWall } from "../components/CoverWall";
 import { useSession } from "../lib/session";
 import { ACCOUNTS_ENABLED } from "../lib/config";
-import { isMac } from "../lib/platform";
+import { isAndroid, isMac } from "../lib/platform";
 import {
   availabilityState,
   DISPLAY_NAME_MAX,
@@ -562,7 +562,7 @@ function ChooseContent({
           main
           icon={<Cloud className={icon} />}
           title="Create an account"
-          note="Keeps your library in sync on every computer"
+          note={`Keeps your library in sync on every ${isAndroid ? "device" : "computer"}`}
           onClick={() => onPick("signup")}
           disabled={off}
         />
@@ -587,7 +587,7 @@ function ChooseContent({
           main={!ACCOUNTS_ENABLED}
           icon={<HardDrive className={icon} />}
           title="Continue as guest"
-          note="Everything stays on this computer"
+          note={`Everything stays on this ${isAndroid ? "device" : "computer"}`}
           onClick={() => navigate("guestname")}
           disabled={off}
         />
@@ -628,7 +628,7 @@ function GuestNameContent({ onBack }: { onBack: () => void }) {
       }}
     >
       <BackLink onClick={onBack} disabled={busy !== "none"} />
-      <Title lede="Everything stays on this computer. It isn't backed up.">What should we call you?</Title>
+      <Title lede={`Everything stays on this ${isAndroid ? "device" : "computer"}. It isn't backed up.`}>What should we call you?</Title>
       <DisplayNameField value={name} onChange={setName} hint="Shown around Blutheist" autoFocus disabled={busy !== "none"} />
       <ErrorNote msg={error} />
       <div className="ob-actions">
@@ -666,7 +666,7 @@ function ResumeContent({ onSignInInstead }: { onSignInInstead: () => void }) {
   const [error, setError] = useState<string | null>(null);
   return (
     <div>
-      <Title lede="We found it on this computer, from an earlier install.">Your guest library is still here</Title>
+      <Title lede={`We found it on this ${isAndroid ? "device" : "computer"}, from an earlier install.`}>Your guest library is still here</Title>
       <div className="ob-actions">
         <button
           disabled={busy}
@@ -835,8 +835,8 @@ export function Onboarding({ initial }: { initial: Screen }) {
 
       {/* Frameless-window chrome: a bare drag strip with the caption buttons. macOS draws its
           traffic lights top-left over this strip, so there's nothing to render there. */}
-      <div className="app-drag h-12 shrink-0 flex items-start justify-end relative z-10">
-        {!isMac && <CaptionButtons />}
+      <div className="ob-drag app-drag h-12 shrink-0 flex items-start justify-end relative z-10">
+        {!isMac && !isAndroid && <CaptionButtons />}
       </div>
 
       <div className="ob-scroll">

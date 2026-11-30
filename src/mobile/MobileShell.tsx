@@ -10,7 +10,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Home, Library as LibraryIcon, Menu as MenuIcon, Pause, Play, Search, SkipBack, SkipForward, X } from "lucide-react";
 import { TopBar } from "../components/TopBar";
-import { Sidebar } from "../components/Sidebar";
+import { MobileMenu } from "./MobileMenu";
 import { RightRail } from "../components/RightRail";
 import { NowPlaying } from "../components/NowPlaying";
 import { Dialog } from "../components/primitives";
@@ -170,12 +170,12 @@ function Drawer() {
       <div className="m-scrim" onClick={() => setDrawer(false)} />
       <div className="m-drawer-panel" role="dialog" aria-label="Menu">
         <div className="m-drawer-head">
-          <span className="text-[17px] font-bold text-ink-hi">Menu</span>
+          <span className="text-[13px] font-semibold uppercase tracking-[0.14em] text-ink-faint">Menu</span>
           <button className="m-tap grid h-10 w-10 place-items-center rounded-full bg-white/[0.07]" onClick={() => setDrawer(false)} aria-label="Close menu">
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="m-drawer-body">{open && <Sidebar />}</div>
+        <div className="m-drawer-body">{open && <MobileMenu />}</div>
       </div>
     </div>
   );

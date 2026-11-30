@@ -1,0 +1,128 @@
+/**
+ * The phone's menu — a designed panel instead of the desktop "Your Library" sidebar squeezed into a drawer.
+ *
+ *   profile row  → Settings
+ *   shortcut tiles   Liked Songs · Downloads · Local Music · Encore · Explore · Import
+ *   playlists        the listener's own, with their covers (folders first), and a Create button
+ *   footer           Settings · About
+ *
+ * It reads the same stores as the sidebar, so a playlist made on either shows on both.
+ */
+import { useMemo } from "react";
+import { ChevronRight, Compass, Link2 } from "lucide-react";
+import { LibIcon } from "../components/LibraryIcons";
+import { CreateMenu } from "../components/CreateMenu";
+import { PlaylistThumb, playlistCovers } from "../components/PlaylistThumb";
+import { ProfileAvatar } from "../components/ProfileAvatar";
+import { shownName, useSession } from "../lib/session";
+import { askToImportPlaylist } from "../lib/importSongs";
+import { useLibrary } from "../stores/library";
+import { useUI } from "../stores/ui";
+import { useMobileUI } from "./mobileUi";
+
+function Tile({ icon, label, note, onClick, tint }: { icon: React.ReactNode; label: string; note: string; onClick: () => void; tint: string }) {
+  return (
+    <button className="m-tile m-tap" onClick={onClick} style={{ ["--tile-tint" as string]: tint }}>
+      <span className="m-tile-ico">{icon}</span>
+      <span className="m-tile-text">
+        <span className="m-tile-label">{label}</span>
+        <span className="m-tile-note">{note}</span>
+      </span>
+    </button>
+  );
+}
+
+export function MobileMenu() {
+  const close = useMobileUI((s) => s.setDrawer);
+  const navigate = useUI((s) => s.navigate);
+  const openSettings = useUI((s) => s.openSettings);
+  const openFloating = useUI((s) => s.openFloating);
+  const playlists = useLibrary((s) => s.playlists);
+  const folders = useLibrary((s) => s.folders);
+  const likedCount = useLibrary((s) => s.liked.length);
+  const downloadedCount = useLibrary((s) => {
+    let n = 0;
+    for (const id in s.downloads) if (s.downloads[id].status === "done") n++;
+    return n;
+  });
+  const mode = useSession((s) => s.mode);
+  const username = useSession((s) => s.username);
+  const displayName = useSession((s) => s.displayName);
+  const name = shownName({ mode, username, displayName }) ?? (mode === "guest" ? "Guest" : "Profile");
+
+  const go = (fn: () => void) => (): void => {
+    close(false);
+    fn();
+  };
+
+  // Folders first, then loose playlists: pinned first, newest first.
+  const loose = useMemo(
+    () => playlists.filter((p) => !p.folderId).sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.createdAt - a.createdAt),
+    [playlists]
+  );
+
+  return (
+    <div className="m-menu">
+      <button className="m-menu-profile m-tap" onClick={go(() => openSettings())}>
+        <ProfileAvatar size={46} />
+        <span className="m-menu-who">
+          <span className="m-menu-name">{name}</span>
+          <span className="m-menu-sub">Settings and account</span>
+        </span>
+        <ChevronRight className="w-5 h-5 text-ink-faint" />
+      </button>
+
+      <div className="m-tiles">
+        <Tile tint="#e0457b" icon={<LibIcon kind="liked" />} label="Liked Songs" note={`${likedCount} song${likedCount === 1 ? "" : "s"}`} onClick={go(() => navigate({ name: "library", param: "liked" }))} />
+        <Tile tint="#2f9e6f" icon={<LibIcon kind="downloads" />} label="Downloads" note={`${downloadedCount} downloaded`} onClick={go(() => navigate({ name: "downloads" }))} />
+        <Tile tint="#d98b2b" icon={<LibIcon kind="local" />} label="Local Music" note="On this device" onClick={go(() => navigate({ name: "local" }))} />
+        <Tile tint="#7a5af8" icon={<LibIcon kind="replay" />} label="Encore" note="Your listening stats" onClick={go(() => navigate({ name: "replay" }))} />
+        <Tile tint="#2b8fd9" icon={<Compass className="w-5 h-5" />} label="Explore" note="Moods and genres" onClick={go(() => navigate({ name: "explore" }))} />
+        <Tile tint="#1db954" icon={<Link2 className="w-5 h-5" />} label="Import" note="Paste a playlist link" onClick={go(askToImportPlaylist)} />
+      </div>
+
+      <div className="m-menu-head">
+        <h3>Your playlists</h3>
+        <CreateMenu variant="pill" />
+      </div>
+
+      <div className="m-menu-list">
+        {folders.map((f) => (
+          <button key={f.id} className="m-row m-tap" onClick={go(() => navigate({ name: "folder", param: f.id }))}>
+            <span className="m-row-ico">
+              <LibIcon kind="folder" />
+            </span>
+            <span className="m-row-text">
+              <span className="m-row-title">{f.name}</span>
+              <span className="m-row-sub">Folder · {playlists.filter((p) => p.folderId === f.id).length} playlists</span>
+            </span>
+          </button>
+        ))}
+        {loose.map((p) => (
+          <button key={p.id} className="m-row m-tap" onClick={go(() => navigate({ name: "playlist", param: p.id }))}>
+            <PlaylistThumb covers={playlistCovers(p)} size={46} round={8} />
+            <span className="m-row-text">
+              <span className="m-row-title">{p.name}</span>
+              <span className="m-row-sub">Playlist · {p.tracks.length} song{p.tracks.length === 1 ? "" : "s"}</span>
+            </span>
+          </button>
+        ))}
+        {folders.length === 0 && loose.length === 0 && (
+          <div className="m-empty">
+            <p>No playlists yet</p>
+            <span>Tap Create to make your first, or import one with a link.</span>
+          </div>
+        )}
+      </div>
+
+      <div className="m-menu-foot">
+        <button className="m-foot-btn m-tap" onClick={go(() => openSettings())}>
+          <LibIcon kind="settings" /> Settings
+        </button>
+        <button className="m-foot-btn m-tap" onClick={go(() => openFloating("about"))}>
+          <LibIcon kind="about" /> About
+        </button>
+      </div>
+    </div>
+  );
+}

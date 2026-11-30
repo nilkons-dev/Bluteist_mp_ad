@@ -11,7 +11,7 @@
  * album/track cards, circular artist cards, mix cards with name bands, and
  * pastel radio tiles with contextual "reason" subtitles.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AlbumCard, ArtistCard, HomeShelfView, TrackCard } from "../components/Cards";
 import { Crate } from "../components/Crate";
 import { EyebrowHeader, MixCard, RadioCard, SideCard, TrackColumns, homeTrackMenu } from "../components/recCards";
@@ -20,6 +20,9 @@ import { useHomeFeed } from "../lib/recs/feed";
 import type { HomeSection, SectionItem } from "../lib/recs/sections";
 import { useHomeEngagement } from "../stores/homeEngagement";
 import { useUI } from "../stores/ui";
+import { isAndroid } from "../lib/platform";
+import { QuickPicks, buildQuickPicks } from "../mobile/QuickPicks";
+import { useStarterSongs } from "../lib/recs/starter";
 
 /** Cold-start browse chips — the honest fallback while taste is unknown. */
 function MoodChips({ moods }: { moods: string[] }) {
@@ -149,6 +152,9 @@ function greetingFor(now: Date): string {
 
 export function HomeView() {
   const { sections, profile } = useHomeFeed();
+  // Phone: a full screen of songs at once (the personal ones first, the market's starter pool filling up to ~48).
+  const starter = useStarterSongs();
+  const quick = useMemo(() => (isAndroid ? buildQuickPicks(sections, starter) : []), [sections, starter]);
   // The greeting follows the clock: checked every few minutes, so a Home left open through noon turns over by itself.
   const [greeting, setGreeting] = useState(() => greetingFor(new Date()));
   useEffect(() => {
@@ -185,9 +191,17 @@ export function HomeView() {
 
   return (
     <div ref={rootRef} className="relative">
-      <h1 className="font-display text-[30px] font-extrabold tracking-tight text-ink-hi leading-none mb-5">{greeting}</h1>
+      <h1 className="m-greeting font-display text-[30px] font-extrabold tracking-tight text-ink-hi leading-none mb-5">{greeting}</h1>
       <div className="relative space-y-7">
+        {isAndroid && (
+          <QuickPicks
+            tracks={quick}
+            subtitle={profile && sections.some((x) => x.layout === "songrows") ? "In the vein of what you play" : "Popular right now, to start you off"}
+          />
+        )}
         {sections.map((section) => (
+          // The phone's Quick picks already holds the engine's song rows.
+          isAndroid && section.layout === "songrows" ? null :
           // A press inside a row counts for its kind: the rows you play from rise on your next visit.
           <div
             key={section.id}

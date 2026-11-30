@@ -17,7 +17,8 @@ import { playPlaylist } from "../lib/playlist";
 import { useDrag } from "../lib/dnd";
 import { fmtTime, shortTitle } from "../lib/format";
 import { FitText } from "../components/FitText";
-import { isMac } from "../lib/platform";
+import { isAndroid, isMac } from "../lib/platform";
+import { PhoneSearchHome } from "../mobile/PhoneSearchHome";
 import { usePlayer, useTrackPlayback } from "../stores/player";
 import { useLibrary } from "../stores/library";
 import { useRecents } from "../stores/recents";
@@ -783,7 +784,8 @@ function SearchResults() {
       <div className="space-y-10">
         <RecentlyOpened />
         <RecentSearches />
-        <div className="flex flex-col items-center text-center py-16">
+        {isAndroid && <PhoneSearchHome />}
+        <div className={`${isAndroid ? "hidden " : ""}flex flex-col items-center text-center py-16`}>
           <SearchX className="w-10 h-10 text-ink-ghost mb-4" />
           <div className="text-[15px] font-semibold text-ink-hi">Search Blutheist</div>
           <p className="text-[13px] text-ink-dim mt-1.5 max-w-sm leading-relaxed">

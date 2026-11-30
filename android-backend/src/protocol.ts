@@ -40,6 +40,8 @@ export interface InitInfo {
   region: string;
   /** App version string (package.json). */
   version: string;
+  /** IANA time zone from the page's real Intl ("Asia/Dhaka"); the embedded Node has no Intl to ask. */
+  timeZone?: string;
 }
 
 export type ToBackend =

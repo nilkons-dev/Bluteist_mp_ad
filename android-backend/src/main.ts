@@ -228,8 +228,35 @@ function diagnostics(): Record<string, unknown> {
 
 /* ------------------------------------------------------------------ IPC */
 
+/**
+ * The app never names its source. Provider names in data coming back from the music service — a playlist's
+ * owner ("YouTube Music"), a subtitle ("Playlist • YouTube Music • 33 songs") — are rewritten before they reach
+ * the page: the owner becomes "Blutheist", a "• YouTube Music •" segment is dropped.
+ */
+const BRAND = /YouTube Music/i;
+export function scrubBrandText(s: string): string {
+  if (!BRAND.test(s)) return s;
+  return s
+    .replace(/\s*[•·|]\s*YouTube Music(?=\s*[•·|]|\s*$)/gi, "")
+    .replace(/(^|[•·|]\s*)YouTube Music\s*[•·|]\s*/gi, "$1")
+    .replace(/YouTube Music/gi, "Blutheist");
+}
+export function scrubBrand<T>(value: T, depth = 0): T {
+  if (typeof value === "string") return scrubBrandText(value) as unknown as T;
+  if (!value || typeof value !== "object" || depth > 14 || value instanceof Uint8Array) return value;
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i++) value[i] = scrubBrand(value[i], depth + 1);
+    return value;
+  }
+  const o = value as Record<string, unknown>;
+  for (const k of Object.keys(o)) o[k] = scrubBrand(o[k], depth + 1);
+  return value;
+}
+const SCRUBBED = /^(music|spotify|match):/;
+
 function registerIpc(): void {
-  const handle = ipcHandle;
+  const handle = (channel: string, fn: (...args: any[]) => unknown): void =>
+    ipcHandle(channel, SCRUBBED.test(channel) ? async (...args: any[]) => scrubBrand(await fn(...args)) : fn);
   const on = ipcOn;
 
   /* ---- music ---- */
@@ -648,6 +675,8 @@ function registerIpc(): void {
 async function boot(): Promise<void> {
   // Android's Node has no usable HOME, and os.tmpdir() falls back to /data/local/tmp (not writable by apps).
   process.env.TMPDIR = init().cacheDir;
+  // The device market (electron/market.ts) falls back to the time zone when the phone's language carries no region.
+  if (init().timeZone) process.env.BLUTHEIST_TZ = init().timeZone;
   process.env.HOME ||= init().dataDir;
   // The same start-up sequence as electron/main.ts's app.whenReady(), minus windows.
   persist.migrateLegacyData();

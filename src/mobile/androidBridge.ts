@@ -72,6 +72,13 @@ async function buildInit(): Promise<InitInfo> {
     locale,
     region,
     version: appVersion,
+    timeZone: (() => {
+      try {
+        return Intl.DateTimeFormat().resolvedOptions().timeZone;
+      } catch {
+        return undefined;
+      }
+    })(),
   };
 }
 

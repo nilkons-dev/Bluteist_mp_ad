@@ -81,7 +81,7 @@ function TrackRow({ track, index, isCurrent, isPlaying, onPlay, menuFor, showAlb
       {/* The playing song keeps a soft light of its own cover. */}
       {isCurrent && <PlayingLight thumb={track.thumb} />}
       {/* index / hover play / eq */}
-      <div className="w-7 shrink-0 grid place-items-center text-[13px] text-ink-faint tabular-nums">
+      <div className="tl-idx w-7 shrink-0 grid place-items-center text-[13px] text-ink-faint tabular-nums">
         {isCurrent && isPlaying ? (
           <EqBars />
         ) : (
@@ -144,7 +144,7 @@ function TrackRow({ track, index, isCurrent, isPlaying, onPlay, menuFor, showAlb
         </div>
       )}
 
-      <div className="w-[88px] shrink-0 flex items-center justify-end gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+      <div className="tl-actions w-[88px] shrink-0 flex items-center justify-end gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
         <button
           onClick={(e) => {
             e.stopPropagation();
@@ -152,7 +152,7 @@ function TrackRow({ track, index, isCurrent, isPlaying, onPlay, menuFor, showAlb
           }}
           title={liked ? "Remove from Liked" : "Add to Liked"}
           aria-label={liked ? "Remove from Liked" : "Add to Liked"}
-          className="p-1.5 rounded-md text-ink-faint hover:text-ink-hi hover:bg-ink-hi/[0.07] transition-colors"
+          className="tl-like p-1.5 rounded-md text-ink-faint hover:text-ink-hi hover:bg-ink-hi/[0.07] transition-colors"
         >
           <Heart key={liked ? "liked" : "unliked"} className={`w-4 h-4 animate-icon-pop ${liked ? "fill-ink-hi text-ink-hi" : ""}`} />
         </button>
@@ -172,7 +172,7 @@ function TrackRow({ track, index, isCurrent, isPlaying, onPlay, menuFor, showAlb
         </button>
       </div>
 
-      <div className="w-11 shrink-0 text-right text-xs text-ink-faint tabular-nums">
+      <div className="tl-time w-11 shrink-0 text-right text-xs text-ink-faint tabular-nums">
         {track.duration > 0 ? fmtTime(track.duration) : "—"}
       </div>
     </div>
@@ -214,7 +214,7 @@ export function TrackList({
   return (
     <div className="tl">
       {showHeader && (
-        <div className="flex items-center gap-3 px-3 pb-2.5 mb-1 border-b border-ink-hi/[0.06] text-[10.5px] font-semibold uppercase tracking-[0.14em] text-ink-ghost">
+        <div className="tl-head flex items-center gap-3 px-3 pb-2.5 mb-1 border-b border-ink-hi/[0.06] text-[10.5px] font-semibold uppercase tracking-[0.14em] text-ink-ghost">
           <div className="w-7 shrink-0">#</div>
           <div className="w-[52px] shrink-0" />
           <div className="flex-1 min-w-0">Title</div>
@@ -239,7 +239,7 @@ export function TrackList({
             />
             {/* Hairline divider, inset to the title column — mobile's
                 ROW_DIVIDER_INSET clears the 52dp artwork the same way. */}
-            {i < tracks.length - 1 && <div className="h-px bg-ink-hi/[0.05] ml-[120px] mr-3" />}
+            {i < tracks.length - 1 && <div className="tl-div h-px bg-ink-hi/[0.05] ml-[120px] mr-3" />}
           </Fragment>
         ))}
       </div>

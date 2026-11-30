@@ -28,7 +28,7 @@ class DateTimeFormat {
       locale: LOCALE,
       calendar: "gregory",
       numberingSystem: "latn",
-      timeZone: (this.opts.timeZone as string) || "UTC",
+      timeZone: (this.opts.timeZone as string) || (typeof process !== "undefined" && process.env?.BLUTHEIST_TZ) || "UTC",
       ...this.opts,
     };
   }
