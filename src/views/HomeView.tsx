@@ -22,7 +22,9 @@ import { useHomeEngagement } from "../stores/homeEngagement";
 import { useUI } from "../stores/ui";
 import { isAndroid } from "../lib/platform";
 import { QuickPicks, buildQuickPicks } from "../mobile/QuickPicks";
-import { useStarterSongs } from "../lib/recs/starter";
+import { useStarter } from "../lib/recs/starter";
+import { HomeShortcuts } from "../mobile/HomeShortcuts";
+import { StarterShelves } from "../mobile/StarterShelves";
 
 /** Cold-start browse chips — the honest fallback while taste is unknown. */
 function MoodChips({ moods }: { moods: string[] }) {
@@ -153,8 +155,8 @@ function greetingFor(now: Date): string {
 export function HomeView() {
   const { sections, profile } = useHomeFeed();
   // Phone: a full screen of songs at once (the personal ones first, the market's starter pool filling up to ~48).
-  const starter = useStarterSongs();
-  const quick = useMemo(() => (isAndroid ? buildQuickPicks(sections, starter) : []), [sections, starter]);
+  const starter = useStarter();
+  const quick = useMemo(() => (isAndroid ? buildQuickPicks(sections, starter.songs) : []), [sections, starter.songs]);
   // The greeting follows the clock: checked every few minutes, so a Home left open through noon turns over by itself.
   const [greeting, setGreeting] = useState(() => greetingFor(new Date()));
   useEffect(() => {
@@ -193,6 +195,7 @@ export function HomeView() {
     <div ref={rootRef} className="relative">
       <h1 className="m-greeting font-display text-[30px] font-extrabold tracking-tight text-ink-hi leading-none mb-5">{greeting}</h1>
       <div className="relative space-y-7">
+        {isAndroid && <HomeShortcuts />}
         {isAndroid && (
           <QuickPicks
             tracks={quick}
@@ -212,6 +215,7 @@ export function HomeView() {
             <SectionView section={section} />
           </div>
         ))}
+        {isAndroid && <StarterShelves shelves={starter.shelves} />}
 
         {/* Stats still loading on a cold app launch — hold the layout. */}
         {!profile && (

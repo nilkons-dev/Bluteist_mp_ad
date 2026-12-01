@@ -27,6 +27,7 @@ if (isAndroid) {
   void setupNative();
   watchBackend();
   void reportPreviousCrash();
+  void setupPlaybackSupport();
 }
 
 /* ------------------------------------------------------------------ system bars, Back button */
@@ -190,4 +191,25 @@ async function reportPreviousCrash(): Promise<void> {
   row.append(copy, share, go);
   box.append(h, p, pre, row);
   document.body.appendChild(box);
+}
+
+/* ------------------------------------------------------------------ playback in the background */
+
+/**
+ * Lock-screen and notification-shade controls need Android's notification permission (13+), asked for once, in the
+ * moment it matters — the first time a song plays. And an audio graph the system suspended is woken again.
+ */
+async function setupPlaybackSupport(): Promise<void> {
+  const [{ usePlayer }, audio] = await Promise.all([import("../stores/player"), import("../lib/audio")]);
+  let asked = false;
+  usePlayer.subscribe((s, prev) => {
+    if (s.playing && !prev.playing && !asked) {
+      asked = true;
+      void androidNative.requestNotifications();
+    }
+  });
+  document.addEventListener("visibilitychange", () => audio.resumeAudioGraph());
+  window.setInterval(() => {
+    if (usePlayer.getState().playing) audio.resumeAudioGraph();
+  }, 4000);
 }

@@ -1,0 +1,184 @@
+/**
+ * The phone's full-screen player: a large cover, the song, the live spectrum, the transport with its seek slider,
+ * and every control the desktop player has. It slides up from the mini player (tap or swipe up) and is dismissed by
+ * dragging down or the chevron; swiping the cover sideways changes song.
+ *
+ *   header      ⌄ · Now playing · ⋯
+ *   cover       swipe ← → to skip; ⋯ opens the song's menu
+ *   title row   ♥  title / artist  ⊕ (add to a playlist)
+ *   spectrum    the desktop player's analyser bars
+ *   transport   shuffle · previous · play · next · repeat, and the draggable slider with elapsed / total
+ *   extras      sleep timer · lyrics · queue (the desktop's own buttons) + download, equalizer, more
+ */
+import { useEffect, useRef, useState } from "react";
+import { Check, ChevronDown, Download, Heart, ListPlus, MoreHorizontal } from "lucide-react";
+import { EyeExtras } from "../components/EyeExtras";
+import { EyeTransport } from "../components/EyeTransport";
+import { FitText } from "../components/FitText";
+import { SpCoverNote } from "../components/SpotifyIcons";
+import { startDownload } from "../lib/downloads";
+import { shortTitle } from "../lib/format";
+import { upgradeArtwork } from "../lib/artwork";
+import { pageColors, useArtworkPalette } from "../lib/palette";
+import { trackMenuItems } from "../lib/trackActions";
+import { useLibrary } from "../stores/library";
+import { usePlayer, shownTrack } from "../stores/player";
+import { useUI } from "../stores/ui";
+import { MobileSpectrum } from "./MobileSpectrum";
+import type { Track } from "../types";
+
+function PlayerBody({ track, onClose }: { track: Track; onClose: () => void }) {
+  const playing = usePlayer((s) => s.playing);
+  const next = usePlayer((s) => s.next);
+  const prev = usePlayer((s) => s.prev);
+  const liked = useLibrary((s) => s.liked.some((t) => t.id === track.id));
+  const toggleLike = useLibrary((s) => s.toggleLike);
+  const dl = useLibrary((s) => s.downloads[track.id]?.status);
+  const openContextMenu = useUI((s) => s.openContextMenu);
+  const palette = useArtworkPalette(track.thumb);
+
+  const [dy, setDy] = useState(0);
+  const [leaving, setLeaving] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const start = useRef<{ x: number; y: number; t: number; mode: "" | "v" | "h" } | null>(null);
+
+  const close = (): void => {
+    setLeaving(true);
+    window.setTimeout(onClose, 220);
+  };
+
+  const onDown = (e: React.PointerEvent): void => {
+    if ((e.target as HTMLElement).closest("button")) return;
+    start.current = { x: e.clientX, y: e.clientY, t: Date.now(), mode: "" };
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+  };
+  const onMove = (e: React.PointerEvent): void => {
+    const s = start.current;
+    if (!s) return;
+    const dx = e.clientX - s.x;
+    const dyv = e.clientY - s.y;
+    if (!s.mode && (Math.abs(dx) > 10 || Math.abs(dyv) > 10)) s.mode = Math.abs(dyv) > Math.abs(dx) ? "v" : "h";
+    if (s.mode === "v") {
+      setDragging(true);
+      setDy(Math.max(0, dyv));
+    }
+  };
+  const onUp = (e: React.PointerEvent): void => {
+    const s = start.current;
+    start.current = null;
+    setDragging(false);
+    if (!s) return;
+    const dx = e.clientX - s.x;
+    const dyv = e.clientY - s.y;
+    const velocity = dyv / Math.max(1, Date.now() - s.t);
+    if (s.mode === "v" && (dyv > 150 || velocity > 0.7)) {
+      setDy(0);
+      close();
+      return;
+    }
+    setDy(0);
+    if (s.mode === "h" && Math.abs(dx) > 70) {
+      if (dx < 0) next(true);
+      else prev();
+    }
+  };
+
+  const menu = (e: React.MouseEvent): void => {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    openContextMenu(r.left, r.bottom, trackMenuItems(track));
+  };
+
+  return (
+    <div
+      className={`m-player${leaving ? " is-leaving" : ""}${dragging ? " is-dragging" : ""}`}
+      style={{ ...pageColors(palette), transform: dy ? `translateY(${dy}px)` : undefined }}
+      role="dialog"
+      aria-label="Now playing"
+    >
+      <div className="m-player-gesture" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+        <header className="m-player-head">
+          <button className="m-player-icon m-tap" onClick={close} aria-label="Close player">
+            <ChevronDown className="w-7 h-7" />
+          </button>
+          <span className="m-player-kicker">Now playing</span>
+          <button className="m-player-icon m-tap" onClick={menu} aria-label="More options">
+            <MoreHorizontal className="w-6 h-6" />
+          </button>
+        </header>
+
+        <div className="m-player-art-wrap">
+          <div className={`m-player-art${playing ? " is-playing" : ""}`}>
+            {track.thumb ? (
+              <img key={track.id} src={upgradeArtwork(track.thumb, 800)} alt="" className="m-player-img animate-art-in" draggable={false} />
+            ) : (
+              <span className="grid h-full w-full place-items-center">
+                <SpCoverNote />
+              </span>
+            )}
+            <button className="m-player-corner m-tap" onClick={menu} aria-label="More options">
+              <MoreHorizontal className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="m-player-titlerow">
+        <button className={`m-player-icon m-tap${liked ? " is-on" : ""}`} onClick={() => toggleLike(track)} aria-label={liked ? "Remove from Liked Songs" : "Add to Liked Songs"} aria-pressed={liked}>
+          <Heart className="w-[26px] h-[26px]" fill={liked ? "currentColor" : "none"} />
+        </button>
+        <div className="m-player-titles animate-meta-in" key={`t-${track.id}`}>
+          <div className="m-player-title">
+            <FitText mode="auto" text={shortTitle(track.title)} full={track.title} />
+          </div>
+          <div className="m-player-artist">
+            <FitText mode="auto" text={track.artist} />
+          </div>
+        </div>
+        <button className="m-player-icon m-tap" onClick={() => useUI.getState().openPlaylistPicker([track])} aria-label="Add to a playlist">
+          <ListPlus className="w-[26px] h-[26px]" />
+        </button>
+      </div>
+
+      <MobileSpectrum className="m-player-spectrum" />
+
+      <div className="m-player-transport">
+        <EyeTransport />
+      </div>
+
+      <div className="m-player-actions">
+        <button className="m-chip m-tap" onClick={() => void startDownload(track)} aria-label="Download">
+          {dl === "done" ? <Check className="w-[18px] h-[18px]" /> : <Download className="w-[18px] h-[18px]" />}
+          <span>{dl === "done" ? "Saved" : dl ? "Saving…" : "Download"}</span>
+        </button>
+        <button className="m-chip m-tap" onClick={() => useUI.getState().openFloating("eq")} aria-label="Equalizer">
+          <span className="m-chip-eq">EQ</span>
+          <span>Equalizer</span>
+        </button>
+      </div>
+      <div className="m-np-extras m-player-extras">
+        <EyeExtras />
+      </div>
+    </div>
+  );
+}
+
+export function PlayerScreen() {
+  const open = useUI((s) => s.nowPlayingOpen);
+  const lyricsCenter = useUI((s) => s.lyricsCenter);
+  const toggle = useUI((s) => s.toggleNowPlaying);
+  const track = usePlayer(shownTrack);
+
+  // Everything underneath is covered, so it stops rendering (see mobile.css, html.m-layer-player).
+  useEffect(() => {
+    if (!open) return;
+    document.documentElement.classList.add("m-layer-player");
+    return () => document.documentElement.classList.remove("m-layer-player");
+  }, [open]);
+  // The lyrics page opens in the main area: step out of the player to it.
+  useEffect(() => {
+    if (open && lyricsCenter) toggle();
+  }, [open, lyricsCenter, toggle]);
+
+  if (!open || !track) return null;
+  return <PlayerBody track={track} onClose={toggle} />;
+}

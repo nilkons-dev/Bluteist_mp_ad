@@ -80,7 +80,7 @@ function MatchRow({
       } ${current ? "bg-ink-hi/[0.06]" : track ? "hover:bg-ink-hi/[0.04]" : ""} ${dim ? "opacity-45" : ""} ${drag.dragging ? "opacity-40" : ""}`}
     >
       {current && <PlayingLight thumb={thumb} />}
-      <div className="w-7 shrink-0 grid place-items-center text-[13px] text-ink-faint tabular-nums">
+      <div className="tl-idx w-7 shrink-0 grid place-items-center text-[13px] text-ink-faint tabular-nums">
         {current && playing ? (
           <EqBars />
         ) : (
@@ -113,7 +113,7 @@ function MatchRow({
       </div>
       {track ? (
         <>
-          <div className="w-[88px] shrink-0 flex items-center justify-end gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+          <div className="tl-actions w-[88px] shrink-0 flex items-center justify-end gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
             <button
               onClick={(e) => {
                 e.stopPropagation();
@@ -121,7 +121,7 @@ function MatchRow({
               }}
               title={liked ? "Remove from Liked" : "Add to Liked"}
               aria-label={liked ? "Remove from Liked" : "Add to Liked"}
-              className="p-1.5 rounded-md text-ink-faint hover:text-ink-hi hover:bg-ink-hi/[0.07] transition-colors"
+              className="tl-like p-1.5 rounded-md text-ink-faint hover:text-ink-hi hover:bg-ink-hi/[0.07] transition-colors"
             >
               <Heart key={liked ? "liked" : "unliked"} className={`w-4 h-4 animate-icon-pop ${liked ? "fill-ink-hi text-ink-hi" : ""}`} />
             </button>

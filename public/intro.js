@@ -25,13 +25,23 @@
     io: function (t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; },
     back: function (t) { var c = 2.70158; return 1 + c * Math.pow(t - 1, 3) + 1.70158 * Math.pow(t - 1, 2); },
   };
-  var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  // Phones run the same show about a quarter faster, and without the costly blur/drop-shadow filter animations
+  // (they are what stutter on weaker GPUs); the shapes, motion and sound are unchanged.
+  var PHONE = /Android/i.test(navigator.userAgent) || (window.matchMedia && window.matchMedia("(max-width: 700px)").matches);
+  var S = PHONE ? 0.72 : 1;
+  var FX = function (v) { return PHONE ? "none" : v; };
+  var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms * S); }); };
+  function anim(el, kf, o) {
+    var a = el.animate(kf, o);
+    if (S !== 1) { try { a.playbackRate = 1 / S; } catch (e) {} }
+    return a;
+  }
   function tween(a, b, ms, fn, e) {
     e = e || E.io;
     return new Promise(function (resolve) {
       var s = performance.now();
       (function f(n) {
-        var t = Math.min(1, Math.max(0, (n - s) / ms));
+        var t = Math.min(1, Math.max(0, (n - s) / (ms * S)));
         fn(a + (b - a) * e(t));
         if (t < 1) requestAnimationFrame(f); else resolve();
       })(s);
@@ -324,26 +334,26 @@
       wm.classList.add("on");
       var L = [].slice.call(wm.querySelectorAll(".l"));
       var step = 80, ez = "cubic-bezier(.22,1,.36,1)";
-      halo.animate([{ opacity: 0, transform: "scale(.6)" }, { opacity: 1, transform: "scale(1)" }], { duration: 2000, easing: "ease-out", fill: "both" });
+      anim(halo, [{ opacity: 0, transform: "scale(.6)" }, { opacity: 1, transform: "scale(1)" }], { duration: 2000, easing: "ease-out", fill: "both" });
       L.forEach(function (d, k) {
         var i = d.firstChild;
-        d.animate([{ transform: "translateX(" + (4 - k) * 16 + "%)" }, { transform: "translateX(0)" }], { duration: 1600, delay: k * step, easing: ez, fill: "both" });
-        i.animate(
-          [{ transform: "translateY(115%) rotate(9deg) scale(1.08)", filter: "blur(5px)", opacity: 0 }, { transform: "translateY(0) rotate(0) scale(1)", filter: "blur(0)", opacity: 0.45 }],
+        anim(d, [{ transform: "translateX(" + (4 - k) * 16 + "%)" }, { transform: "translateX(0)" }], { duration: 1600, delay: k * step, easing: ez, fill: "both" });
+        anim(i, 
+          [{ transform: "translateY(115%) rotate(9deg) scale(1.08)", filter: FX("blur(5px)"), opacity: 0 }, { transform: "translateY(0) rotate(0) scale(1)", filter: FX("blur(0)"), opacity: 0.45 }],
           { duration: 1250, delay: k * step, easing: ez, fill: "both" }
         );
-        i.animate([{ opacity: 0.45 }, { opacity: 1 }], { duration: 800, delay: 950 + k * 70, easing: "ease-in-out", fill: "forwards" });
+        anim(i, [{ opacity: 0.45 }, { opacity: 1 }], { duration: 800, delay: 950 + k * 70, easing: "ease-in-out", fill: "forwards" });
       });
       var t = 9 * step + 450;
-      spk.animate(
+      anim(spk, 
         [
-          { transform: "scale(0) rotate(-200deg)", opacity: 0, filter: "drop-shadow(0 0 0 #fff)" },
-          { transform: "scale(1.6) rotate(15deg)", opacity: 1, filter: "drop-shadow(0 0 22px #fff)", offset: 0.55 },
-          { transform: "scale(1) rotate(0)", opacity: 1, filter: "drop-shadow(0 0 8px rgba(255,255,255,.7))" },
+          { transform: "scale(0) rotate(-200deg)", opacity: 0, filter: FX("drop-shadow(0 0 0 #fff)") },
+          { transform: "scale(1.6) rotate(15deg)", opacity: 1, filter: FX("drop-shadow(0 0 22px #fff)"), offset: 0.55 },
+          { transform: "scale(1) rotate(0)", opacity: 1, filter: FX("drop-shadow(0 0 8px rgba(255,255,255,.7))") },
         ],
         { duration: 1200, delay: t, easing: ez, fill: "both" }
       );
-      flare.animate(
+      anim(flare, 
         [
           { transform: "translate(-50%,-50%) scaleX(0)", opacity: 0 },
           { transform: "translate(-50%,-50%) scaleX(1)", opacity: 1, offset: 0.35 },
@@ -352,7 +362,7 @@
         { duration: 1200, delay: t + 150, easing: "ease-out", fill: "both" }
       );
       // After the flare the sparkle keeps pulsing until the hand-over (finish() eases it to rest).
-      intro.pulse = spkw.animate(
+      intro.pulse = anim(spkw, 
         [{ transform: "scale(1) rotate(0)" }, { transform: "scale(1.18) rotate(20deg)" }, { transform: "scale(1) rotate(0)" }],
         { duration: 2800, delay: t + 1400, iterations: Infinity, easing: "ease-in-out" }
       );
@@ -409,17 +419,17 @@
         // The ripple grows by transform (a thin ring that is scaled, never a bigger circle re-measured every frame).
         ripple.setAttribute("vector-effect", "non-scaling-stroke");
         ripple.style.transformOrigin = "627px 600px";
-        ripple.animate(
+        anim(ripple, 
           [{ transform: "scale(1)", opacity: 0.55 }, { transform: "scale(6.2)", opacity: 0 }],
           { duration: 1300, easing: "cubic-bezier(.215,.61,.355,1)", fill: "both" }
         );
         // the wordmark rises from beneath the logo
-        stack.animate([{ transform: "translateY(" + wrap.offsetHeight / 2 + "px)" }, { transform: "translateY(0)" }], { duration: 1800, easing: "cubic-bezier(.22,1,.36,1)", fill: "both" });
-        svg.animate(
+        anim(stack, [{ transform: "translateY(" + wrap.offsetHeight / 2 + "px)" }, { transform: "translateY(0)" }], { duration: 1800, easing: "cubic-bezier(.22,1,.36,1)", fill: "both" });
+        if (!PHONE) svg.animate(
           [{ filter: "drop-shadow(0 0 0 rgba(255,255,255,0))" }, { filter: "drop-shadow(0 0 16px rgba(255,255,255,.5))", offset: 0.4 }, { filter: "drop-shadow(0 0 0 rgba(255,255,255,0))" }],
           { duration: 2200, easing: "ease-in-out" }
         );
-        setTimeout(function () { playWM(); sfx("word"); }, 500);
+        setTimeout(function () { playWM(); sfx("word"); }, 500 * S);
         await wait(450); tx = -70; ty = -14;
         await wait(520); tx = 70; ty = 10;
         await wait(520); tx = 0; ty = 0;
@@ -427,7 +437,7 @@
         await tween(1, 0, 95, setLid, E.out);
         await tween(0, 1, 150, setLid, E.out);
         // let the sparkle's flare play out in full, then a beat of stillness
-        await wait(1100);
+        await wait(PHONE ? 600 : 1100);
       } finally {
         intro.finished = true;
         // The last notes ring out a few seconds, then the audio device is let go.

@@ -1,52 +1,111 @@
 /**
- * Starter songs — what Home and Search offer before the app knows a listener's taste.
+ * Starter content — what Home and Search offer before the app knows a listener's taste.
  *
- * A fresh install has no history, so the personalised shelves are thin. This pool is a few dozen songs gathered
- * from searches seeded by the device's market (Bangla and Hindi hits for Bangladesh, Bollywood for India, charts
- * for the rest), cached for six hours so reopening the app is instant. The taste engine takes over as listening
- * builds a profile: Home puts what you play first and uses this pool only to fill up to a full screen.
+ * A fresh install has no history, so the personalised shelves are thin. This gathers a dozen shelves from searches
+ * seeded by the device's market (Bangla and Hindi hits for Bangladesh, Bollywood for India, charts for the rest) —
+ * a row of songs per seed, plus albums, artists and playlists found along the way — and caches them for six hours so
+ * reopening the app is instant. The taste engine takes over as listening builds a profile: Home puts what you play
+ * first and uses these only to keep the screen full.
  */
 import { useEffect, useState } from "react";
 import { requireBridge } from "../bridge";
 import { afterIntro } from "../introGate";
-import type { Track } from "../../types";
+import type { Album, Artist, PlaylistCard, Track } from "../../types";
 
-const KEY = "blutheist.starter.v2";
+const KEY = "blutheist.starter.v3";
 const TTL_MS = 6 * 3_600_000;
-const POOL_MAX = 120;
 
-interface Stored {
-  at: number;
-  country: string;
+export interface StarterShelf {
+  id: string;
+  title: string;
+  kind: "songs" | "albums" | "artists" | "playlists";
+  songs?: Track[];
+  albums?: Album[];
+  artists?: Artist[];
+  playlists?: PlaylistCard[];
+}
+export interface StarterData {
+  shelves: StarterShelf[];
+  /** every song of every row, de-duplicated and interleaved (Quick picks and Search draw from it) */
   songs: Track[];
 }
+interface Stored extends StarterData {
+  at: number;
+  country: string;
+}
 
-/** Search seeds per market: a mix of local and global, so the pool is varied from the first launch. */
-export function seedsFor(country: string): string[] {
+interface Seed {
+  q: string;
+  title: string;
+}
+
+/** Search seeds per market: local and global mixed, so the shelves are varied from the first launch. */
+export function seedsFor(country: string): Seed[] {
   switch (country) {
     case "BD":
-      return ["Bangla new songs", "Bangla hit songs", "Hindi hit songs", "Arijit Singh best songs", "Top global hits"];
+      return [
+        { q: "Bangla new songs", title: "New Bangla songs" },
+        { q: "Bangla hit songs", title: "Bangla hits" },
+        { q: "Hindi hit songs", title: "Hindi hits" },
+        { q: "Bangla romantic songs", title: "Bangla romance" },
+        { q: "Arijit Singh best songs", title: "Arijit Singh essentials" },
+        { q: "Bangla band songs", title: "Bangla band music" },
+        { q: "Hindi sad songs", title: "Sad songs" },
+        { q: "Top global hits", title: "Global top hits" },
+        { q: "Lofi chill songs", title: "Chill and lofi" },
+        { q: "Old Bangla songs", title: "Golden-era Bangla" },
+        { q: "Rabindra Sangeet", title: "Rabindra Sangeet" },
+        { q: "Punjabi hit songs", title: "Punjabi beats" },
+      ];
     case "IN":
-      return ["Bollywood hit songs", "Arijit Singh best songs", "Punjabi hit songs", "Tamil hit songs", "Top global hits"];
+      return [
+        { q: "Bollywood hit songs", title: "Bollywood hits" },
+        { q: "Arijit Singh best songs", title: "Arijit Singh essentials" },
+        { q: "Punjabi hit songs", title: "Punjabi beats" },
+        { q: "Tamil hit songs", title: "Tamil hits" },
+        { q: "Telugu hit songs", title: "Telugu hits" },
+        { q: "Hindi romantic songs", title: "Romance" },
+        { q: "Hindi sad songs", title: "Sad songs" },
+        { q: "Top global hits", title: "Global top hits" },
+        { q: "Lofi chill songs", title: "Chill and lofi" },
+        { q: "Retro Bollywood songs", title: "Retro Bollywood" },
+        { q: "Indian indie songs", title: "Indie India" },
+        { q: "Devotional songs", title: "Devotional" },
+      ];
     case "PK":
-      return ["Pakistani hit songs", "Coke Studio Pakistan", "Atif Aslam best songs", "Hindi hit songs", "Top global hits"];
-    case "ID":
-      return ["Lagu Indonesia hits", "Top global hits", "Pop hits", "Hip hop hits"];
-    case "BR":
-      return ["Sertanejo hits", "Funk brasil hits", "Top global hits", "Pop hits"];
-    case "ES":
-    case "MX":
-    case "AR":
-    case "CO":
-      return ["Éxitos en español", "Reggaeton hits", "Top global hits", "Pop hits"];
+      return [
+        { q: "Pakistani hit songs", title: "Pakistani hits" },
+        { q: "Coke Studio Pakistan", title: "Coke Studio" },
+        { q: "Atif Aslam best songs", title: "Atif Aslam essentials" },
+        { q: "Rahat Fateh Ali Khan best songs", title: "Rahat Fateh Ali Khan" },
+        { q: "Hindi hit songs", title: "Hindi hits" },
+        { q: "Ghazal collection", title: "Ghazals" },
+        { q: "Sufi songs", title: "Sufi" },
+        { q: "Top global hits", title: "Global top hits" },
+        { q: "Lofi chill songs", title: "Chill and lofi" },
+        { q: "Punjabi hit songs", title: "Punjabi beats" },
+      ];
     default:
-      return ["Top hits", "Trending songs", "New releases", "Pop hits", "Hip hop hits", "Chill songs"];
+      return [
+        { q: "Top hits", title: "Top hits" },
+        { q: "Trending songs", title: "Trending now" },
+        { q: "New releases", title: "New releases" },
+        { q: "Pop hits", title: "Pop hits" },
+        { q: "Hip hop hits", title: "Hip hop" },
+        { q: "R&B hits", title: "R&B" },
+        { q: "Rock hits", title: "Rock" },
+        { q: "Chill songs", title: "Chill" },
+        { q: "Dance electronic hits", title: "Dance" },
+        { q: "Latin hits", title: "Latin" },
+        { q: "K-pop hits", title: "K-pop" },
+        { q: "2000s throwback hits", title: "Throwback" },
+      ];
   }
 }
 
 let memory: Stored | null = null;
-let inflight: Promise<Track[]> | null = null;
-const listeners = new Set<(songs: Track[]) => void>();
+let inflight: Promise<StarterData> | null = null;
+const listeners = new Set<(d: StarterData) => void>();
 
 function readStored(): Stored | null {
   if (memory) return memory;
@@ -54,7 +113,7 @@ function readStored(): Stored | null {
     const raw = localStorage.getItem(KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Stored;
-    if (parsed && Array.isArray(parsed.songs)) memory = parsed;
+    if (parsed && Array.isArray(parsed.shelves) && Array.isArray(parsed.songs)) memory = parsed;
   } catch {
     /* corrupt cache: ignored, rebuilt below */
   }
@@ -65,30 +124,75 @@ function usable(t: Track | undefined): t is Track {
   return !!t && !!t.id && !!t.title && !t.episode && (t.duration === 0 || (t.duration >= 60 && t.duration <= 900));
 }
 
-/** Round-robin across the seed lists, so no single search floods the front of the pool. */
-function interleave(lists: Track[][]): Track[] {
+/** Songs of a row: usable, unique across the whole page, at most three per artist, up to `max`. */
+function pickSongs(list: Track[], taken: Set<string>, max: number): Track[] {
   const out: Track[] = [];
-  const seen = new Set<string>();
   const perArtist = new Map<string, number>();
-  for (let i = 0; out.length < POOL_MAX; i++) {
-    let any = false;
-    for (const list of lists) {
-      const t = list[i];
-      if (!t) continue;
-      any = true;
-      if (!usable(t) || seen.has(t.id)) continue;
-      const artist = t.artist.toLowerCase();
-      if ((perArtist.get(artist) ?? 0) >= 3) continue; // variety: at most three per artist
-      seen.add(t.id);
-      perArtist.set(artist, (perArtist.get(artist) ?? 0) + 1);
-      out.push(t);
-    }
-    if (!any) break;
+  for (const t of list) {
+    if (!usable(t) || taken.has(t.id)) continue;
+    const a = t.artist.toLowerCase();
+    if ((perArtist.get(a) ?? 0) >= 3) continue;
+    perArtist.set(a, (perArtist.get(a) ?? 0) + 1);
+    out.push(t);
+    if (out.length >= max) break;
   }
   return out;
 }
 
-export async function loadStarterSongs(): Promise<Track[]> {
+function assemble(seeds: Seed[], results: Array<Awaited<ReturnType<ReturnType<typeof requireBridge>["search"]>> | null>): StarterData {
+  const taken = new Set<string>();
+  const shelves: StarterShelf[] = [];
+  const albumSeen = new Set<string>();
+  const artistSeen = new Set<string>();
+  const playlistSeen = new Set<string>();
+  const albums: Album[] = [];
+  const artists: Artist[] = [];
+  const playlists: PlaylistCard[] = [];
+  const all: Track[][] = [];
+
+  seeds.forEach((seed, i) => {
+    const res = results[i];
+    if (!res) return;
+    const songs = pickSongs(res.songs ?? [], taken, 16);
+    if (songs.length >= 6) {
+      for (const t of songs) taken.add(t.id);
+      shelves.push({ id: `songs-${i}`, title: seed.title, kind: "songs", songs });
+      all.push(songs);
+    }
+    for (const a of res.albums ?? []) if (a?.id && !albumSeen.has(a.id)) (albumSeen.add(a.id), albums.push(a));
+    for (const a of res.artists ?? []) if (a?.id && !artistSeen.has(a.id)) (artistSeen.add(a.id), artists.push(a));
+    for (const p of res.playlists ?? []) if (p?.id && !playlistSeen.has(p.id)) (playlistSeen.add(p.id), playlists.push(p));
+  });
+
+  // Albums, artists and playlists found along the way become shelves of their own, spread between the song rows.
+  const extra: StarterShelf[] = [];
+  if (playlists.length >= 6) extra.push({ id: "playlists", title: "Playlists to start with", kind: "playlists", playlists: playlists.slice(0, 18) });
+  if (albums.length >= 6) extra.push({ id: "albums", title: "Popular albums", kind: "albums", albums: albums.slice(0, 18) });
+  if (artists.length >= 6) extra.push({ id: "artists", title: "Artists you might like", kind: "artists", artists: artists.slice(0, 18) });
+  const ordered: StarterShelf[] = [];
+  let e = 0;
+  shelves.forEach((s, i) => {
+    ordered.push(s);
+    if ((i + 1) % 3 === 0 && e < extra.length) ordered.push(extra[e++]);
+  });
+  while (e < extra.length) ordered.push(extra[e++]);
+
+  // Quick picks / Search: round-robin across the song rows, so no single row floods the front.
+  const songs: Track[] = [];
+  for (let i = 0; songs.length < 140; i++) {
+    let any = false;
+    for (const list of all) {
+      if (list[i]) {
+        any = true;
+        songs.push(list[i]);
+      }
+    }
+    if (!any) break;
+  }
+  return { shelves: ordered, songs };
+}
+
+export async function loadStarter(): Promise<StarterData> {
   const bridge = requireBridge();
   let country = "US";
   try {
@@ -97,60 +201,70 @@ export async function loadStarterSongs(): Promise<Track[]> {
     /* default market */
   }
   const cached = readStored();
-  if (cached && cached.country === country && Date.now() - cached.at < TTL_MS && cached.songs.length >= 24) return cached.songs;
+  if (cached && cached.country === country && Date.now() - cached.at < TTL_MS && cached.shelves.length >= 5) return cached;
   if (inflight) return inflight;
 
   inflight = (async () => {
     const seeds = seedsFor(country);
-    // Three at a time: gentle on a phone's connection, and the first results are on screen quickly.
-    const lists: Track[][] = seeds.map(() => []);
+    const results: Array<Awaited<ReturnType<typeof bridge.search>> | null> = seeds.map(() => null);
     let next = 0;
     const worker = async (): Promise<void> => {
       while (next < seeds.length) {
         const i = next++;
         try {
-          const res = await bridge.search(seeds[i], true);
-          lists[i] = res.songs ?? [];
-          const partial = interleave(lists);
-          if (partial.length) for (const l of listeners) l(partial);
+          results[i] = await bridge.search(seeds[i].q, true);
+          const partial = assemble(seeds, results);
+          if (partial.shelves.length) for (const l of listeners) l(partial);
         } catch {
-          /* one failed seed: the others still fill the pool */
+          /* one failed seed: the others still fill the page */
         }
       }
     };
+    // Three at a time: gentle on a phone's connection, and the first rows are on screen quickly.
     await Promise.all([worker(), worker(), worker()]);
-    const songs = interleave(lists);
-    if (songs.length >= 12) {
-      memory = { at: Date.now(), country, songs };
+    const data = assemble(seeds, results);
+    if (data.shelves.length >= 5) {
+      memory = { ...data, at: Date.now(), country };
       try {
         localStorage.setItem(KEY, JSON.stringify(memory));
       } catch {
         /* storage full or unavailable: memory cache only */
       }
     }
-    return songs.length ? songs : cached?.songs ?? [];
+    return data.shelves.length ? data : cached ?? data;
   })().finally(() => {
     inflight = null;
   });
   return inflight;
 }
 
-/** The pool, as a hook: the cached one at once, then the fresh one when it has loaded. */
-export function useStarterSongs(): Track[] {
-  const [songs, setSongs] = useState<Track[]>(() => readStored()?.songs ?? []);
+/** The starter content as a hook: the cached copy at once, then rows appear as the searches land. */
+export function useStarter(): StarterData {
+  const [data, setData] = useState<StarterData>(() => {
+    const c = readStored();
+    return c ? { shelves: c.shelves, songs: c.songs } : { shelves: [], songs: [] };
+  });
   useEffect(() => {
     let alive = true;
-    const onPartial = (s: Track[]): void => {
-      if (alive) setSongs((prev) => (s.length > prev.length ? s : prev));
+    const onPartial = (d: StarterData): void => {
+      if (alive) setData((prev) => (d.shelves.length >= prev.shelves.length ? d : prev));
     };
     listeners.add(onPartial);
-    void afterIntro().then(() => loadStarterSongs()).then((s) => {
-      if (alive && s.length) setSongs(s);
-    }).catch(() => undefined);
+    void afterIntro()
+      .then(() => loadStarter())
+      .then((d) => {
+        if (alive && d.shelves.length) setData(d);
+      })
+      .catch(() => undefined);
     return () => {
       alive = false;
       listeners.delete(onPartial);
     };
   }, []);
-  return songs;
+  return data;
+}
+
+/** Just the songs (Search's "Popular right now"). */
+export function useStarterSongs(): Track[] {
+  return useStarter().songs;
 }

@@ -514,3 +514,15 @@ export async function matchSong(song: ImportSong, prefer: string): Promise<Track
   matching.set(key, search);
   return search;
 }
+
+
+/**
+ * Connect with an sp_dc session cookie obtained elsewhere (Android: its own sign-in screen reads it from the
+ * cookie jar; there is no Electron window to do it). Validated exactly like the desktop flow's cookie.
+ */
+export async function connectWithCookie(cookie: string): Promise<SpotifyStatus> {
+  const value = String(cookie ?? "").trim();
+  if (!COOKIE.test(value)) throw new Error("That doesn't look like a Spotify sign-in.");
+  await adopt(value);
+  return spotifyStatus();
+}

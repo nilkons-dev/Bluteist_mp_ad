@@ -8,11 +8,11 @@
  *   queue / room    the right rail, as a bottom sheet
  */
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Home, Library as LibraryIcon, Menu as MenuIcon, Pause, Play, Search, SkipBack, SkipForward, X } from "lucide-react";
+import { Heart, Home, Library as LibraryIcon, Menu as MenuIcon, MoreHorizontal, Pause, Play, Search, X } from "lucide-react";
 import { TopBar } from "../components/TopBar";
 import { MobileMenu } from "./MobileMenu";
 import { RightRail } from "../components/RightRail";
-import { NowPlaying } from "../components/NowPlaying";
+import { PlayerScreen } from "./PlayerScreen";
 import { Dialog } from "../components/primitives";
 import { FloatingWindows } from "../components/FloatingWindows";
 import { PlaylistPicker } from "../components/PlaylistPicker";
@@ -23,7 +23,9 @@ import { FitText } from "../components/FitText";
 import { usePlayer, shownTrack } from "../stores/player";
 import { useUI } from "../stores/ui";
 import { upgradeArtwork } from "../lib/artwork";
-import { shortTitle } from "../lib/format";
+import { fmtTime, shortTitle } from "../lib/format";
+import { trackMenuItems } from "../lib/trackActions";
+import { useLibrary } from "../stores/library";
 import { useMobileUI } from "./mobileUi";
 
 /** True while the on-screen keyboard is up (the viewport lost a big slice of its height). */
@@ -59,60 +61,119 @@ function MiniPlayer() {
   const toggle = usePlayer((s) => s.toggle);
   const next = usePlayer((s) => s.next);
   const prev = usePlayer((s) => s.prev);
+  const seek = usePlayer((s) => s.seek);
+  const liked = useLibrary((s) => (track ? s.liked.some((t) => t.id === track.id) : false));
+  const toggleLike = useLibrary((s) => s.toggleLike);
   const toggleNowPlaying = useUI((s) => s.toggleNowPlaying);
-  const startY = useRef<number | null>(null);
+  const openContextMenu = useUI((s) => s.openContextMenu);
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const [scrub, setScrub] = useState<number | null>(null); // 0..1 while the slider is being dragged
 
   if (!track) return null;
-  const pct = duration > 0 ? Math.min(100, Math.max(0, (position / duration) * 100)) : 0;
+  const shownPos = scrub !== null && duration > 0 ? scrub * duration : position;
+  const pct = duration > 0 ? Math.min(100, Math.max(0, (shownPos / duration) * 100)) : 0;
+
+  const fractionAt = (clientX: number): number => {
+    const r = barRef.current?.getBoundingClientRect();
+    if (!r || r.width <= 0) return 0;
+    return Math.min(1, Math.max(0, (clientX - r.left) / r.width));
+  };
 
   return (
-    <div
-      className="m-mini"
-      role="contentinfo"
-      aria-label="Now playing"
-      onTouchStart={(e) => {
-        startY.current = e.touches[0]?.clientY ?? null;
-      }}
-      onTouchEnd={(e) => {
-        const y0 = startY.current;
-        startY.current = null;
-        const y1 = e.changedTouches[0]?.clientY;
-        // A swipe up on the bar opens Now Playing, like every phone player.
-        if (y0 !== null && y1 !== undefined && y0 - y1 > 36) toggleNowPlaying();
-      }}
-    >
-      <button className="m-mini-main m-tap" onClick={toggleNowPlaying} aria-label="Open Now playing">
-        <span className="m-mini-art">
-          {track.thumb ? (
-            <img key={track.id} src={upgradeArtwork(track.thumb, 200)} alt="" className="h-full w-full object-cover animate-art-in" draggable={false} />
-          ) : (
-            <span className="grid h-full w-full place-items-center">
-              <SpCoverNote />
+    <div className="m-mini" role="contentinfo" aria-label="Now playing">
+      <div className="m-mini-row">
+        <button
+          className="m-mini-main m-tap"
+          onClick={toggleNowPlaying}
+          aria-label="Open Now playing"
+          onTouchStart={(e) => {
+            swipe.current = { x: e.touches[0]?.clientX ?? 0, y: e.touches[0]?.clientY ?? 0 };
+          }}
+          onTouchEnd={(e) => {
+            const s0 = swipe.current;
+            swipe.current = null;
+            const t = e.changedTouches[0];
+            if (!s0 || !t) return;
+            const dx = t.clientX - s0.x;
+            const dy = t.clientY - s0.y;
+            // Swipe up: full-screen player. Swipe sideways: next / previous song.
+            if (dy < -36 && Math.abs(dy) > Math.abs(dx)) toggleNowPlaying();
+            else if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) {
+              if (dx < 0) next(true);
+              else prev();
+            }
+          }}
+        >
+          <span className="m-mini-art">
+            {track.thumb ? (
+              <img key={track.id} src={upgradeArtwork(track.thumb, 200)} alt="" className="h-full w-full object-cover animate-art-in" draggable={false} />
+            ) : (
+              <span className="grid h-full w-full place-items-center">
+                <SpCoverNote />
+              </span>
+            )}
+          </span>
+          <span className="m-mini-meta animate-meta-in" key={`meta-${track.id}`}>
+            <span className="block text-[14px] leading-[18px] font-semibold text-white">
+              <FitText mode="auto" text={shortTitle(track.title)} full={track.title} />
             </span>
-          )}
-        </span>
-        <span className="m-mini-meta animate-meta-in" key={`meta-${track.id}`}>
-          <span className="block text-[14px] leading-[18px] font-semibold text-white">
-            <FitText mode="auto" text={shortTitle(track.title)} full={track.title} />
+            <span className="block text-[12px] leading-[16px] text-[#b3b3b3]">
+              <FitText mode="auto" text={track.artist} />
+            </span>
           </span>
-          <span className="block text-[12px] leading-[16px] text-[#b3b3b3]">
-            <FitText mode="auto" text={track.artist} />
-          </span>
-        </span>
-      </button>
-      <div className="m-mini-ctl">
-        <button className="m-tap m-mini-btn" onClick={prev} aria-label="Previous">
-          <SkipBack className="h-5 w-5" fill="currentColor" />
         </button>
-        <button className={`m-tap m-mini-play${buffering ? " is-loading" : ""}`} onClick={toggle} aria-label={playing ? "Pause" : "Play"}>
-          {playing ? <Pause className="h-5 w-5" fill="currentColor" /> : <Play className="h-5 w-5 translate-x-[1px]" fill="currentColor" />}
-        </button>
-        <button className="m-tap m-mini-btn" onClick={() => next(true)} aria-label="Next">
-          <SkipForward className="h-5 w-5" fill="currentColor" />
-        </button>
+        <div className="m-mini-ctl">
+          <button className={`m-tap m-mini-btn${liked ? " is-liked" : ""}`} onClick={() => toggleLike(track)} aria-label={liked ? "Remove from Liked Songs" : "Add to Liked Songs"} aria-pressed={liked}>
+            <Heart className="h-[22px] w-[22px]" fill={liked ? "currentColor" : "none"} />
+          </button>
+          <button className={`m-tap m-mini-play${buffering ? " is-loading" : ""}`} onClick={toggle} aria-label={playing ? "Pause" : "Play"}>
+            {playing ? <Pause className="h-5 w-5" fill="currentColor" /> : <Play className="h-5 w-5 translate-x-[1px]" fill="currentColor" />}
+          </button>
+          <button
+            className="m-tap m-mini-btn"
+            aria-label="More options (like, download, add to a playlist)"
+            onClick={(e) => {
+              const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+              openContextMenu(r.left, r.top, trackMenuItems(track));
+            }}
+          >
+            <MoreHorizontal className="h-[22px] w-[22px]" />
+          </button>
+        </div>
       </div>
-      <div className="m-mini-bar" aria-hidden>
-        <div className="m-mini-fill" style={{ width: `${pct}%` }} />
+
+      {/* The song's timeline: elapsed on the left, what is left on the right; drag anywhere on the line to seek. */}
+      <div className={`m-mini-seek${scrub !== null ? " is-scrubbing" : ""}`}>
+        <span className="m-mini-time">{fmtTime(shownPos)}</span>
+        <div
+          ref={barRef}
+          className="m-mini-track"
+          role="slider"
+          aria-label="Seek"
+          aria-valuemin={0}
+          aria-valuemax={Math.max(1, Math.round(duration))}
+          aria-valuenow={Math.round(shownPos)}
+          onPointerDown={(e) => {
+            if (duration <= 0) return;
+            (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+            setScrub(fractionAt(e.clientX));
+          }}
+          onPointerMove={(e) => {
+            if (scrub !== null) setScrub(fractionAt(e.clientX));
+          }}
+          onPointerUp={(e) => {
+            if (scrub === null) return;
+            const f = fractionAt(e.clientX);
+            setScrub(null);
+            seek(Math.min(duration, f * duration)); // the song is sought once, on release
+          }}
+          onPointerCancel={() => setScrub(null)}
+        >
+          <div className="m-mini-fill" style={{ width: `${pct}%` }} />
+          <div className="m-mini-knob" style={{ left: `${pct}%` }} />
+        </div>
+        <span className="m-mini-time">-{fmtTime(Math.max(0, duration - shownPos))}</span>
       </div>
     </div>
   );
@@ -140,8 +201,8 @@ function BottomNav() {
       {item("home", "Home", <Home className="h-[22px] w-[22px]" />, onPage(["home"]), goHome)}
       {item("search", "Search", <Search className="h-[22px] w-[22px]" />, onPage(["search"]), () => {
         useUI.setState({ lyricsCenter: false });
+        // Just the page: Recent searches stay on the page until the field itself is tapped.
         navigate({ name: "search" });
-        window.setTimeout(() => (document.getElementById("global-search") as HTMLInputElement | null)?.focus(), 60);
       })}
       {item("library", "Library", <LibraryIcon className="h-[22px] w-[22px]" />, onPage(["library", "playlists", "playlist", "liked", "folder", "local", "downloads"]), () => {
         useUI.setState({ lyricsCenter: false });
@@ -233,7 +294,7 @@ export function MobileShell({ children, shellRef }: { children: ReactNode; shell
       <BottomNav />
       <Drawer />
       <QueueSheet />
-      <NowPlaying />
+      <PlayerScreen />
       <Dialog />
       <FloatingWindows />
       <PlaylistPicker />

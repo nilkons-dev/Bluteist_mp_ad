@@ -9,7 +9,7 @@
  * It reads the same stores as the sidebar, so a playlist made on either shows on both.
  */
 import { useMemo } from "react";
-import { ChevronRight, Compass, Link2 } from "lucide-react";
+import { ChevronRight, Compass, Info, Link2, Settings as SettingsIcon } from "lucide-react";
 import { LibIcon } from "../components/LibraryIcons";
 import { CreateMenu } from "../components/CreateMenu";
 import { PlaylistThumb, playlistCovers } from "../components/PlaylistThumb";
@@ -117,10 +117,10 @@ export function MobileMenu() {
 
       <div className="m-menu-foot">
         <button className="m-foot-btn m-tap" onClick={go(() => openSettings())}>
-          <LibIcon kind="settings" /> Settings
+          <span className="m-foot-ico"><SettingsIcon className="w-[17px] h-[17px]" /></span> Settings
         </button>
         <button className="m-foot-btn m-tap" onClick={go(() => openFloating("about"))}>
-          <LibIcon kind="about" /> About
+          <span className="m-foot-ico"><Info className="w-[17px] h-[17px]" /></span> About
         </button>
       </div>
     </div>

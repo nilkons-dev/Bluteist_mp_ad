@@ -264,12 +264,12 @@ function AlbumTrackRow({ song, index, tracks }: { song: Track; index: number; tr
         e.preventDefault();
         openMenu(e.clientX, e.clientY);
       }}
-      className={`fit-host group flex items-center gap-3.5 h-[64px] px-3 rounded-lg cursor-pointer select-none ${
+      className={`tl-row fit-host group flex items-center gap-3.5 h-[64px] px-3 rounded-lg cursor-pointer select-none ${
         currentId === song.id ? "bg-ink-hi/[0.14]" : "hover:bg-ink-hi/[0.05]"
       } ${drag.dragging ? "opacity-40" : ""}`}
     >
       {/* An album's numbers are the sleeve's own — numbered rows, like mobile. */}
-      <div className="w-7 shrink-0 grid place-items-center text-[13px] text-ink-faint tabular-nums">
+      <div className="tl-idx w-7 shrink-0 grid place-items-center text-[13px] text-ink-faint tabular-nums">
         {currentId === song.id ? (
           state === "playing" ? <EqBars /> : <span className="text-accent">▸</span>
         ) : (
@@ -296,7 +296,7 @@ function AlbumTrackRow({ song, index, tracks }: { song: Track; index: number; tr
         </div>
         <FitText text={song.artist} className="text-[14px] text-ink-dim mt-0.5" />
       </div>
-      <div className="shrink-0 text-[13px] text-ink-faint tabular-nums">
+      <div className="tl-time shrink-0 text-[13px] text-ink-faint tabular-nums">
         {song.duration > 0 ? fmtTime(song.duration) : ""}
       </div>
       <button

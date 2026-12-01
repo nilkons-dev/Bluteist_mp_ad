@@ -402,10 +402,12 @@ function registerIpc(): void {
 
   /* ---- spotify ---- */
   handle("spotify:status", () => spotify.spotifyStatus());
-  // "Connect Spotify" opens a desktop sign-in window and reads its session cookie; there is no such window
-  // on Android. Public playlist links (spotify:publicPlaylist) need no sign-in and work everywhere.
-  handle("spotify:connect", () => {
-    throw new Error("Connecting a Spotify account isn't available on Android yet. Paste a public playlist link instead.");
+  // "Connect Spotify" on desktop opens a sign-in window and reads its session cookie. On Android the same cookie
+  // comes from a WebView screen of the app; public playlist links (spotify:publicPlaylist) need no sign-in at all.
+  // The phone's own Spotify sign-in screen (SpotifyLoginActivity) hands back the sp_dc cookie it signed in with.
+  handle("spotify:connect", (cookie: unknown) => {
+    if (typeof cookie !== "string" || cookie.length > 4000) throw new Error("Spotify sign-in didn't complete.");
+    return spotify.connectWithCookie(cookie);
   });
   handle("spotify:disconnect", async () => {
     await spotify.disconnectSpotify();

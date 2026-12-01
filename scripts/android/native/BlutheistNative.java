@@ -1,6 +1,10 @@
 package com.blutheist.music;
 
 import android.Manifest;
+import android.app.Activity;
+import android.content.Intent;
+import androidx.activity.result.ActivityResult;
+import com.getcapacitor.annotation.ActivityCallback;
 import android.os.Build;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
@@ -81,5 +85,24 @@ public class BlutheistNative extends Plugin {
     public void clearLastCrash(PluginCall call) {
         CrashLog.clear(getContext());
         call.resolve();
+    }
+
+    /** Opens Spotify's sign-in screen; resolves with the sp_dc cookie once signed in, rejects if the user backs out. */
+    @PluginMethod
+    public void spotifyLogin(PluginCall call) {
+        Intent intent = new Intent(getContext(), SpotifyLoginActivity.class);
+        startActivityForResult(call, intent, "spotifyLoginResult");
+    }
+
+    @ActivityCallback
+    private void spotifyLoginResult(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
+            JSObject ret = new JSObject();
+            ret.put("cookie", result.getData().getStringExtra("cookie"));
+            call.resolve(ret);
+        } else {
+            call.reject("cancelled");
+        }
     }
 }

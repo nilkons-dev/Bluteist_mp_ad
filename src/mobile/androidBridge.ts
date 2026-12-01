@@ -23,6 +23,7 @@ interface NativePlugin {
   audioPermission(): Promise<{ granted: boolean }>;
   requestAudioPermission(): Promise<{ granted: boolean }>;
   requestNotifications(): Promise<{ granted: boolean }>;
+  spotifyLogin(): Promise<{ cookie: string }>;
   lastCrash(): Promise<{ text: string }>;
   clearLastCrash(): Promise<void>;
 }
@@ -341,7 +342,18 @@ export function createAndroidBridge(): BlutheistApi {
     playlistImport: () => inv("playlist:import"),
     spotifyPublicPlaylist: (link: string) => inv("spotify:publicPlaylist", link),
     spotifyStatus: () => inv("spotify:status"),
-    spotifyConnect: () => inv("spotify:connect"),
+    // The phone's own sign-in screen (SpotifyLoginActivity) returns the session cookie the backend then adopts.
+    spotifyConnect: async () => {
+      let cookie = "";
+      try {
+        cookie = (await Native.spotifyLogin()).cookie;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (/cancel/i.test(msg)) return inv("spotify:status"); // backed out: nothing changes
+        throw new Error("Spotify sign-in couldn't open on this phone.");
+      }
+      return inv("spotify:connect", cookie);
+    },
     spotifyDisconnect: () => inv("spotify:disconnect"),
     spotifyPlaylists: () => inv("spotify:playlists"),
     spotifyPlaylist: (id: string) => inv("spotify:playlist", id),

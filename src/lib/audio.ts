@@ -682,6 +682,15 @@ export function getSpectrumAnalyser(): AnalyserNode | null {
   return spectrumAnalyser;
 }
 
+/**
+ * An AudioContext can be suspended by the system while the app is in the background or the screen is off; with the
+ * equalizer or spectrum in the signal path, that would silence the song. Phones call this when the page comes back
+ * and while a song plays, to keep the graph running.
+ */
+export function resumeAudioGraph(): void {
+  if (eqCtx && eqCtx.state === "suspended") void eqCtx.resume().catch(() => undefined);
+}
+
 let labelsUnlocked = false;
 
 /** Chromium hides labels AND hands out empty deviceIds until the page has

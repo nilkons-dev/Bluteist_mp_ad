@@ -68,6 +68,18 @@ const write = (p, s) => {
   setActAttr("android:windowSoftInputMode", "adjustResize");
   setActAttr("android:launchMode", "singleTask");
 
+  if (!x.includes("SpotifyLoginActivity")) {
+    x = x.replace(
+      /<\/application>/,
+      `    <activity
+            android:name=".SpotifyLoginActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:theme="@style/AppTheme.NoActionBar" />
+    </application>`
+    );
+  }
+
   if (!x.includes('android:scheme="blutheist"')) {
     x = x.replace(
       /(<activity\b[\s\S]*?)(<\/activity>)/,
@@ -90,6 +102,7 @@ const write = (p, s) => {
   cpSync(join(root, "scripts/android/native/BlutheistNative.java"), join(dir, "BlutheistNative.java"));
   cpSync(join(root, "scripts/android/native/MainActivity.java"), join(dir, "MainActivity.java"));
   cpSync(join(root, "scripts/android/native/CrashLog.java"), join(dir, "CrashLog.java"));
+  cpSync(join(root, "scripts/android/native/SpotifyLoginActivity.java"), join(dir, "SpotifyLoginActivity.java"));
 }
 
 /* ------------------------------------------------------------------ gradle */
