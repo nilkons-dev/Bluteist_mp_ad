@@ -55,6 +55,7 @@ import { createMediaKeyTap } from "./media-key-tap";
 import { useSleepTimer } from "./sleepTimer";
 import { isBackground } from "./background";
 import { createEightD, isTuning, type EightD } from "./eightD";
+import { isAndroid } from "../mobile/env";
 import { inRoom, stopHere, useRoom } from "../stores/room";
 import {
   deviceChoices,
@@ -611,8 +612,14 @@ function applyEq(): void {
   if (!elements) return;
   const { eqEnabled, eqGains, eightD: eightDOn } = useSettings.getState();
   if (!eqCtx) {
-    if (!eqEnabled && !spectrumWanted && !eightDOn) return;
-    const ctx = new AudioContext();
+    // On a phone the song goes straight from the media element to the speakers (the platform's own audio path)
+    // unless the equalizer or 8D is actually switched on. Routing every song through Web Audio just to feed a
+    // spectrum meter made WebView play it through a tiny low-latency buffer, which stutters and sounds thin on weak
+    // phones; the phone's meter animates without the analyser instead (see MobileSpectrum).
+    if (!eqEnabled && !eightDOn && (!spectrumWanted || isAndroid)) return;
+    // "playback" asks for a big, steady output buffer: no dropouts, and the lowest CPU cost. Nothing here is
+    // latency-critical (no live input), so a phone never needs the "interactive" default.
+    const ctx = isAndroid ? new AudioContext({ latencyHint: "playback" }) : new AudioContext();
     eqCtx = ctx;
     // A limiter instead of a fixed preamp: a preamp pulled the whole signal
     // down by the largest boost, so every boost made playback quieter. Auto
@@ -675,6 +682,8 @@ function applyEightD(): void {
  * anything new beyond the graph the equalizer already uses.
  */
 export function getSpectrumAnalyser(): AnalyserNode | null {
+  // Phones only get a real analyser while the equalizer / 8D already put the song through Web Audio (see applyEq).
+  if (isAndroid) return spectrumAnalyser;
   if (!spectrumWanted) {
     spectrumWanted = true;
     applyEq();
@@ -1190,6 +1199,41 @@ export function getHeadTrim(trackId: string): number {
   return silenceEdges(trackId)?.head ?? 0;
 }
 
+/* ============================ stall recovery ============================ */
+
+let stallTimer = 0;
+
+function disarmStallRecovery(): void {
+  if (stallTimer) {
+    window.clearTimeout(stallTimer);
+    stallTimer = 0;
+  }
+}
+
+/**
+ * A song that sits in "waiting" for several seconds is usually a connection the player gave up on (a dropped chunk, a
+ * network switch) and will never resume by itself. Re-request the same source and carry on from the same second.
+ */
+function armStallRecovery(e: HTMLAudioElement): void {
+  disarmStallRecovery();
+  stallTimer = window.setTimeout(() => {
+    stallTimer = 0;
+    if (e.paused || e.ended || e.readyState >= 3 || !e.src) return;
+    const at = e.currentTime;
+    const resume = (): void => {
+      e.removeEventListener("loadedmetadata", resume);
+      try {
+        if (at > 0) e.currentTime = at;
+      } catch {
+        /* not seekable yet: it simply starts from the beginning of what loaded */
+      }
+      void e.play().catch(() => undefined);
+    };
+    e.addEventListener("loadedmetadata", resume);
+    e.load();
+  }, 7000);
+}
+
 /* ============================ engine boot ============================ */
 
 export function initAudioEngine(): void {
@@ -1220,11 +1264,15 @@ export function initAudioEngine(): void {
       if (i === mainIdx) updateBuffered();
     });
     e.addEventListener("waiting", () => {
-      if (i === mainIdx) usePlayer.getState()._setBuffering(true);
+      if (i !== mainIdx) return;
+      usePlayer.getState()._setBuffering(true);
+      armStallRecovery(e);
     });
     e.addEventListener("canplay", () => {
       if (i === mainIdx) usePlayer.getState()._setBuffering(false);
+      disarmStallRecovery();
     });
+    for (const ev of ["playing", "pause", "emptied", "ended", "seeked"] as const) e.addEventListener(ev, disarmStallRecovery);
     e.addEventListener("playing", () => {
       if (eqCtx?.state === "suspended") void eqCtx.resume();
       if (i !== mainIdx) return;

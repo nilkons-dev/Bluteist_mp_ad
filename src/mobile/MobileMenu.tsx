@@ -8,6 +8,7 @@
  *
  * It reads the same stores as the sidebar, so a playlist made on either shows on both.
  */
+import { SmoothImg } from "../components/primitives";
 import { useMemo } from "react";
 import { ChevronRight, Compass, Info, Link2, Settings as SettingsIcon } from "lucide-react";
 import { LibIcon } from "../components/LibraryIcons";
@@ -18,6 +19,7 @@ import { shownName, useSession } from "../lib/session";
 import { askToImportPlaylist } from "../lib/importSongs";
 import { useLibrary } from "../stores/library";
 import { useSpotify } from "../lib/spotify";
+import { SpotifyIcon } from "../components/SpotifyIcon";
 import { useUI } from "../stores/ui";
 import { useMobileUI } from "./mobileUi";
 
@@ -91,7 +93,7 @@ export function MobileMenu() {
         <div className="m-spotify">
           <button className="m-spotify-head m-tap" onClick={go(() => navigate({ name: "spotify" }))}>
             <span className="m-spotify-ico">
-              <LibIcon kind="spotify" />
+              <SpotifyIcon className="h-full w-full" />
             </span>
             <span className="m-row-text">
               <span className="m-row-title">Spotify</span>
@@ -103,7 +105,7 @@ export function MobileMenu() {
             <div className="m-spotify-list">
               {spotifyPlaylists.map((p) => (
                 <button key={p.id} className="m-row m-tap" onClick={go(() => navigate({ name: "spotify", param: p.id }))}>
-                  <span className="m-row-cover">{p.thumb ? <img src={p.thumb} alt="" loading="lazy" draggable={false} /> : <LibIcon kind="playlist" />}</span>
+                  <span className="m-row-cover">{p.thumb ? <SmoothImg src={p.thumb} loading="lazy" /> : <LibIcon kind="playlist" />}</span>
                   <span className="m-row-text">
                     <span className="m-row-title">{p.name}</span>
                     <span className="m-row-sub">Spotify{p.owner ? ` · ${p.owner}` : ""}</span>
@@ -116,7 +118,7 @@ export function MobileMenu() {
       ) : (
         <button className="m-spotify-head m-tap m-spotify-connect" disabled={spotifyConnecting} onClick={() => void connectSpotifyNow().catch(() => undefined)}>
           <span className="m-spotify-ico">
-            <LibIcon kind="spotify" />
+            <SpotifyIcon className="h-full w-full" />
           </span>
           <span className="m-row-text">
             <span className="m-row-title">{spotifyConnecting ? "Connecting…" : "Connect Spotify"}</span>

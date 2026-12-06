@@ -5,10 +5,11 @@
  * stay consistent across the entire application.
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, ChevronLeft, ChevronRight, Music2, Play, type LucideIcon } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, MoreHorizontal, Music2, Play, type LucideIcon } from "lucide-react";
+import { isAndroid } from "../mobile/env";
 import { extractPalette, type Palette } from "../lib/ambient";
 import { upgradeArtwork } from "../lib/artwork";
-import { useUI } from "../stores/ui";
+import { useUI, type MenuItem } from "../stores/ui";
 
 /* ============================================================ layout */
 
@@ -159,10 +160,20 @@ export function Artwork({
   rounded?: string;
 }) {
   const [failed, setFailed] = useState(false);
+  const [ready, setReady] = useState(false);
+  const ref = useRef<HTMLImageElement>(null);
   // Original quality even for covers cached before the quality fix — small
   // placeholder URLs heal on sight instead of upscaling a 60px image.
   const displaySrc = upgradeArtwork(src);
-  useEffect(() => setFailed(false), [displaySrc]);
+  useEffect(() => {
+    setFailed(false);
+    setReady(false);
+  }, [displaySrc]);
+  // A cover already in the cache never flashes: it is decoded and shown straight away.
+  useEffect(() => {
+    const img = ref.current;
+    if (img && img.complete && img.naturalWidth > 0) revealWhenDecoded(img, () => setReady(true));
+  }, [displaySrc]);
 
   if (!displaySrc || failed) {
     return (
@@ -173,13 +184,50 @@ export function Artwork({
   }
   return (
     <img
+      ref={ref}
       src={displaySrc}
       alt={alt}
       loading="lazy"
       decoding="async"
       draggable={false}
+      onLoad={(e) => revealWhenDecoded(e.currentTarget, () => setReady(true))}
       onError={() => setFailed(true)}
+      // Hidden until the whole picture is decoded, then faded in: a cover never paints line by line.
+      style={{ opacity: ready ? 1 : 0, transition: "opacity 180ms ease-out" }}
       className={`object-cover bg-ink-hi/[0.04] art-hairline ${rounded} ${className}`}
+    />
+  );
+}
+
+/** Calls `show` once the browser has fully decoded the picture (or straight away where decode() is missing). */
+export function revealWhenDecoded(img: HTMLImageElement, show: () => void): void {
+  if (typeof img.decode === "function") img.decode().then(show, show);
+  else show();
+}
+
+/**
+ * A plain <img> that appears all at once: transparent until fully decoded, then a short fade. For covers that are
+ * not drawn through <Artwork> (the phone's mini player, full-screen player and menu rows).
+ */
+export function SmoothImg({ src, className = "", alt = "", loading }: { src: string; className?: string; alt?: string; loading?: "lazy" | "eager" }) {
+  const [ready, setReady] = useState(false);
+  const ref = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    setReady(false);
+    const img = ref.current;
+    if (img && img.complete && img.naturalWidth > 0) revealWhenDecoded(img, () => setReady(true));
+  }, [src]);
+  return (
+    <img
+      ref={ref}
+      src={src}
+      alt={alt}
+      loading={loading}
+      decoding="async"
+      draggable={false}
+      onLoad={(e) => revealWhenDecoded(e.currentTarget, () => setReady(true))}
+      style={{ opacity: ready ? 1 : 0, transition: "opacity 180ms ease-out" }}
+      className={className}
     />
   );
 }
@@ -567,9 +615,32 @@ export function PlayOverlay({ onClick, title = "Play" }: { onClick: () => void; 
         e.stopPropagation();
         onClick();
       }}
-      className="absolute bottom-2.5 right-2.5 w-11 h-11 rounded-full bg-primary text-on-primary grid place-items-center shadow-float opacity-0 translate-y-1.5 pointer-events-none group-hover:opacity-100 group-hover:translate-y-0 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:translate-y-0 group-focus-within:pointer-events-auto focus-visible:opacity-100 focus-visible:translate-y-0 focus-visible:pointer-events-auto transition-all duration-200 hover:scale-105 active:scale-95"
+      className="play-overlay absolute bottom-2.5 right-2.5 w-11 h-11 rounded-full bg-primary text-on-primary grid place-items-center shadow-float opacity-0 translate-y-1.5 pointer-events-none group-hover:opacity-100 group-hover:translate-y-0 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:translate-y-0 group-focus-within:pointer-events-auto focus-visible:opacity-100 focus-visible:translate-y-0 focus-visible:pointer-events-auto transition-all duration-200 hover:scale-105 active:scale-95"
     >
       <Play className="w-[18px] h-[18px] fill-current ml-0.5" />
+    </button>
+  );
+}
+
+/**
+ * The ⋯ in a cover's top corner (phones only; the desktop has right-click): opens the same menu as the long-press,
+ * rising from the bottom — Download, Add to a playlist, Add to queue ...
+ */
+export function CardMore({ items, label = "More options" }: { items: () => MenuItem[]; label?: string }) {
+  if (!isAndroid) return null;
+  return (
+    <button
+      type="button"
+      data-no-drag
+      aria-label={label}
+      className="m-card-more"
+      onClick={(e) => {
+        e.stopPropagation();
+        const r = e.currentTarget.getBoundingClientRect();
+        useUI.getState().openContextMenu(r.left, r.bottom, items());
+      }}
+    >
+      <MoreHorizontal className="h-[18px] w-[18px]" />
     </button>
   );
 }

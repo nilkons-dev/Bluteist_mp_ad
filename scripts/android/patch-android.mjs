@@ -13,6 +13,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Resvg } from "@resvg/resvg-js";
+import { patchNodePlugin } from "./patch-nodejs-plugin.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const android = join(root, "android");
@@ -21,6 +22,9 @@ const main = join(app, "src", "main");
 const PKG = "com.blutheist.music";
 
 if (!existsSync(app)) throw new Error("android/ not found — run `npx cap add android` first");
+
+// The root-cause fix for the "CRASH_NATIVE (status 5)" crash: one Node.js engine per process (see the file).
+patchNodePlugin(root);
 
 const read = (p) => readFileSync(p, "utf8");
 const write = (p, s) => {
@@ -70,6 +74,19 @@ const write = (p, s) => {
     else x = x.replace(/<activity\b/, `<activity ${name}="${value}"`);
   };
   setActAttr("android:windowSoftInputMode", "adjustResize");
+  // Never re-create the Activity for these changes (a re-create inside a living process was what used to start a
+  // second Node.js engine); the page handles them itself.
+  {
+    const want = ["orientation", "keyboardHidden", "keyboard", "screenSize", "smallestScreenSize", "screenLayout", "uiMode", "locale", "layoutDirection", "density", "fontScale", "navigation", "colorMode"];
+    const m = /(<activity\b[^>]*?\sandroid:configChanges=")([^"]*)(")/.exec(x);
+    if (m) {
+      const have = new Set(m[2].split("|").filter(Boolean));
+      want.forEach((w) => have.add(w));
+      x = x.replace(m[0], `${m[1]}${[...have].join("|")}${m[3]}`);
+    } else {
+      setActAttr("android:configChanges", want.join("|"));
+    }
+  }
   setActAttr("android:launchMode", "singleTask");
 
   if (!x.includes("SpotifyLoginActivity")) {

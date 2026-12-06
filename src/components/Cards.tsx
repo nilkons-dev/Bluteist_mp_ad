@@ -4,11 +4,12 @@ import { albumPayload, useDrag } from "../lib/dnd";
 import { usePlayer } from "../stores/player";
 import { tintHoverHandlers, useUI, type MenuItem } from "../stores/ui";
 import { trackMenuItems } from "../lib/trackActions";
-import { Artwork, PlayOverlay, ShelfScroller } from "./primitives";
+import { Artwork, CardMore, PlayOverlay, ShelfScroller } from "./primitives";
 import { FitText } from "./FitText";
 import { shortTitle } from "../lib/format";
 import type { Album, Artist, HomeItem, HomeShelf, PlaylistCard, Track } from "../types";
 import type { KeyboardEvent } from "react";
+import { browseMenuItems } from "../lib/trackActions";
 
 /** Keyboard activation for div-based cards (button semantics, kept clickable). */
 function activateOnKey(open: () => void) {
@@ -26,6 +27,7 @@ function activateOnKey(open: () => void) {
    keep the cover at its tuned 168px. */
 const CARD =
   "fit-host group w-[184px] shrink-0 text-left cursor-pointer active:scale-[0.98] rounded-xl p-2 transition-colors duration-200 hover:bg-ink-hi/[0.08]";
+
 
 const CARD_TITLE = "text-[15px] font-semibold text-ink-hi leading-snug";
 const CARD_SUB = "text-[13px] text-ink-dim mt-0.5";
@@ -50,6 +52,7 @@ export function TrackCard({ track, menu = () => trackMenuItems(track) }: { track
     >
       <div className="relative overflow-hidden rounded-xl">
         <Artwork src={track.thumb} className="w-full aspect-square rounded-xl transition-transform duration-300 ease-out origin-top group-hover:scale-[1.05]" iconClassName="w-7 h-7" />
+        <CardMore items={menu} />
         <PlayOverlay onClick={() => playTrack(track)} />
       </div>
       <div className="mt-2.5">
@@ -77,6 +80,7 @@ export function AlbumCard({ album }: { album: Album }) {
     >
       <div className="relative overflow-hidden rounded-xl">
         <Artwork src={album.thumb} className="w-full aspect-square rounded-xl transition-transform duration-300 ease-out origin-top group-hover:scale-[1.05]" iconClassName="w-7 h-7" />
+        <CardMore items={() => browseMenuItems({ browseId: album.id, title: album.title, subtitle: `${album.artist}${album.year ? ` · ${album.year}` : ""}`, thumb: album.thumb, type: "album" })} />
         <PlayOverlay onClick={() => void playAlbum(album.id)} />
       </div>
       <div className="mt-2.5">
@@ -130,6 +134,7 @@ export function PlaylistCardView({ playlist }: { playlist: PlaylistCard }) {
     >
       <div className="relative overflow-hidden rounded-xl">
         <Artwork src={playlist.thumb} className="w-full aspect-square rounded-xl transition-transform duration-300 ease-out origin-top group-hover:scale-[1.05]" iconClassName="w-7 h-7" />
+        <CardMore items={() => browseMenuItems({ browseId: playlist.id, title: playlist.title, subtitle: playlist.subtitle || "Playlist", thumb: playlist.thumb, type: "playlist" })} />
         <PlayOverlay onClick={() => void playPlaylist(playlist.id)} />
       </div>
       <div className="mt-2.5">

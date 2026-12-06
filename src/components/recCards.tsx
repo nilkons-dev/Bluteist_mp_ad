@@ -9,18 +9,19 @@
  * Colors are picked by a stable hash of the card id — same card, same color,
  * every visit (no lottery between renders).
  */
-import { EyeOff, Radio } from "lucide-react";
+import { Download, EyeOff, ListPlus, ListStart, Play, Radio } from "lucide-react";
 import { useDrag } from "../lib/dnd";
-import { playSource } from "../lib/recs/playback";
+import { playSource, type PlaySource } from "../lib/recs/playback";
 import { pastelFor, type HomeSection } from "../lib/recs/sections";
-import { trackMenuItems } from "../lib/trackActions";
+import { browseMenuItems, trackMenuItems } from "../lib/trackActions";
 import { useHomeEngagement } from "../stores/homeEngagement";
 import { usePlayer, useTrackPlayback } from "../stores/player";
 import { tintHoverHandlers, useUI, type MenuItem } from "../stores/ui";
 import type { Track } from "../types";
-import { Artwork, EqBars, PlayOverlay, ShelfScroller } from "./primitives";
+import { Artwork, CardMore, EqBars, PlayOverlay, ShelfScroller } from "./primitives";
 import { FitText } from "./FitText";
 import { shortTitle } from "../lib/format";
+import { downloadAll } from "../lib/downloads";
 
 /* Same hover-only tile as the Cards.tsx shelf cards (keep the two in sync):
    transparent at rest, translucent box fades in on hover, 8px inset —
@@ -143,6 +144,26 @@ export function TrackColumns({ items }: { items: TrackItem[] }) {
   );
 }
 
+
+/** The ⋯ menu of a mix / radio card: what can be done with the whole source. */
+function sourceMenu(name: string, thumb: string | null, source: PlaySource): MenuItem[] {
+  if (source.type === "album") return browseMenuItems({ browseId: source.albumId, title: name, subtitle: "Album", thumb: thumb ?? "", type: "album" });
+  if (source.type === "yt-playlist") return browseMenuItems({ browseId: source.playlistId, title: name, subtitle: "Playlist", thumb: thumb ?? "", type: "playlist" });
+  const items: MenuItem[] = [
+    { subject: { title: name, subtitle: "Mix", thumb: thumb ?? undefined } },
+    { label: "Play", icon: Play, action: () => void playSource(source) },
+  ];
+  if (source.type === "tracks") {
+    const tracks = source.tracks;
+    items.push(
+      { label: "Play next", icon: ListStart, action: () => usePlayer.getState().addToQueue(tracks, true) },
+      { label: "Add to queue", icon: ListPlus, action: () => usePlayer.getState().addToQueue(tracks) },
+      { label: "Download all", icon: Download, separatorBefore: true, action: () => void downloadAll(tracks, `"${name}"`) }
+    );
+  }
+  return items;
+}
+
 export function MixCard({ item }: { item: MixItem }) {
   const [c1, c2] = pastelFor(item.id);
   return (
@@ -165,6 +186,7 @@ export function MixCard({ item }: { item: MixItem }) {
         >
           <FitText text={item.name} className="text-[14px] font-extrabold tracking-[-0.01em] text-black/[0.82]" />
         </div>
+        <CardMore items={() => sourceMenu(item.name, item.thumb, item.source)} />
         <PlayOverlay onClick={() => void playSource(item.source)} title={`Play ${item.name}`} />
       </div>
       <div className="mt-2.5">
@@ -199,6 +221,7 @@ export function RadioCard({ item }: { item: RadioItem }) {
         <div className="absolute bottom-0 left-0 right-0 px-3 pb-2.5">
           <FitText text={item.name} className="text-[15.5px] font-extrabold tracking-[-0.01em] text-black/[0.82]" />
         </div>
+        <CardMore items={() => sourceMenu(item.name, item.thumb, item.source)} />
         <PlayOverlay onClick={() => void playSource(item.source)} title={`Play the ${item.name} radio`} />
       </div>
       <div className="mt-2.5">

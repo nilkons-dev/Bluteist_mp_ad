@@ -6,12 +6,14 @@
    ========================================================================================== */
 
 html.platform-android {
-  /* The WebView already sits between the system bars (StatusBar overlay is off), so no top/bottom inset is added
-     here — adding the inset again left a blank band above the app. Only the left/right cutout insets apply. */
-  --sat: 0px;
-  --sab: 0px;
-  --sal: env(safe-area-inset-left, 0px);
-  --sar: env(safe-area-inset-right, 0px);
+  /* System-bar sizes. The native side (MainActivity) measures the real status bar, navigation bar, cutout and
+     keyboard on every phone and writes --bl-sat / --bl-sab / --bl-sal / --bl-sar onto <html>; on phones that keep
+     the classic window they stay unset, so the page gets 0 there and the system already lays it out between the
+     bars. Every full-screen layer pads itself with these, and paints its own colour behind the bars. */
+  --sat: var(--bl-sat, 0px);
+  --sab: var(--bl-sab, 0px);
+  --sal: var(--bl-sal, 0px);
+  --sar: var(--bl-sar, 0px);
   --m-gutter: 14px;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
@@ -63,7 +65,7 @@ html.platform-android textarea {
   display: flex;
   flex-direction: column;
   height: 100dvh;
-  padding: 0 var(--sar) 0 var(--sal);
+  padding: var(--sat) var(--sar) 0 var(--sal);
   background: #000;
   overflow: hidden;
 }
@@ -345,6 +347,24 @@ html.platform-android textarea {
   transform: rotate(24deg);
 }
 
+.platform-android .m-mood-art {
+  position: absolute;
+  right: -10px;
+  bottom: -8px;
+  z-index: 1;
+  width: 58px;
+  height: 58px;
+  border-radius: 8px;
+  object-fit: cover;
+  transform: rotate(22deg);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.45);
+  opacity: 0;
+  transition: opacity 0.2s ease-out;
+}
+.platform-android .m-mood-art.is-shown {
+  opacity: 1;
+}
+
 /* ---------------------------------------------------------------- heroes */
 .platform-android .collection-hero-text {
   padding-top: 118px !important;
@@ -367,6 +387,14 @@ html.platform-android textarea {
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07), 0 8px 24px -8px rgb(0 0 0 / 0.7);
   overflow: hidden;
   flex-shrink: 0;
+}
+.platform-android .m-mini.is-pulling {
+  transition: none;
+}
+.platform-android .m-mini.is-leaving {
+  transform: translateY(140%);
+  opacity: 0;
+  transition: transform 0.18s ease-in, opacity 0.18s ease-in;
 }
 .platform-android .m-mini-row {
   display: flex;
@@ -407,9 +435,9 @@ html.platform-android textarea {
 .platform-android .m-mini-play {
   display: grid;
   place-items: center;
-  width: 40px;
+  width: 36px;
   height: 44px;
-  min-width: 40px;
+  min-width: 36px;
   border: 0;
   background: none;
   color: rgb(255 255 255 / 0.9);
@@ -421,11 +449,11 @@ html.platform-android textarea {
 .platform-android .m-mini-play {
   background: #fff;
   color: #000;
-  width: 42px;
-  height: 42px;
-  min-width: 42px;
-  min-height: 42px;
-  margin: 0 2px;
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  margin: 0 1px;
 }
 .platform-android .m-mini-play.is-loading {
   animation: m-pulse 1s ease-in-out infinite;
@@ -504,8 +532,10 @@ html.platform-android textarea {
   display: flex;
   flex-shrink: 0;
   align-items: stretch;
-  height: 56px;
-  background: rgb(0 0 0 / 0.97);
+  box-sizing: border-box;
+  height: calc(56px + var(--sab));
+  padding-bottom: var(--sab);
+  background: #000;
   border-top: 1px solid rgb(255 255 255 / 0.07);
 }
 .platform-android .kb-open .m-nav,
@@ -572,11 +602,13 @@ html.platform-android textarea {
   top: 0;
   bottom: 0;
   left: 0;
-  width: min(90vw, 380px);
+  /* The menu fills the whole screen, bars included: its own colour is what shows behind them. */
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--sat) var(--sar) var(--sab) var(--sal);
   display: flex;
   flex-direction: column;
   background: rgb(14 14 16);
-  box-shadow: 0 0 60px rgb(0 0 0 / 0.7);
   transform: translateX(-102%);
   transition: transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1);
   will-change: transform;
@@ -813,6 +845,8 @@ html.platform-android textarea {
   right: 0;
   bottom: 0;
   height: min(82dvh, 720px);
+  box-sizing: border-box;
+  padding-bottom: var(--sab);
   display: flex;
   flex-direction: column;
   border-radius: 24px 24px 0 0;
@@ -1072,7 +1106,8 @@ html.perf-low .sx-aqua {
   z-index: 100;
   display: flex;
   flex-direction: column;
-  padding: 0 20px 12px;
+  box-sizing: border-box;
+  padding: var(--sat) calc(20px + var(--sar)) calc(12px + var(--sab)) calc(20px + var(--sal));
   background: linear-gradient(180deg, rgb(var(--page-wash, 40 40 44) / 0.95) 0%, rgb(var(--page-bg, 18 18 20)) 58%, #070708 100%);
   animation: m-player-in 0.32s cubic-bezier(0.2, 0.9, 0.3, 1);
   transition: transform 0.22s cubic-bezier(0.3, 0.7, 0.3, 1);
@@ -1439,9 +1474,9 @@ html.m-layer-player .m-nav {
   place-items: center;
   width: 40px;
   height: 40px;
-  border-radius: 12px;
-  background: #1db954;
-  color: #000;
+  border-radius: 50%;
+  background: transparent;
+  overflow: hidden;
 }
 .platform-android .m-spotify-ico .lb-ico {
   width: 24px;
@@ -1471,4 +1506,73 @@ html.m-layer-player .m-nav {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+
+/* ---------------------------------------------------------------- system-bar safe areas (other fixed layers) */
+.platform-android .fixed.top-\[78px\] {
+  top: calc(78px + var(--sat));
+}
+.platform-android .m-folder-sheet {
+  padding-bottom: var(--sab);
+}
+
+/* ---------------------------------------------------------------- poster cards: corner ⋯ and a smaller play button */
+.platform-android .m-card-more {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  color: #fff;
+  background: rgb(0 0 0 / 0.55);
+  touch-action: manipulation;
+}
+.platform-android .m-card-more:active {
+  background: rgb(0 0 0 / 0.8);
+  transform: scale(0.94);
+}
+.platform-android .play-overlay {
+  width: 32px;
+  height: 32px;
+  bottom: 8px;
+  right: 8px;
+}
+.platform-android .play-overlay svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---------------------------------------------------------------- download progress */
+.platform-android .m-chip.is-downloading {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(90deg, rgb(255 255 255 / 0.28) var(--dl, 0%), rgb(255 255 255 / 0.1) var(--dl, 0%));
+}
+.platform-android .m-dl-ring {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-radius: 50%;
+  background: conic-gradient(#fff var(--dl, 0%), rgb(255 255 255 / 0.25) 0);
+  -webkit-mask: radial-gradient(circle, transparent 5px, #000 5.5px);
+  mask: radial-gradient(circle, transparent 5px, #000 5.5px);
+}
+/* The player fills the screen: the cover grows into spare height, so no band of empty space is left under the buttons. */
+.platform-android .m-player-art-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.platform-android .m-player-gesture {
+  flex: 1 1 auto;
+}
+.platform-android .m-player-extras {
+  margin-top: 8px;
+  padding-bottom: 6px;
 }

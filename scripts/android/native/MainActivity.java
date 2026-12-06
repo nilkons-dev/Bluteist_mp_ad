@@ -5,13 +5,28 @@ import android.os.Build;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.graphics.Color;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebView;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
 
 public class MainActivity extends BridgeActivity {
+    /** Last system-bar insets in CSS pixels (top, bottom, left, right), re-sent to every page that loads. */
+    private volatile String insetsJs = null;
+    /** Edge-to-edge (transparent bars, the page paints behind them) on Android 11+; older phones keep the classic window. */
+    private boolean edgeToEdge = false;
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         CrashLog.install(getApplicationContext());
@@ -19,9 +34,88 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(BlutheistNative.class);
         super.onCreate(savedInstanceState);
         CrashLog.recordPreviousExit(getApplicationContext());
+        setupSystemBars();
         guardRenderer();
         handleOpenIntent(getIntent());
     }
+
+    /**
+     * One system-bar strategy for every phone. Android 15 forces edge-to-edge (the page used to slide under the
+     * status bar there while older phones placed it below), so the same layout is now used everywhere it is reliable:
+     * transparent bars, the real inset sizes handed to the page as CSS variables (--bl-sat / --bl-sab / --bl-sal /
+     * --bl-sar), and the keyboard shrinking the page. The page paints behind the bars, so a bar always has the
+     * colour of the screen under it. Older phones (below Android 11) keep the classic window and get their bar
+     * colour from {@link #bars}.
+     */
+    private void setupSystemBars() {
+        final Window window = getWindow();
+        final Bridge bridge = getBridge();
+        if (bridge == null || bridge.getWebView() == null) return;
+        bridge.getWebView().addJavascriptInterface(bars, "BlutheistBars");
+        window.setStatusBarColor(Color.BLACK);
+        window.setNavigationBarColor(Color.BLACK);
+        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
+        if (controller != null) {
+            controller.setAppearanceLightStatusBars(false);
+            controller.setAppearanceLightNavigationBars(false);
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return;
+
+        edgeToEdge = true;
+        WindowCompat.setDecorFitsSystemWindows(window, false);
+        window.setStatusBarColor(Color.TRANSPARENT);
+        window.setNavigationBarColor(Color.TRANSPARENT);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.setNavigationBarContrastEnforced(false);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            WindowManager.LayoutParams attrs = window.getAttributes();
+            attrs.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            window.setAttributes(attrs);
+        }
+        final View content = findViewById(android.R.id.content);
+        ViewCompat.setOnApplyWindowInsetsListener(content, (v, insets) -> {
+            Insets sys = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+            Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
+            boolean keyboard = ime.bottom > sys.bottom;
+            // The keyboard shrinks the page (the viewport is set to resize with it); bars are the page's own padding.
+            v.setPadding(0, 0, 0, keyboard ? ime.bottom : 0);
+            float d = getResources().getDisplayMetrics().density;
+            insetsJs =
+                "(function(){var s=document.documentElement.style;"
+                    + "s.setProperty('--bl-sat','" + (sys.top / d) + "px');"
+                    + "s.setProperty('--bl-sab','" + (keyboard ? 0 : sys.bottom / d) + "px');"
+                    + "s.setProperty('--bl-sal','" + (sys.left / d) + "px');"
+                    + "s.setProperty('--bl-sar','" + (sys.right / d) + "px');})()";
+            pushInsets();
+            return WindowInsetsCompat.CONSUMED;
+        });
+        ViewCompat.requestApplyInsets(content);
+    }
+
+    private void pushInsets() {
+        final String js = insetsJs;
+        final Bridge bridge = getBridge();
+        if (js == null || bridge == null || bridge.getWebView() == null) return;
+        final WebView wv = bridge.getWebView();
+        wv.post(() -> wv.evaluateJavascript(js, null));
+    }
+
+    /** Called by the page (preboot) to colour the bars on phones that are not edge-to-edge. */
+    public final class BarsBridge {
+        @JavascriptInterface
+        public void setColor(final String hex) {
+            if (edgeToEdge) return; // the page itself is under the bars
+            runOnUiThread(() -> {
+                try {
+                    int c = Color.parseColor(hex);
+                    getWindow().setStatusBarColor(c);
+                    getWindow().setNavigationBarColor(c);
+                } catch (Exception ignored) {
+                    // a bad colour string just leaves the bars as they are
+                }
+            });
+        }
+    }
+    private final BarsBridge bars = new BarsBridge();
 
     @Override
     protected void onNewIntent(Intent intent) {
@@ -65,6 +159,18 @@ public class MainActivity extends BridgeActivity {
         if (bridge == null) return;
         bridge.setWebViewClient(
             new BridgeWebViewClient(bridge) {
+                @Override
+                public void onPageCommitVisible(WebView view, String url) {
+                    super.onPageCommitVisible(view, url);
+                    pushInsets(); // the new document gets the bar sizes before its first paint
+                }
+
+                @Override
+                public void onPageFinished(WebView view, String url) {
+                    super.onPageFinished(view, url);
+                    pushInsets();
+                }
+
                 @Override
                 @TargetApi(Build.VERSION_CODES.O)
                 public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {

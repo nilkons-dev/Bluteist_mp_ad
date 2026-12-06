@@ -57,8 +57,24 @@ export function installMediaControls(): void {
     if (s.duration > 0) quiet(ms.setPositionState({ duration: s.duration, playbackRate: 1, position: Math.min(s.position, s.duration) }));
   };
 
+  // The same three buttons, as a notification of their own in the notification list.
+  androidNative.onControlAction((a) => {
+    const st = usePlayer.getState();
+    if (a === "prev") st.prev();
+    else if (a === "next") st.next(true);
+    else st.toggle();
+  });
+  let ctlKey = "";
+  const syncControls = (t: Track | null, playing: boolean): void => {
+    const key = t ? `${t.id}|${playing}` : "";
+    if (key === ctlKey) return;
+    ctlKey = key;
+    void androidNative.setControls(t ? { show: true, title: t.title, artist: t.artist, playing } : { show: false });
+  };
+
   usePlayer.subscribe((s) => {
     const t = shownTrack(s);
+    syncControls(t ?? null, s.playing);
     if (t && t.id !== lastId) {
       lastId = t.id;
       quiet(

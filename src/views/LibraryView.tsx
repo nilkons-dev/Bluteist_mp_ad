@@ -18,6 +18,7 @@ import { plural } from "../lib/format";
 import { localToTrack } from "../lib/localTrack";
 import { isPinned, useLibrary, type LibraryFolder, type PinnedSingleKey, type Playlist } from "../stores/library";
 import { usePlayer } from "../stores/player";
+import { useSpotify } from "../lib/spotify";
 import { useUI } from "../stores/ui";
 import type { LocalTrack } from "../../electron/local-library";
 import type { Track } from "../types";
@@ -131,6 +132,8 @@ export function LibraryView() {
   const unfiled = playlists.filter((p) => !p.folderId);
   const pinnedFirst = [...unfiled.filter((p) => p.pinned), ...unfiled.filter((p) => !p.pinned)];
   const play = (tracks: Track[], from: string) => (): void => usePlayer.getState().playQueue(tracks, 0, from);
+  const spotifyConnected = useSpotify((s) => s.status.connected);
+  const spotifyPlaylists = useSpotify((s) => s.playlists);
 
   /** A collection's options: pin it to the top of the left panel, or unpin it. */
   const pinMenu =
@@ -229,6 +232,8 @@ export function LibraryView() {
           </div>
         ) : folders.length ? (
           <p className="text-[14px] text-ink-dim">All your playlists are in folders.</p>
+        ) : spotifyConnected && spotifyPlaylists.length ? (
+          <p className="text-[14px] text-ink-dim">Your Spotify playlists are below.</p>
         ) : (
           <EmptyState
             icon={ListMusic}
@@ -237,6 +242,23 @@ export function LibraryView() {
           />
         )}
       </Shelf>
+
+      {spotifyConnected && spotifyPlaylists.length > 0 && (
+        <Shelf label="Spotify playlists">
+          <div className="stack-grid">
+            {spotifyPlaylists.map((p) => (
+              <CoverStack
+                key={p.id}
+                covers={[p.thumb].filter(Boolean) as string[]}
+                title={p.name}
+                subtitle={`Spotify${p.owner ? ` · ${p.owner}` : ""}`}
+                fallback={ListMusic}
+                onOpen={() => navigate({ name: "spotify", param: p.id })}
+              />
+            ))}
+          </div>
+        </Shelf>
+      )}
     </div>
   );
 }

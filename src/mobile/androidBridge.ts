@@ -27,8 +27,10 @@ interface NativePlugin {
   audioFolders(): Promise<{ granted: boolean; folders: Array<{ path: string; count: number }> }>;
   takeOpenFiles(): Promise<{ paths: string[] }>;
   keepAwake(opts: { on: boolean }): Promise<void>;
+  setControls(opts: { show: boolean; title?: string; artist?: string; playing?: boolean }): Promise<void>;
   ignoreBatteryOptimizations(): Promise<{ granted: boolean }>;
   addListener(eventName: "openFiles", fn: () => void): Promise<{ remove: () => Promise<void> }>;
+  addListener(eventName: "controlAction", fn: (e: { action: "prev" | "next" | "toggle" }) => void): Promise<{ remove: () => Promise<void> }>;
   lastCrash(): Promise<{ text: string }>;
   clearLastCrash(): Promise<void>;
 }
@@ -494,6 +496,8 @@ export function createAndroidBridge(): BlutheistApi {
 /** Android-only extras the mobile UI uses directly. */
 export const androidNative = {
   keepAwake: (on: boolean) => Native.keepAwake({ on }).catch(() => undefined),
+  setControls: (o: { show: boolean; title?: string; artist?: string; playing?: boolean }) => Native.setControls(o).catch(() => undefined),
+  onControlAction: (fn: (a: "prev" | "next" | "toggle") => void) => void Native.addListener("controlAction", (e) => fn(e.action)).catch(() => undefined),
   ignoreBatteryOptimizations: () => Native.ignoreBatteryOptimizations().catch(() => ({ granted: false })),
   /** Where the page can reach local cover art (the loopback server), once the backend is up. */
   artBase: (): string | null => artBase,

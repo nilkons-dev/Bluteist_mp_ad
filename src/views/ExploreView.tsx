@@ -195,19 +195,46 @@ export function MoodTiles({ limit = 40 }: { limit?: number }) {
   return (
     <div className="m-mood-grid">
       {moods.slice(0, limit).map((m) => (
-        <button
-          key={`${m.title}-${m.params ?? ""}`}
-          className="m-mood m-tap"
-          style={tone(m.color ?? "#5b4bd6")}
-          onClick={() => {
-            if (m.params && m.browseId === MOOD_BROWSE_ID) return navigate({ name: "mood", param: m.params });
-            setQuery(m.title);
-            navigate({ name: "search" });
-          }}
-        >
-          <span>{m.title}</span>
-        </button>
+        <MoodTile key={`${m.title}-${m.params ?? ""}`} mood={m} />
       ))}
     </div>
+  );
+}
+
+/** One Browse-all tile: the category's colour, its name, and a tilted poster of its first playlist in the corner. */
+function MoodTile({ mood }: { mood: MoodEntry }) {
+  const setQuery = useUI((s) => s.setSearchQuery);
+  const navigate = useUI((s) => s.navigate);
+  const params = mood.params ?? "";
+  const key = params && mood.browseId === MOOD_BROWSE_ID ? `mood:${MOOD_BROWSE_ID}|${params}` : "";
+  const { ref, covers, onError } = useCovers<HTMLButtonElement>(key, () => requireBridge().getMoodCovers(mood.browseId, params));
+  const [shown, setShown] = useState(false);
+  const cover = covers[0];
+  useEffect(() => setShown(false), [cover]);
+  return (
+    <button
+      ref={ref}
+      className="m-mood m-tap"
+      style={tone(mood.color ?? "#5b4bd6")}
+      onClick={() => {
+        if (key) return navigate({ name: "mood", param: params });
+        setQuery(mood.title);
+        navigate({ name: "search" });
+      }}
+    >
+      <span>{mood.title}</span>
+      {cover && (
+        <img
+          className={`m-mood-art${shown ? " is-shown" : ""}`}
+          src={cover}
+          alt=""
+          draggable={false}
+          decoding="async"
+          // Appears whole, once decoded: never line by line.
+          onLoad={(e) => (typeof e.currentTarget.decode === "function" ? e.currentTarget.decode().then(() => setShown(true), () => setShown(true)) : setShown(true))}
+          onError={onError}
+        />
+      )}
+    </button>
   );
 }

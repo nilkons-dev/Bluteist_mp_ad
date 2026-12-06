@@ -10,6 +10,7 @@
  *   transport   shuffle · previous · play · next · repeat, and the draggable slider with elapsed / total
  *   extras      sleep timer · lyrics · queue (the desktop's own buttons) + download, equalizer, more
  */
+import { SmoothImg } from "../components/primitives";
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Download, Heart, ListPlus, MoreHorizontal } from "lucide-react";
 import { EyeExtras } from "../components/EyeExtras";
@@ -34,6 +35,9 @@ function PlayerBody({ track, onClose }: { track: Track; onClose: () => void }) {
   const liked = useLibrary((s) => s.liked.some((t) => t.id === track.id));
   const toggleLike = useLibrary((s) => s.toggleLike);
   const dl = useLibrary((s) => s.downloads[track.id]?.status);
+  const dlProgress = useLibrary((s) => s.downloads[track.id]?.progress ?? 0);
+  const pct = Math.max(0, Math.min(100, Math.round(dlProgress <= 1 ? dlProgress * 100 : dlProgress)));
+  const downloading = !!dl && dl !== "done" && dl !== "failed";
   const openContextMenu = useUI((s) => s.openContextMenu);
   const palette = useArtworkPalette(track.thumb);
 
@@ -109,7 +113,7 @@ function PlayerBody({ track, onClose }: { track: Track; onClose: () => void }) {
         <div className="m-player-art-wrap">
           <div className={`m-player-art${playing ? " is-playing" : ""}`}>
             {track.thumb ? (
-              <img key={track.id} src={upgradeArtwork(track.thumb, 800)} alt="" className="m-player-img animate-art-in" draggable={false} />
+              <SmoothImg key={track.id} src={upgradeArtwork(track.thumb, 800)} className="m-player-img" loading="eager" />
             ) : (
               <span className="grid h-full w-full place-items-center">
                 <SpCoverNote />
@@ -146,9 +150,15 @@ function PlayerBody({ track, onClose }: { track: Track; onClose: () => void }) {
       </div>
 
       <div className="m-player-actions">
-        <button className="m-chip m-tap" onClick={() => void startDownload(track)} aria-label="Download">
-          {dl === "done" ? <Check className="w-[18px] h-[18px]" /> : <Download className="w-[18px] h-[18px]" />}
-          <span>{dl === "done" ? "Saved" : dl ? "Saving…" : "Download"}</span>
+        <button className={`m-chip m-tap${downloading ? " is-downloading" : ""}`} onClick={() => void startDownload(track)} aria-label={downloading ? `Downloading ${pct}%` : "Download"} style={downloading ? ({ ["--dl" as string]: `${pct}%` } as React.CSSProperties) : undefined}>
+          {dl === "done" ? (
+            <Check className="w-[18px] h-[18px]" />
+          ) : downloading ? (
+            <span className="m-dl-ring" aria-hidden="true" />
+          ) : (
+            <Download className="w-[18px] h-[18px]" />
+          )}
+          <span>{dl === "done" ? "Saved offline" : downloading ? `${pct}%` : "Download"}</span>
         </button>
         <button className="m-chip m-tap" onClick={() => useUI.getState().openFloating("eq")} aria-label="Equalizer">
           <span className="m-chip-eq">EQ</span>

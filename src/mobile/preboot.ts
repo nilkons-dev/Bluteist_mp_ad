@@ -33,14 +33,8 @@ if (isAndroid) {
 /* ------------------------------------------------------------------ system bars, Back button */
 
 async function setupNative(): Promise<void> {
-  try {
-    const { StatusBar, Style } = await import("@capacitor/status-bar");
-    await StatusBar.setStyle({ style: Style.Dark });
-    await StatusBar.setBackgroundColor({ color: "#000000" });
-    await StatusBar.setOverlaysWebView({ overlay: false });
-  } catch {
-    /* the theme in styles.xml already paints black bars */
-  }
+  // System bars are handled natively (MainActivity): edge-to-edge with the real inset sizes written to <html> as
+  // --bl-sat / --bl-sab, so the StatusBar plugin must stay out of it (its overlay switch fights that on Android 15).
 
   // No native long-press menus (Save image / Open link): the app's own context menu replaces them.
   document.addEventListener(

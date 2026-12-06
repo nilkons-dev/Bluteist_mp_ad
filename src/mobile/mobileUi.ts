@@ -7,6 +7,10 @@ interface MobileUI {
   /** true while the full-screen search field is focused (hides the bottom nav so the keyboard has room) */
   searchFocused: boolean;
   setSearchFocused(v: boolean): void;
+  /** The song whose mini player the user pulled away; it stays hidden until another song starts or playback resumes. */
+  miniHiddenFor: string | null;
+  hideMini(trackId: string): void;
+  showMini(): void;
 }
 
 export const useMobileUI = create<MobileUI>((set) => ({
@@ -14,4 +18,7 @@ export const useMobileUI = create<MobileUI>((set) => ({
   setDrawer: (drawerOpen) => set({ drawerOpen }),
   searchFocused: false,
   setSearchFocused: (searchFocused) => set({ searchFocused }),
+  miniHiddenFor: null,
+  hideMini: (miniHiddenFor) => set({ miniHiddenFor }),
+  showMini: () => set({ miniHiddenFor: null }),
 }));

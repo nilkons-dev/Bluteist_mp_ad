@@ -7,8 +7,9 @@
  *   bottom tabs     Home · Search · Library · Menu (Menu opens the full "Your Library" panel as a drawer)
  *   queue / room    the right rail, as a bottom sheet
  */
+import { SmoothImg } from "../components/primitives";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Home, Library as LibraryIcon, Menu as MenuIcon, MoreHorizontal, Pause, Play, Search, SkipBack, SkipForward, X } from "lucide-react";
+import { Heart, Home, Library as LibraryIcon, Menu as MenuIcon, MoreHorizontal, Pause, Play, Search, SkipBack, SkipForward, X } from "lucide-react";
 import { TopBar } from "../components/TopBar";
 import { MobileMenu } from "./MobileMenu";
 import { RightRail } from "../components/RightRail";
@@ -22,6 +23,7 @@ import { SpCoverNote } from "../components/SpotifyIcons";
 import { FitText } from "../components/FitText";
 import { usePlayer, shownTrack } from "../stores/player";
 import { useUI } from "../stores/ui";
+import { useLibrary } from "../stores/library";
 import { upgradeArtwork } from "../lib/artwork";
 import { fmtTime, shortTitle } from "../lib/format";
 import { trackMenuItems } from "../lib/trackActions";
@@ -66,8 +68,22 @@ function MiniPlayer() {
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const [scrub, setScrub] = useState<number | null>(null); // 0..1 while the slider is being dragged
+  const trackId = track?.id ?? "";
+  const liked = useLibrary((s) => (trackId ? s.liked.some((t) => t.id === trackId) : false));
+  const toggleLike = useLibrary((s) => s.toggleLike);
+  const hiddenFor = useMobileUI((s) => s.miniHiddenFor);
+  const hideMini = useMobileUI((s) => s.hideMini);
+  const showMini = useMobileUI((s) => s.showMini);
+  const [pull, setPull] = useState(0); // px the player is being pulled down
+  const [leaving, setLeaving] = useState(false);
 
-  if (!track) return null;
+  // A pulled-away player comes back as soon as playback starts again (or another song begins).
+  useEffect(() => {
+    if (playing) showMini();
+  }, [playing, trackId, showMini]);
+  useEffect(() => setLeaving(false), [hiddenFor]);
+
+  if (!track || hiddenFor === track.id) return null;
   const shownPos = scrub !== null && duration > 0 ? scrub * duration : position;
   const pct = duration > 0 ? Math.min(100, Math.max(0, (shownPos / duration) * 100)) : 0;
 
@@ -78,7 +94,12 @@ function MiniPlayer() {
   };
 
   return (
-    <div className="m-mini" role="contentinfo" aria-label="Now playing">
+    <div
+      className={`m-mini${pull > 0 ? " is-pulling" : ""}${leaving ? " is-leaving" : ""}`}
+      style={pull > 0 && !leaving ? { transform: `translateY(${pull}px)`, opacity: Math.max(0.25, 1 - pull / 140) } : undefined}
+      role="contentinfo"
+      aria-label="Now playing"
+    >
       <div className="m-mini-row">
         <button
           className="m-mini-main m-tap"
@@ -87,13 +108,40 @@ function MiniPlayer() {
           onTouchStart={(e) => {
             swipe.current = { x: e.touches[0]?.clientX ?? 0, y: e.touches[0]?.clientY ?? 0 };
           }}
+          onTouchMove={(e) => {
+            const s0 = swipe.current;
+            const t = e.touches[0];
+            if (!s0 || !t) return;
+            const dx = t.clientX - s0.x;
+            const dy = t.clientY - s0.y;
+            // Pulling down drags the whole player along with the finger.
+            if (dy > 8 && dy > Math.abs(dx)) setPull(Math.min(dy, 160));
+            else if (pull) setPull(0);
+          }}
+          onTouchCancel={() => {
+            swipe.current = null;
+            setPull(0);
+          }}
           onTouchEnd={(e) => {
             const s0 = swipe.current;
             swipe.current = null;
             const t = e.changedTouches[0];
-            if (!s0 || !t) return;
+            if (!s0 || !t) {
+              setPull(0);
+              return;
+            }
             const dx = t.clientX - s0.x;
             const dy = t.clientY - s0.y;
+            // Pulled down far enough: the player slides away (playback goes on; the notification keeps its controls).
+            if (dy > 64 && dy > Math.abs(dx)) {
+              setLeaving(true);
+              window.setTimeout(() => {
+                setPull(0);
+                hideMini(track.id);
+              }, 180);
+              return;
+            }
+            setPull(0);
             // Swipe up: full-screen player. Swipe sideways: next / previous song.
             if (dy < -36 && Math.abs(dy) > Math.abs(dx)) toggleNowPlaying();
             else if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) {
@@ -104,7 +152,7 @@ function MiniPlayer() {
         >
           <span className="m-mini-art">
             {track.thumb ? (
-              <img key={track.id} src={upgradeArtwork(track.thumb, 200)} alt="" className="h-full w-full object-cover animate-art-in" draggable={false} />
+              <SmoothImg key={track.id} src={upgradeArtwork(track.thumb, 200)} className="h-full w-full object-cover" />
             ) : (
               <span className="grid h-full w-full place-items-center">
                 <SpCoverNote />
@@ -121,6 +169,9 @@ function MiniPlayer() {
           </span>
         </button>
         <div className="m-mini-ctl">
+          <button className={`m-tap m-mini-btn${liked ? " is-liked" : ""}`} onClick={() => toggleLike(track)} aria-label={liked ? "Remove from Liked Songs" : "Add to Liked Songs"} aria-pressed={liked}>
+            <Heart className="h-[21px] w-[21px]" fill={liked ? "currentColor" : "none"} />
+          </button>
           <button className="m-tap m-mini-btn" onClick={prev} aria-label="Previous song">
             <SkipBack className="h-[22px] w-[22px]" fill="currentColor" />
           </button>
@@ -289,7 +340,11 @@ const SEARCH_VIEWS = new Set(["home", "search", "explore"]);
 export function MobileShell({ children, shellRef }: { children: ReactNode; shellRef: RefObject<HTMLDivElement> }) {
   const keyboard = useKeyboardOpen();
   const showSearch = useUI((s) => SEARCH_VIEWS.has(s.view.name));
-  const hasTrack = usePlayer((s) => !!shownTrack(s));
+  const miniHiddenFor = useMobileUI((s) => s.miniHiddenFor);
+  const hasTrack = usePlayer((s) => {
+    const t = shownTrack(s);
+    return !!t && t.id !== miniHiddenFor;
+  });
   return (
     <div ref={shellRef} className={`m-shell ambient-root text-ink select-none${keyboard ? " kb-open" : ""}${hasTrack ? " has-mini" : ""}${showSearch ? " m-has-search" : ""}`}>
       <TopBar />

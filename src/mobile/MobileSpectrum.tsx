@@ -6,6 +6,7 @@
 import { useEffect, useRef } from "react";
 import { getSpectrumAnalyser } from "../lib/audio";
 import { usePlayer } from "../stores/player";
+import { effectiveTier } from "./env";
 
 const BARS = 30;
 const BASE = 0.045;
@@ -43,9 +44,25 @@ export function MobileSpectrum({ className = "" }: { className?: string }) {
 
     // Heard level of each band: dB from a 4096-point analysis, tilted 3 dB an octave (music falls away ~4.5 dB an
     // octave), scaled to what this song actually reaches so a quiet one still fills the frame.
+    // Without the analyser (the phone plays straight to the speakers unless the equalizer / 8D is on, so the audio
+    // path stays clean) the meter moves on its own: a bass-weighted pulse with slow drifting bands. It costs next
+    // to nothing and never touches the audio.
+    const synth = (t: number): number[] => {
+      const beat = Math.pow(Math.max(0, Math.sin(t * 11.9)), 3);
+      const out: number[] = [];
+      for (let i = 0; i < BARS; i++) {
+        const k = i / (BARS - 1);
+        const body = 0.62 - 0.34 * k;
+        const drift = 0.5 + 0.5 * Math.sin(t * (1.3 + 0.41 * i) + i * 1.7);
+        const flutter = 0.5 + 0.5 * Math.sin(t * (3.1 + 0.23 * i) + i * 0.9);
+        const hit = beat * (1 - k) * 0.35;
+        out.push(Math.min(1, Math.max(0.06, body * (0.45 + 0.4 * drift + 0.15 * flutter) + hit)));
+      }
+      return out;
+    };
     const levels = (): number[] | null => {
       if (!analyser) analyser = getSpectrumAnalyser();
-      if (!analyser) return null;
+      if (!analyser) return synth(performance.now() / 1000);
       if (data.length !== analyser.frequencyBinCount) data = new Float32Array(analyser.frequencyBinCount);
       analyser.getFloatFrequencyData(data);
       const nyq = analyser.context.sampleRate / 2;
@@ -103,9 +120,16 @@ export function MobileSpectrum({ className = "" }: { className?: string }) {
       return moving;
     };
 
+    const minGap = effectiveTier() === "low" ? 32 : 0; // ~30 fps on weak phones
+    let lastDraw = 0;
     const frame = (n: number): void => {
       raf = 0;
       if (dead) return;
+      if (minGap && n - lastDraw < minGap) {
+        raf = requestAnimationFrame(frame);
+        return;
+      }
+      lastDraw = n;
       const dt = Math.min(0.05, last ? (n - last) / 1000 : 0.016);
       last = n;
       const p = playingRef.current && !document.hidden;

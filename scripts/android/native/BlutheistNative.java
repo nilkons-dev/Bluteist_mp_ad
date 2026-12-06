@@ -2,6 +2,14 @@ package com.blutheist.music;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.IntentFilter;
+import androidx.core.app.NotificationCompat;
+import androidx.core.content.ContextCompat;
 import android.content.Context;
 import android.content.Intent;
 import android.database.Cursor;
@@ -101,6 +109,87 @@ public class BlutheistNative extends Plugin {
     @PermissionCallback
     private void notificationsCallback(PluginCall call) {
         respond(call, getPermissionState("notifications") == PermissionState.GRANTED);
+    }
+
+
+    /* ------------------------------------------------------------------ controls in the notification list */
+
+    private static final String CTL_CHANNEL = "blutheist_controls";
+    private static final int CTL_ID = 7311;
+    private static final String ACT_PREV = "com.blutheist.music.CTL_PREV";
+    private static final String ACT_TOGGLE = "com.blutheist.music.CTL_TOGGLE";
+    private static final String ACT_NEXT = "com.blutheist.music.CTL_NEXT";
+    private BroadcastReceiver controlReceiver;
+
+    private PendingIntent controlIntent(Context ctx, String action, int code) {
+        Intent i = new Intent(action).setPackage(ctx.getPackageName());
+        return PendingIntent.getBroadcast(ctx, code, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    /**
+     * A normal notification (it stays in the notification list, under the system's media card) with previous /
+     * play-pause / next buttons. The buttons come back to the page as a "controlAction" event.
+     * args: show (false removes it), title, artist, playing.
+     */
+    @PluginMethod
+    public void setControls(PluginCall call) {
+        final Context ctx = getContext();
+        final NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) {
+            call.resolve();
+            return;
+        }
+        if (!Boolean.TRUE.equals(call.getBoolean("show", true))) {
+            nm.cancel(CTL_ID);
+            call.resolve();
+            return;
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= 26) {
+                NotificationChannel ch = new NotificationChannel(CTL_CHANNEL, "Playback controls", NotificationManager.IMPORTANCE_LOW);
+                ch.setShowBadge(false);
+                ch.setSound(null, null);
+                nm.createNotificationChannel(ch);
+            }
+            if (controlReceiver == null) {
+                controlReceiver = new BroadcastReceiver() {
+                    @Override
+                    public void onReceive(Context c, Intent intent) {
+                        JSObject o = new JSObject();
+                        String a = intent.getAction();
+                        o.put("action", ACT_PREV.equals(a) ? "prev" : ACT_NEXT.equals(a) ? "next" : "toggle");
+                        notifyListeners("controlAction", o, true);
+                    }
+                };
+                IntentFilter f = new IntentFilter();
+                f.addAction(ACT_PREV);
+                f.addAction(ACT_TOGGLE);
+                f.addAction(ACT_NEXT);
+                ContextCompat.registerReceiver(ctx.getApplicationContext(), controlReceiver, f, ContextCompat.RECEIVER_NOT_EXPORTED);
+            }
+            final boolean playing = Boolean.TRUE.equals(call.getBoolean("playing", false));
+            Intent launch = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
+            PendingIntent open = launch == null ? null : PendingIntent.getActivity(ctx, 0, launch, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CTL_CHANNEL)
+                .setSmallIcon(android.R.drawable.ic_media_play)
+                .setContentTitle(call.getString("title", "Blutheist"))
+                .setContentText(call.getString("artist", ""))
+                .setOnlyAlertOnce(true)
+                .setSilent(true)
+                .setShowWhen(false)
+                .setOngoing(playing)
+                .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .addAction(android.R.drawable.ic_media_previous, "Previous", controlIntent(ctx, ACT_PREV, 1))
+                .addAction(playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play, playing ? "Pause" : "Play", controlIntent(ctx, ACT_TOGGLE, 2))
+                .addAction(android.R.drawable.ic_media_next, "Next", controlIntent(ctx, ACT_NEXT, 3));
+            if (open != null) b.setContentIntent(open);
+            Notification n = b.build();
+            nm.notify(CTL_ID, n);
+        } catch (Exception ignored) {
+            // no notification permission / channel trouble: the system media card still works
+        }
+        call.resolve();
     }
 
     /** The recorded crash report (empty when the last run ended normally). */
