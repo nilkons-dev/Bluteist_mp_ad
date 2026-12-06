@@ -403,6 +403,7 @@ export function ErrorState({
       </div>
       <h3 className="text-[15px] font-semibold text-ink-hi">{title}</h3>
       {body && <p className="text-[13px] text-ink-dim mt-1.5 max-w-sm leading-relaxed">{body}</p>}
+      <BackendErrorDetail />
       {onRetry && (
         <Btn variant="glass" className="mt-5" onClick={onRetry}>
           {retryLabel}
@@ -410,6 +411,14 @@ export function ErrorState({
       )}
     </div>
   );
+}
+
+/** Phone only: the music engine's own words for what failed, small, under the friendly message. */
+function BackendErrorDetail() {
+  if (!document.documentElement.classList.contains("platform-android")) return null;
+  const detail = (window as unknown as { __bluLastError?: string }).__bluLastError;
+  if (!detail) return null;
+  return <p className="text-[11px] text-ink-faint/70 mt-2 max-w-xs break-words">{detail.slice(0, 220)}</p>;
 }
 
 /* ============================================================ skeletons */

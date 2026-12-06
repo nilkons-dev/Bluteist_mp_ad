@@ -4,6 +4,13 @@
  * runs before any of them is evaluated. Every shim is feature-detected: on a newer Node it does nothing.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// Phone tuning, read by the shared modules when they load (so this must run before them):
+//  - no PO-token minting (a jsdom/BotGuard run per session; the phone's stream clients don't need one)
+//  - songs are fetched as parallel ranged chunks (stream-proxy) instead of one throttled connection
+//  - the first three stream clients are asked at once (music-service), the first playable URL wins
+process.env.BLUTHEIST_NO_POTOKEN ||= "1";
+process.env.BLUTHEIST_CHUNKED ||= "1";
+process.env.BLUTHEIST_RACE_CLIENTS ||= "3";
 import "./unicode"; // property-escape regexes, normalize, TextDecoder labels (the embedded Node has no ICU)
 import "./intl-shim"; // the Intl object, which that Node lacks entirely
 

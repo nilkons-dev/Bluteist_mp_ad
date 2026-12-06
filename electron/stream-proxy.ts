@@ -15,7 +15,7 @@ import path from "path";
 import type { AddressInfo } from "net";
 import { audioMime } from "./audio-types";
 import { localStreamPath, readArtFile } from "./local-library";
-import { resolveStream, evictOldest } from "./music-service";
+import { resolveStream, evictOldest, type ResolvedStream } from "./music-service";
 
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
@@ -173,6 +173,154 @@ async function fetchUpstream(
   }
 }
 
+/**
+ * Phones (BLUTHEIST_CHUNKED=1): the song is fetched as many small ranged requests, several at once, and handed to the
+ * player in order. One long connection is throttled by the server and a stall in it stalls the song; a window of
+ * short requests uses the whole link, starts playing after the first 256 KB, and a failed piece is simply asked for
+ * again. Returns false (before any byte is written) when it cannot take the request, and the single-stream path runs.
+ */
+const CHUNKED = process.env.BLUTHEIST_CHUNKED === "1";
+const FIRST_CHUNK_BYTES = 262_144;
+const CHUNK_BYTES = Number(process.env.BLUTHEIST_CHUNK_BYTES) || 1_048_576;
+const CHUNK_AHEAD = Number(process.env.BLUTHEIST_CHUNK_AHEAD) || 4;
+
+async function serveChunked(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  trackId: string | null,
+  key: string,
+  initial: ResolvedStream,
+  range: string,
+  maxKbps: number | undefined
+): Promise<boolean> {
+  const m = /^bytes=(\d+)-(\d*)$/.exec(range);
+  if (!m) return false;
+  let stream = initial;
+  const start = Number(m[1]);
+  let end = m[2] === "" ? Number.POSITIVE_INFINITY : Number(m[2]);
+  let total = typeof stream.clen === "number" && stream.clen > 0 ? stream.clen : 0;
+
+  const parent = new AbortController();
+  const hangup = (): void => parent.abort(new Error("player hung up"));
+  req.on("close", hangup);
+
+  const get = async (a: number, b: number): Promise<{ buf: Buffer; total: number; mime: string }> => {
+    let lastErr: unknown = new Error("chunk failed");
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (parent.signal.aborted) break;
+      const c = new AbortController();
+      const link = (): void => c.abort();
+      parent.signal.addEventListener("abort", link, { once: true });
+      const timer = setTimeout(() => c.abort(new Error("chunk timeout")), 30_000);
+      try {
+        const r = await fetchUpstream(stream.url, `bytes=${a}-${b}`, c);
+        if (r.status === 403 && trackId && attempt < 2) {
+          stream = await resolveStream(trackId, true, maxKbps); // an expired URL: one fresh resolution
+          continue;
+        }
+        if (r.status !== 206 && !(r.status === 200 && a === 0)) throw new Error(`HTTP ${r.status}`);
+        const buf = Buffer.from(await r.arrayBuffer());
+        const cr = r.headers.get("content-range");
+        const tot = cr ? Number(/\/(\d+)$/.exec(cr)?.[1] ?? 0) : r.status === 200 ? buf.length : 0;
+        return { buf, total: tot, mime: r.headers.get("content-type") ?? "" };
+      } catch (err) {
+        lastErr = err;
+        if (parent.signal.aborted) break;
+        await new Promise((resolve) => setTimeout(resolve, 200 * (attempt + 1)));
+      } finally {
+        clearTimeout(timer);
+        parent.signal.removeEventListener("abort", link);
+      }
+    }
+    throw lastErr;
+  };
+
+  let first: { buf: Buffer; total: number; mime: string };
+  try {
+    first = await get(start, Math.min(end, start + FIRST_CHUNK_BYTES - 1));
+  } catch {
+    req.off("close", hangup);
+    return false;
+  }
+  if (!total) total = first.total;
+  if (!total || first.buf.length === 0) {
+    req.off("close", hangup);
+    return false;
+  }
+  if (start >= total) {
+    res.writeHead(416, { "Access-Control-Allow-Origin": "*", "Content-Range": `bytes */${total}` });
+    res.end();
+    req.off("close", hangup);
+    return true;
+  }
+  end = Math.min(end, total - 1);
+
+  // Same rule as the single-stream path: a mid-song range must come from the file this URL served before.
+  const identity = `${stream.itag ?? "?"}:${stream.clen ?? total}`;
+  const before = served.get(key);
+  if (start > 0 && before && before !== identity) {
+    console.warn(`[blutheist] proxy: rendition changed mid-song for ${trackId}, refusing the range`);
+    res.writeHead(409, { "Access-Control-Allow-Origin": "*" });
+    res.end();
+    req.off("close", hangup);
+    return true;
+  }
+  served.set(key, identity);
+  evictOldest(served, 500);
+
+  const mime = (first.mime || stream.mime || "audio/mp4").split(";")[0] + (first.mime.includes(";") ? ";" + first.mime.split(";").slice(1).join(";") : "");
+  res.writeHead(206, {
+    "Access-Control-Allow-Origin": "*",
+    "Cache-Control": "no-store",
+    "Accept-Ranges": "bytes",
+    "Content-Type": mime,
+    "Content-Length": String(end - start + 1),
+    "Content-Range": `bytes ${start}-${end}/${total}`,
+  });
+
+  const jobs: Array<Promise<Buffer>> = [Promise.resolve(first.buf.subarray(0, end - start + 1))];
+  let next = start + jobs.length * 0 + Math.min(first.buf.length, end - start + 1);
+  const launch = (): void => {
+    while (jobs.length < CHUNK_AHEAD && next <= end) {
+      const a = next;
+      const b = Math.min(end, a + CHUNK_BYTES - 1);
+      next = b + 1;
+      const p = get(a, b).then((r) => r.buf);
+      p.catch(() => undefined); // surfaced when it is awaited below; never an unhandled rejection
+      jobs.push(p);
+    }
+  };
+  try {
+    launch();
+    while (jobs.length) {
+      const buf = await (jobs.shift() as Promise<Buffer>);
+      launch();
+      if (res.destroyed) break;
+      if (!res.write(buf)) {
+        await new Promise<void>((resolve) => {
+          const settle = (): void => {
+            res.off("drain", settle);
+            res.off("close", settle);
+            resolve();
+          };
+          res.once("drain", settle);
+          res.once("close", settle);
+        });
+      }
+      if (res.destroyed) break;
+    }
+    if (!res.destroyed) res.end();
+  } catch (err) {
+    console.warn("[blutheist] proxy chunk error:", err instanceof Error ? err.message : err);
+    // Headers are out: the honest answer is to drop the connection, so the player asks again.
+    if (!res.destroyed) res.destroy();
+  } finally {
+    parent.abort(); // cancels whatever is still in flight
+    req.off("close", hangup);
+  }
+  return true;
+}
+
 async function handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   try {
     const url = new URL(req.url ?? "/", "http://127.0.0.1");
@@ -256,6 +404,7 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse): Prom
     }
 
     let stream = await resolveStream(trackId as string, false, maxKbps);
+    if (CHUNKED && range && (await serveChunked(req, res, trackId, key, stream, range, maxKbps))) return;
     let ctl = new AbortController();
     let upstream = await fetchUpstream(stream.url, range, ctl);
 

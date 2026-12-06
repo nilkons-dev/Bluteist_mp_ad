@@ -119,6 +119,21 @@ async function createSession(): Promise<any> {
   // makes the home feed, charts and search results regional. Resolved before
   // the bootstrap so visitor data and content context agree on the region.
   const market = resolveDeviceMarket();
+  // Phones (BLUTHEIST_NO_POTOKEN=1): one session, no BotGuard. Minting a PO token runs a whole fake browser (jsdom) and
+  // costs seconds of CPU and tens of MB on every session — and the streams the phone plays (VISIONOS / IOS /
+  // ANDROID_VR clients) need none. The first search or song no longer waits behind it.
+  if (process.env.BLUTHEIST_NO_POTOKEN === "1") {
+    const lean = await Innertube.create({
+      retrieve_player: true,
+      enable_session_cache: false,
+      location: market.country,
+      lang: displayLanguage(),
+    });
+    (lean as any).__visitorData = lean?.session?.context?.client?.visitorData;
+    (lean as any).__poToken = undefined;
+    (lean as any).__market = market.country;
+    return lean;
+  }
   // Phase 1: bootstrap session just to obtain visitor data.
   const bootstrap = await Innertube.create({
     retrieve_player: false,
@@ -1233,36 +1248,41 @@ export function resolveStream(
     for (let round = 0; round < 2; round++) {
       const yt = await getYT();
       const poToken: string | undefined = (yt as any).__poToken;
-      for (let i = 0; i < STREAM_CLIENTS.length; i++) {
-        const idx = (preferredClientIdx + i) % STREAM_CLIENTS.length;
+      // One client's whole attempt: info → pick a rendition → prove the URL plays. Throws if any step fails.
+      const attempt = async (idx: number): Promise<ResolvedStream> => {
         const client = STREAM_CLIENTS[idx];
+        const info = await yt.getBasicInfo(videoId, { client, po_token: poToken });
+        const sd: any = info?.streaming_data;
+        const audioOnly: any[] = (sd?.adaptive_formats ?? []).filter((f: any) => f?.has_audio && !f?.has_video);
+        console.log(
+          `[blutheist] stream ${client}: playability=${String((info as any)?.playability_status?.status ?? "?")} audio=${audioOnly.length} plainUrl=${audioOnly.filter((f: any) => f?.url).length}`
+        );
+        const picked = await pickAudio(info, yt, maxKbps, mp4Only, pin);
+        if (!picked) throw new Error(`no audio format for client ${client}`);
+        // Validate from the same network path the proxy will use; a bad URL (e.g. SABR-gated) moves us to the
+        // next client instead of failing at the media element.
+        if (!(await probeUrl(picked.url))) throw new Error(`stream rejected for client ${client}`);
+        preferredClientIdx = idx;
+        const value: ResolvedStream = { url: picked.url, mime: picked.mime, lufs: picked.lufs, itag: picked.itag, clen: picked.clen };
+        const ts = Date.now();
+        resolveCache.set(key, { value, ts, expiresAt: ts + streamTtlMs(value.url, ts) });
+        evictOldest(resolveCache, RESOLVE_CACHE_MAX);
+        return value;
+      };
+      const order = Array.from({ length: STREAM_CLIENTS.length }, (_, i) => (preferredClientIdx + i) % STREAM_CLIENTS.length);
+      // Phones (BLUTHEIST_RACE_CLIENTS=3): the first few clients are tried AT ONCE and the first that proves a playable
+      // URL wins — one slow or rejected client no longer costs seconds before the next is even asked.
+      const raceN = Math.max(1, Math.min(order.length, Number(process.env.BLUTHEIST_RACE_CLIENTS) || 1));
+      if (raceN > 1) {
         try {
-          const info = await yt.getBasicInfo(videoId, { client, po_token: poToken });
-          const sd: any = info?.streaming_data;
-          const audioOnly: any[] = (sd?.adaptive_formats ?? []).filter(
-            (f: any) => f?.has_audio && !f?.has_video
-          );
-          console.log(
-            `[blutheist] stream ${client}: playability=${String((info as any)?.playability_status?.status ?? "?")} audio=${audioOnly.length} plainUrl=${audioOnly.filter((f: any) => typeof f.url === "string").length} sig=${audioOnly.filter((f: any) => typeof f.signature_cipher === "string" || typeof f.cipher === "string").length} hls=${sd?.hls_manifest_url ? "y" : "n"}`
-          );
-          const picked = await pickAudio(info, yt, maxKbps, mp4Only, pin);
-          if (!picked) throw new Error(`no audio format for client ${client}`);
-          // Validate from the same network path the proxy will use; a bad URL
-          // (e.g. SABR-gated) moves us to the next client instead of failing
-          // at the media element.
-          if (!(await probeUrl(picked.url))) throw new Error(`stream rejected for client ${client}`);
-          preferredClientIdx = idx;
-          const value: ResolvedStream = {
-            url: picked.url,
-            mime: picked.mime,
-            lufs: picked.lufs,
-            itag: picked.itag,
-            clen: picked.clen,
-          };
-          const ts = Date.now();
-          resolveCache.set(key, { value, ts, expiresAt: ts + streamTtlMs(value.url, ts) });
-          evictOldest(resolveCache, RESOLVE_CACHE_MAX);
-          return value;
+          return await Promise.any(order.slice(0, raceN).map((idx) => attempt(idx)));
+        } catch (agg) {
+          lastErr = (agg as AggregateError)?.errors?.[0] ?? agg;
+        }
+      }
+      for (const idx of order.slice(raceN > 1 ? raceN : 0)) {
+        try {
+          return await attempt(idx);
         } catch (err) {
           lastErr = err;
         }
@@ -1309,4 +1329,10 @@ export function resolveStream(
 export function retryStream(videoId: string): void {
   for (const key of [...resolveCache.keys()]) if (key.startsWith(`${videoId}|`)) resolveCache.delete(key);
   preferredClientIdx = (preferredClientIdx + 1) % STREAM_CLIENTS.length;
+}
+
+
+/** Forget the YouTube session so the next call builds a fresh one (the phone's retry after a failed request). */
+export async function resetYtSession(): Promise<void> {
+  await resetSession();
 }

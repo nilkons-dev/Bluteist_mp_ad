@@ -43,6 +43,7 @@ const write = (p, s) => {
     ["android.permission.READ_MEDIA_AUDIO"],
     ["android.permission.READ_EXTERNAL_STORAGE", 'android:maxSdkVersion="32"'],
     ["android.permission.WRITE_EXTERNAL_STORAGE", 'android:maxSdkVersion="28"'],
+    ["android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"],
   ];
   const have = (name) => x.includes(`android:name="${name}"`);
   const add = perms
@@ -58,6 +59,9 @@ const write = (p, s) => {
   };
   setAppAttr("android:usesCleartextTraffic", "true"); // the loopback stream server is plain http://127.0.0.1
   setAppAttr("android:largeHeap", "true");
+  // A reinstall must start clean: no Auto Backup restore of the previous install's data (caches, session, library).
+  setAppAttr("android:allowBackup", "false");
+  setAppAttr("android:fullBackupContent", "false");
   setAppAttr("android:hardwareAccelerated", "true");
 
   const setActAttr = (name, value) => {
@@ -77,6 +81,24 @@ const write = (p, s) => {
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:theme="@style/AppTheme.NoActionBar" />
     </application>`
+    );
+  }
+
+  if (!x.includes('android:mimeType="audio/*"')) {
+    // "Open with": tapping an audio file offers Blutheist in the system's chooser.
+    x = x.replace(
+      /(<activity\b[\s\S]*?)(<\/activity>)/,
+      `$1    <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="application/ogg" />
+                <data android:mimeType="application/x-ogg" />
+            </intent-filter>
+        $2`
     );
   }
 
@@ -103,6 +125,7 @@ const write = (p, s) => {
   cpSync(join(root, "scripts/android/native/MainActivity.java"), join(dir, "MainActivity.java"));
   cpSync(join(root, "scripts/android/native/CrashLog.java"), join(dir, "CrashLog.java"));
   cpSync(join(root, "scripts/android/native/SpotifyLoginActivity.java"), join(dir, "SpotifyLoginActivity.java"));
+  cpSync(join(root, "scripts/android/native/OpenedAudio.java"), join(dir, "OpenedAudio.java"));
 }
 
 /* ------------------------------------------------------------------ gradle */

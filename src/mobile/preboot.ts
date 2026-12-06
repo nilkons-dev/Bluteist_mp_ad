@@ -205,9 +205,29 @@ async function setupPlaybackSupport(): Promise<void> {
   usePlayer.subscribe((s, prev) => {
     if (s.playing && !prev.playing && !asked) {
       asked = true;
-      void androidNative.requestNotifications();
+      // Notification controls need the notification permission now; then, once, a prompt to keep the app running in
+      // the background — some phones otherwise end playback the moment the screen turns off.
+      void androidNative.requestNotifications().then(() => {
+        let done = false;
+        try {
+          done = localStorage.getItem("blutheist.batteryAsked") === "1";
+        } catch {
+          /* ignore */
+        }
+        if (done) return;
+        window.setTimeout(() => {
+          try {
+            localStorage.setItem("blutheist.batteryAsked", "1");
+          } catch {
+            /* ignore */
+          }
+          void androidNative.ignoreBatteryOptimizations();
+        }, 6000);
+      });
     }
   });
+  const { installMediaControls } = await import("./mediaControls");
+  installMediaControls();
   document.addEventListener("visibilitychange", () => audio.resumeAudioGraph());
   window.setInterval(() => {
     if (usePlayer.getState().playing) audio.resumeAudioGraph();

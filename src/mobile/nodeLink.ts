@@ -82,7 +82,10 @@ function onMessage(json: string): void {
       if (!p) break;
       pending.delete(msg.id);
       if (msg.ok) p.resolve(msg.value);
-      else p.reject(new Error(msg.error || "Request failed"));
+      else {
+        (window as unknown as { __bluLastError?: string }).__bluLastError = msg.error || "Request failed";
+        p.reject(new Error(msg.error || "Request failed"));
+      }
       break;
     }
     case "evt":

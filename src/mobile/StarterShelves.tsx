@@ -55,9 +55,11 @@ function ShelfBody({ shelf }: { shelf: StarterShelf }) {
 }
 
 export function StarterShelves({ shelves }: { shelves: StarterShelf[] }) {
+  // Artist rows are the page's last: the top is songs, playlists and albums.
+  const ordered = [...shelves.filter((s) => s.kind !== "artists"), ...shelves.filter((s) => s.kind === "artists")];
   return (
     <>
-      {shelves.map((s) => (
+      {ordered.map((s) => (
         <LazyBlock key={s.id}>
           <ShelfBody shelf={s} />
         </LazyBlock>

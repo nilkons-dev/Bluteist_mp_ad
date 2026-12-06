@@ -134,6 +134,15 @@ final class CrashLog {
                 if (ts <= seen) continue;
                 if (ts > newest) newest = ts;
                 int r = i.getReason();
+                // Only a death the user would have noticed is a crash: a real crash/ANR/initialisation failure, or the
+                // app being killed while it was on screen. A system or battery manager reclaiming a BACKGROUND app
+                // (the "o-kill" of some phone makers, "low memory" while cached) is normal and says nothing is broken.
+                boolean realCrash = r == ApplicationExitInfo.REASON_CRASH
+                        || r == ApplicationExitInfo.REASON_CRASH_NATIVE
+                        || r == ApplicationExitInfo.REASON_ANR
+                        || r == ApplicationExitInfo.REASON_INITIALIZATION_FAILURE;
+                boolean wasVisible = i.getImportance() <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE;
+                if (!realCrash && !wasVisible) continue;
                 // Ordinary ends: the user swiped it away, the system stopped it for a permission/user change.
                 if (r == ApplicationExitInfo.REASON_USER_REQUESTED
                         || r == ApplicationExitInfo.REASON_USER_STOPPED

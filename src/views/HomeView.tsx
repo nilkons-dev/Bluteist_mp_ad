@@ -156,6 +156,12 @@ export function HomeView() {
   const { sections, profile } = useHomeFeed();
   // Phone: a full screen of songs at once (the personal ones first, the market's starter pool filling up to ~48).
   const starter = useStarter();
+  // Phone: shelves of songs, albums and playlists first; the ones made of artists sit at the very bottom.
+  const ordered = useMemo(() => {
+    if (!isAndroid) return sections;
+    const isArtists = (s: (typeof sections)[number]): boolean => s.items.length > 0 && s.items.filter((i) => i.style === "artist").length * 2 > s.items.length;
+    return [...sections.filter((s) => !isArtists(s)), ...sections.filter(isArtists)];
+  }, [sections]);
   const quick = useMemo(() => (isAndroid ? buildQuickPicks(sections, starter.songs) : []), [sections, starter.songs]);
   // The greeting follows the clock: checked every few minutes, so a Home left open through noon turns over by itself.
   const [greeting, setGreeting] = useState(() => greetingFor(new Date()));
@@ -202,7 +208,7 @@ export function HomeView() {
             subtitle={profile && sections.some((x) => x.layout === "songrows") ? "In the vein of what you play" : "Popular right now, to start you off"}
           />
         )}
-        {sections.map((section) => (
+        {ordered.map((section) => (
           // The phone's Quick picks already holds the engine's song rows.
           isAndroid && section.layout === "songrows" ? null :
           // A press inside a row counts for its kind: the rows you play from rise on your next visit.

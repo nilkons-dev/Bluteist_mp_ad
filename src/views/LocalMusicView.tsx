@@ -8,7 +8,7 @@
  * request. Renames and removals only edit Blutheist's metadata/index — the
  * folders and files on disk are never touched.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   ChevronRight,
@@ -41,6 +41,7 @@ import { usePlayer } from "../stores/player";
 import { isUnderPath } from "../../electron/local-paths";
 import { useSettings } from "../stores/settings";
 import { useUI } from "../stores/ui";
+import { isAndroid } from "../lib/platform";
 import type { FolderStatus, LocalFolderEntry, LocalTrack } from "../../electron/local-library";
 import type { Track } from "../types";
 import { localToTrack } from "../lib/localTrack";
@@ -156,16 +157,29 @@ export function LocalMusicView() {
     setFolderAt(null);
   }, [openPath]);
 
+  // First visit on a phone with nothing imported: look for the music already on the device, no folder picking needed.
+  const autoScanned = useRef(false);
+  useEffect(() => {
+    if (!isAndroid || autoScanned.current || !lib) return;
+    if (lib.folders.length === 0 && lib.tracks.length === 0) {
+      autoScanned.current = true;
+      void rescan();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lib]);
+
   const rescan = async (): Promise<void> => {
     if (!window.bytune) return;
     setScanning(true);
     try {
-      const res = await window.bytune.scanLibrary(settings.filterNonMusicAudio);
+      // Phone: first look for music anywhere on the device (every folder Android's media index knows), then scan it.
+      const bridge = window.bytune as unknown as { scanDevice?: (f: boolean) => Promise<unknown> };
+      const res = isAndroid && bridge.scanDevice ? await bridge.scanDevice(settings.filterNonMusicAudio) : await window.bytune.scanLibrary(settings.filterNonMusicAudio);
       setLib(res as LibState);
       void refresh();
       toast("Local library scanned", "success");
-    } catch {
-      toast("Scan failed", "error");
+    } catch (err) {
+      toast(isAndroid && err instanceof Error && err.message ? err.message : "Scan failed", "error");
     } finally {
       setScanning(false);
     }

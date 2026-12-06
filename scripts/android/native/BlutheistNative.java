@@ -2,7 +2,20 @@ package com.blutheist.music;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.PowerManager;
+import android.provider.MediaStore;
+import android.provider.Settings;
+import com.getcapacitor.JSArray;
+import java.io.File;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import androidx.activity.result.ActivityResult;
 import com.getcapacitor.annotation.ActivityCallback;
 import android.os.Build;
@@ -29,6 +42,23 @@ import com.getcapacitor.annotation.PermissionCallback;
     }
 )
 public class BlutheistNative extends Plugin {
+
+    /** Audio files handed to the app before the page was ready (a cold "Open with"), waiting to be taken. */
+    private static final List<String> PENDING_OPEN = Collections.synchronizedList(new ArrayList<String>());
+    private static BlutheistNative instance;
+    private PowerManager.WakeLock wake;
+
+    @Override
+    public void load() {
+        instance = this;
+    }
+
+    /** Called from MainActivity (any thread) with the path of a file the user opened with Blutheist. */
+    static void deliverOpenedFile(String path) {
+        PENDING_OPEN.add(path);
+        if (instance != null) instance.notifyListeners("openFiles", new JSObject(), true);
+    }
+
 
     private String audioAlias() {
         return Build.VERSION.SDK_INT >= 33 ? "audio33" : "audioLegacy";
@@ -104,5 +134,103 @@ public class BlutheistNative extends Plugin {
         } else {
             call.reject("cancelled");
         }
+    }
+
+    /** Paths of audio files opened with the app since last asked (and clears them). */
+    @PluginMethod
+    public void takeOpenFiles(PluginCall call) {
+        JSArray arr = new JSArray();
+        synchronized (PENDING_OPEN) {
+            for (String p : PENDING_OPEN) arr.put(p);
+            PENDING_OPEN.clear();
+        }
+        JSObject ret = new JSObject();
+        ret.put("paths", arr);
+        call.resolve(ret);
+    }
+
+    /**
+     * Every folder that holds music, as Android's own media index knows it — the reliable way to find all the songs
+     * on the phone (internal storage and SD card) without walking directories the app may not be allowed to list.
+     */
+    @PluginMethod
+    public void audioFolders(PluginCall call) {
+        JSObject ret = new JSObject();
+        JSArray arr = new JSArray();
+        if (getPermissionState(audioAlias()) != PermissionState.GRANTED) {
+            ret.put("granted", false);
+            ret.put("folders", arr);
+            call.resolve(ret);
+            return;
+        }
+        Map<String, Integer> counts = new LinkedHashMap<String, Integer>();
+        String selection = MediaStore.Audio.Media.IS_RINGTONE + "=0 AND " + MediaStore.Audio.Media.IS_NOTIFICATION + "=0 AND "
+                + MediaStore.Audio.Media.IS_ALARM + "=0";
+        try (Cursor c = getContext().getContentResolver().query(
+                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, new String[] { MediaStore.Audio.Media.DATA }, selection, null, null)) {
+            if (c != null) {
+                int col = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA);
+                while (c.moveToNext()) {
+                    String p = c.getString(col);
+                    if (p == null) continue;
+                    File parent = new File(p).getParentFile();
+                    if (parent == null) continue;
+                    String dir = parent.getAbsolutePath();
+                    Integer n = counts.get(dir);
+                    counts.put(dir, n == null ? 1 : n + 1);
+                }
+            }
+        } catch (Exception ignored) {
+            // no media index: the page falls back to the standard Music and Download folders
+        }
+        for (Map.Entry<String, Integer> e : counts.entrySet()) {
+            JSObject o = new JSObject();
+            o.put("path", e.getKey());
+            o.put("count", e.getValue());
+            arr.put(o);
+        }
+        ret.put("granted", true);
+        ret.put("folders", arr);
+        call.resolve(ret);
+    }
+
+    /** Holds the CPU awake while a song plays, so the screen can be off. */
+    @PluginMethod
+    public void keepAwake(PluginCall call) {
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on"));
+        try {
+            if (on) {
+                if (wake == null) {
+                    PowerManager pm = (PowerManager) getContext().getSystemService(Context.POWER_SERVICE);
+                    wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Blutheist:playback");
+                    wake.setReferenceCounted(false);
+                }
+                if (!wake.isHeld()) wake.acquire(6L * 60 * 60 * 1000);
+            } else if (wake != null && wake.isHeld()) {
+                wake.release();
+            }
+        } catch (Exception ignored) {
+        }
+        call.resolve();
+    }
+
+    /** Asks the system (once, by a dialog) to leave the app running in the background, so playback isn't cut off. */
+    @PluginMethod
+    public void ignoreBatteryOptimizations(PluginCall call) {
+        JSObject ret = new JSObject();
+        try {
+            PowerManager pm = (PowerManager) getContext().getSystemService(Context.POWER_SERVICE);
+            String pkg = getContext().getPackageName();
+            boolean already = pm != null && pm.isIgnoringBatteryOptimizations(pkg);
+            if (!already) {
+                Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + pkg));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(i);
+            }
+            ret.put("granted", already);
+        } catch (Exception e) {
+            ret.put("granted", false);
+        }
+        call.resolve(ret);
     }
 }

@@ -8,7 +8,7 @@
  *   queue / room    the right rail, as a bottom sheet
  */
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Heart, Home, Library as LibraryIcon, Menu as MenuIcon, MoreHorizontal, Pause, Play, Search, X } from "lucide-react";
+import { Home, Library as LibraryIcon, Menu as MenuIcon, MoreHorizontal, Pause, Play, Search, SkipBack, SkipForward, X } from "lucide-react";
 import { TopBar } from "../components/TopBar";
 import { MobileMenu } from "./MobileMenu";
 import { RightRail } from "../components/RightRail";
@@ -25,7 +25,6 @@ import { useUI } from "../stores/ui";
 import { upgradeArtwork } from "../lib/artwork";
 import { fmtTime, shortTitle } from "../lib/format";
 import { trackMenuItems } from "../lib/trackActions";
-import { useLibrary } from "../stores/library";
 import { useMobileUI } from "./mobileUi";
 
 /** True while the on-screen keyboard is up (the viewport lost a big slice of its height). */
@@ -62,8 +61,6 @@ function MiniPlayer() {
   const next = usePlayer((s) => s.next);
   const prev = usePlayer((s) => s.prev);
   const seek = usePlayer((s) => s.seek);
-  const liked = useLibrary((s) => (track ? s.liked.some((t) => t.id === track.id) : false));
-  const toggleLike = useLibrary((s) => s.toggleLike);
   const toggleNowPlaying = useUI((s) => s.toggleNowPlaying);
   const openContextMenu = useUI((s) => s.openContextMenu);
   const swipe = useRef<{ x: number; y: number } | null>(null);
@@ -124,11 +121,14 @@ function MiniPlayer() {
           </span>
         </button>
         <div className="m-mini-ctl">
-          <button className={`m-tap m-mini-btn${liked ? " is-liked" : ""}`} onClick={() => toggleLike(track)} aria-label={liked ? "Remove from Liked Songs" : "Add to Liked Songs"} aria-pressed={liked}>
-            <Heart className="h-[22px] w-[22px]" fill={liked ? "currentColor" : "none"} />
+          <button className="m-tap m-mini-btn" onClick={prev} aria-label="Previous song">
+            <SkipBack className="h-[22px] w-[22px]" fill="currentColor" />
           </button>
           <button className={`m-tap m-mini-play${buffering ? " is-loading" : ""}`} onClick={toggle} aria-label={playing ? "Pause" : "Play"}>
             {playing ? <Pause className="h-5 w-5" fill="currentColor" /> : <Play className="h-5 w-5 translate-x-[1px]" fill="currentColor" />}
+          </button>
+          <button className="m-tap m-mini-btn" onClick={() => next(true)} aria-label="Next song">
+            <SkipForward className="h-[22px] w-[22px]" fill="currentColor" />
           </button>
           <button
             className="m-tap m-mini-btn"
@@ -283,11 +283,15 @@ function QueueSheet() {
   );
 }
 
+/** The search field belongs on Home, Search and Explore; other pages get a plain header. */
+const SEARCH_VIEWS = new Set(["home", "search", "explore"]);
+
 export function MobileShell({ children, shellRef }: { children: ReactNode; shellRef: RefObject<HTMLDivElement> }) {
   const keyboard = useKeyboardOpen();
+  const showSearch = useUI((s) => SEARCH_VIEWS.has(s.view.name));
   const hasTrack = usePlayer((s) => !!shownTrack(s));
   return (
-    <div ref={shellRef} className={`m-shell ambient-root text-ink select-none${keyboard ? " kb-open" : ""}${hasTrack ? " has-mini" : ""}`}>
+    <div ref={shellRef} className={`m-shell ambient-root text-ink select-none${keyboard ? " kb-open" : ""}${hasTrack ? " has-mini" : ""}${showSearch ? " m-has-search" : ""}`}>
       <TopBar />
       <div className="m-body">{children}</div>
       <MiniPlayer />

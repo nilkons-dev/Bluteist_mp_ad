@@ -226,6 +226,26 @@ function diagnostics(): Record<string, unknown> {
   };
 }
 
+const openedBatches: Array<{ tracks: locallib.LocalTrack[]; unplayable: string[] }> = [];
+const openPaths: string[] = [];
+let openTimer: ReturnType<typeof setTimeout> | null = null;
+function queueOpen(paths: string[]): void {
+  if (!paths.length) return;
+  openPaths.push(...paths);
+  openTimer ??= setTimeout(() => {
+    openTimer = null;
+    const batch = openPaths.splice(0);
+    void locallib
+      .openFiles(batch)
+      .then((opened) => {
+        if (!opened.tracks.length && !opened.unplayable.length) return;
+        openedBatches.push(opened);
+        emit("files:opened", null);
+      })
+      .catch((err) => console.warn("[blutheist] opening files failed:", err instanceof Error ? err.message : err));
+  }, 300);
+}
+
 /* ------------------------------------------------------------------ IPC */
 
 /**
@@ -255,8 +275,25 @@ export function scrubBrand<T>(value: T, depth = 0): T {
 const SCRUBBED = /^(music|spotify|match):/;
 
 function registerIpc(): void {
+  // Music-service calls get one automatic second chance on a fresh YouTube session: a session that has gone stale
+  // (or a hiccup while it was built) would otherwise fail every search until the app restarted.
+  const NO_RETRY = new Set(["music:stream", "music:enrich", "music:resolveVideo", "music:suggestions", "music:podcast"]);
   const handle = (channel: string, fn: (...args: any[]) => unknown): void =>
-    ipcHandle(channel, SCRUBBED.test(channel) ? async (...args: any[]) => scrubBrand(await fn(...args)) : fn);
+    ipcHandle(
+      channel,
+      SCRUBBED.test(channel)
+        ? async (...args: any[]) => {
+            try {
+              return scrubBrand(await fn(...args));
+            } catch (err) {
+              if (!channel.startsWith("music:") || NO_RETRY.has(channel)) throw err;
+              console.warn(`[blutheist] ${channel} failed (${err instanceof Error ? err.message : err}); retrying on a fresh session`);
+              await music.resetYtSession().catch(() => undefined);
+              return scrubBrand(await fn(...args));
+            }
+          }
+        : fn
+    );
   const on = ipcOn;
 
   /* ---- music ---- */
@@ -316,9 +353,13 @@ function registerIpc(): void {
 
   /* ---- local library ---- */
   handle("library:get", () => locallib.readLocalLibrary());
-  // Android has no "Open with" hand-over of readable paths (content:// URIs), so nothing ever queues here.
-  handle("files:dropped", () => undefined);
-  handle("files:take", () => []);
+  // "Open with Blutheist": the shell copies the tapped audio file into the cache and hands over its path (a
+  // content:// URI is not readable from here). Same batching as the desktop: files arriving together play together.
+  handle("files:dropped", (paths: unknown) => {
+    const list = Array.isArray(paths) ? paths.filter((p): p is string => typeof p === "string" && path.isAbsolute(p) && isApprovedPath(p)) : [];
+    if (list.length) queueOpen(list);
+  });
+  handle("files:take", () => openedBatches.splice(0));
   handle("library:opened", () => locallib.openedFiles());
   handle("library:forgetOpened", (id: unknown) => (typeof id === "string" && id.startsWith("local:") ? locallib.forgetOpenedFile(id) : locallib.openedFiles()));
   handle("library:scan", async (filterNonMusic?: boolean) => locallib.scanLibrary(filterNonMusic !== false));
@@ -515,6 +556,17 @@ function registerIpc(): void {
     if (typeof dir !== "string" || !dir.trim() || !insideBrowsable(dir)) throw new Error("That folder can't be used");
     approveDir(dir);
     return path.resolve(dir);
+  });
+  // Several folders at once (the device scan): only places under shared storage / app dirs are accepted.
+  handle("android:approveDirs", (dirs: unknown) => {
+    const out: string[] = [];
+    for (const d of Array.isArray(dirs) ? dirs.slice(0, 400) : []) {
+      if (typeof d === "string" && d.trim() && insideBrowsable(d)) {
+        approveDir(d);
+        out.push(path.resolve(d));
+      }
+    }
+    return out;
   });
   handle("android:listDir", (dir: unknown) => listDir(typeof dir === "string" && dir ? dir : init().storageRoot ?? "/storage"));
   handle("android:storageRoots", () => storageRoots());

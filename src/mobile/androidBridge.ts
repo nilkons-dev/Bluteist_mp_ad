@@ -24,6 +24,11 @@ interface NativePlugin {
   requestAudioPermission(): Promise<{ granted: boolean }>;
   requestNotifications(): Promise<{ granted: boolean }>;
   spotifyLogin(): Promise<{ cookie: string }>;
+  audioFolders(): Promise<{ granted: boolean; folders: Array<{ path: string; count: number }> }>;
+  takeOpenFiles(): Promise<{ paths: string[] }>;
+  keepAwake(opts: { on: boolean }): Promise<void>;
+  ignoreBatteryOptimizations(): Promise<{ granted: boolean }>;
+  addListener(eventName: "openFiles", fn: () => void): Promise<{ remove: () => Promise<void> }>;
   lastCrash(): Promise<{ text: string }>;
   clearLastCrash(): Promise<void>;
 }
@@ -39,6 +44,16 @@ async function ensureAudioPermission(): Promise<boolean> {
     audioPermOk = true; // plugin missing (a dev build): let the filesystem say what it says
   }
   return audioPermOk;
+}
+
+/** Folders whose parent is already in the list add nothing (importing a folder takes its subfolders with it). */
+function dropNested(paths: string[]): string[] {
+  const sorted = [...new Set(paths)].sort();
+  const out: string[] = [];
+  for (const p of sorted) {
+    if (!out.some((q) => p === q || p.startsWith(q + "/"))) out.push(p);
+  }
+  return out;
 }
 
 /* ------------------------------------------------------------------ paths handed to the backend */
@@ -209,6 +224,20 @@ export function createAndroidBridge(): BlutheistApi {
     })
     .catch(() => undefined);
 
+  // "Open with Blutheist": files tapped in other apps arrive as cache paths (a cold start leaves them waiting).
+  const pullOpenFiles = async (): Promise<void> => {
+    try {
+      const { paths } = await Native.takeOpenFiles();
+      if (paths.length) await invoke("files:dropped", paths);
+    } catch {
+      /* no pending files */
+    }
+  };
+  void initPromise.then(() => {
+    void pullOpenFiles();
+    void Native.addListener("openFiles", () => void pullOpenFiles()).catch(() => undefined);
+  });
+
   // A reload of the page leaves the backend running; tell it who is asking again.
   const inv = <T = any>(ch: string, ...a: unknown[]): Promise<T> => invoke<T>(ch, ...a);
 
@@ -268,6 +297,24 @@ export function createAndroidBridge(): BlutheistApi {
     statsSummary: (period: string) => inv("stats:summary", period),
     getStreamUrl: (id: string, forceRotate = false, quality?: string) => inv("music:stream", id, forceRotate, quality),
     localLibrary: () => inv("library:get"),
+    /** Finds the music anywhere on the phone (the media index's folders), imports those folders, then scans. */
+    scanDevice: async (filterNonMusic = true) => {
+      if (!(await ensureAudioPermission())) throw new Error("Allow access to music, then scan again.");
+      let folders: string[] = [];
+      try {
+        const r = await Native.audioFolders();
+        folders = dropNested(r.folders.map((f) => f.path));
+      } catch {
+        /* no media index */
+      }
+      if (!folders.length) {
+        const root = await dirOf(Directory.ExternalStorage);
+        if (root) folders = [`${root}/Music`, `${root}/Download`];
+      }
+      const approved = await invoke<string[]>("android:approveDirs", folders);
+      for (let i = 0; i < approved.length; i += 8) await invoke("library:addFolders", approved.slice(i, i + 8));
+      return invoke("library:scan", filterNonMusic);
+    },
     scanLibrary: async (filterNonMusic = true) => {
       await ensureAudioPermission();
       return inv("library:scan", filterNonMusic);
@@ -446,6 +493,10 @@ export function createAndroidBridge(): BlutheistApi {
 
 /** Android-only extras the mobile UI uses directly. */
 export const androidNative = {
+  keepAwake: (on: boolean) => Native.keepAwake({ on }).catch(() => undefined),
+  ignoreBatteryOptimizations: () => Native.ignoreBatteryOptimizations().catch(() => ({ granted: false })),
+  /** Where the page can reach local cover art (the loopback server), once the backend is up. */
+  artBase: (): string | null => artBase,
   diagnostics: () => invoke<Record<string, unknown>>("android:diagnostics"),
   storageRoots: () => invoke<Array<{ label: string; path: string }>>("android:storageRoots"),
   listDir: (dir: string) =>

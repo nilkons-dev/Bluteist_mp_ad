@@ -932,7 +932,8 @@ function aquaFrame(now){
 
   requestAnimationFrame(aquaFrame);
 }
-requestAnimationFrame(aquaFrame);
+// The aquarium (water, fish, crabs) is off on phones — only the string-wave under the field stays.
+if(!document.documentElement.classList.contains("platform-android"))requestAnimationFrame(aquaFrame);
 
 
 /* ---------------------------  pointer & keyboard hooks  --------------------------- */

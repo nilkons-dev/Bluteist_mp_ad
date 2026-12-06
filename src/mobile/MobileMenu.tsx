@@ -17,6 +17,7 @@ import { ProfileAvatar } from "../components/ProfileAvatar";
 import { shownName, useSession } from "../lib/session";
 import { askToImportPlaylist } from "../lib/importSongs";
 import { useLibrary } from "../stores/library";
+import { useSpotify } from "../lib/spotify";
 import { useUI } from "../stores/ui";
 import { useMobileUI } from "./mobileUi";
 
@@ -45,6 +46,10 @@ export function MobileMenu() {
     for (const id in s.downloads) if (s.downloads[id].status === "done") n++;
     return n;
   });
+  const spotifyStatus = useSpotify((s) => s.status);
+  const spotifyPlaylists = useSpotify((s) => s.playlists);
+  const spotifyConnecting = useSpotify((s) => s.connecting);
+  const connectSpotifyNow = useSpotify((s) => s.connect);
   const mode = useSession((s) => s.mode);
   const username = useSession((s) => s.username);
   const displayName = useSession((s) => s.displayName);
@@ -80,6 +85,46 @@ export function MobileMenu() {
         <Tile tint="#2b8fd9" icon={<Compass className="w-5 h-5" />} label="Explore" note="Moods and genres" onClick={go(() => navigate({ name: "explore" }))} />
         <Tile tint="#1db954" icon={<Link2 className="w-5 h-5" />} label="Import" note="Paste a playlist link" onClick={go(askToImportPlaylist)} />
       </div>
+
+      {/* Spotify: connected → the account's playlists, right here; not connected → one tap to connect. */}
+      {spotifyStatus.connected ? (
+        <div className="m-spotify">
+          <button className="m-spotify-head m-tap" onClick={go(() => navigate({ name: "spotify" }))}>
+            <span className="m-spotify-ico">
+              <LibIcon kind="spotify" />
+            </span>
+            <span className="m-row-text">
+              <span className="m-row-title">Spotify</span>
+              <span className="m-row-sub">{spotifyStatus.problem ?? `Connected as ${spotifyStatus.name ?? "your account"}`}</span>
+            </span>
+            <ChevronRight className="w-5 h-5 text-ink-faint" />
+          </button>
+          {spotifyPlaylists.length > 0 && (
+            <div className="m-spotify-list">
+              {spotifyPlaylists.map((p) => (
+                <button key={p.id} className="m-row m-tap" onClick={go(() => navigate({ name: "spotify", param: p.id }))}>
+                  <span className="m-row-cover">{p.thumb ? <img src={p.thumb} alt="" loading="lazy" draggable={false} /> : <LibIcon kind="playlist" />}</span>
+                  <span className="m-row-text">
+                    <span className="m-row-title">{p.name}</span>
+                    <span className="m-row-sub">Spotify{p.owner ? ` · ${p.owner}` : ""}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : (
+        <button className="m-spotify-head m-tap m-spotify-connect" disabled={spotifyConnecting} onClick={() => void connectSpotifyNow().catch(() => undefined)}>
+          <span className="m-spotify-ico">
+            <LibIcon kind="spotify" />
+          </span>
+          <span className="m-row-text">
+            <span className="m-row-title">{spotifyConnecting ? "Connecting…" : "Connect Spotify"}</span>
+            <span className="m-row-sub">See all your Spotify playlists here</span>
+          </span>
+          <ChevronRight className="w-5 h-5 text-ink-faint" />
+        </button>
+      )}
 
       <div className="m-menu-head">
         <h3>Your playlists</h3>
