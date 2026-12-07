@@ -313,6 +313,28 @@ function prefetchLoudness(track: Track | null): void {
   })().catch(() => undefined);
 }
 
+const prewarmed = new Set<string>();
+let prewarmChain: Promise<void> = Promise.resolve();
+
+/**
+ * Resolves the stream of songs the listener is likely to play next (the top of Home), one at a time, so pressing play
+ * starts from a warm source instead of waiting for the resolution round trip. Cheap, deduplicated, and never while
+ * another song's start is pending.
+ */
+export function prewarmStreams(tracks: Track[], limit = 4): void {
+  const quality = useSettings.getState().streamingQuality;
+  for (const t of tracks.slice(0, limit)) {
+    if (!t || prewarmed.has(t.id) || t.localPath || t.id.startsWith("local:") || t.episode) continue;
+    prewarmed.add(t.id);
+    prewarmChain = prewarmChain
+      .then(async () => {
+        await new Promise<void>((r) => window.setTimeout(r, 600));
+        await requireBridge().getStreamUrl(t.id, false, quality);
+      })
+      .catch(() => undefined);
+  }
+}
+
 /** A local file levels by its ReplayGain tag (reference ≈ -18 LUFS), else by a measurement. */
 function levelLocal(track: Track): void {
   if (loudnessLufs.has(track.id)) return;
@@ -335,6 +357,10 @@ function levelLocal(track: Track): void {
 function analyse(track: Track): void {
   const s = playbackSettings();
   if (!s.smartFade && !s.skipSilence && !needsMeasuring.has(track.id)) return;
+  // Measuring loudness means downloading and decoding the WHOLE song to raw audio (tens of MB, a long burst of CPU).
+  // On a phone that burst lands right under the song that is playing and makes it stutter, so only Automix / Skip
+  // silence (which the listener asked for) may do it there; loudness otherwise keeps the fallback gain.
+  if (isAndroid && !s.smartFade && !s.skipSilence) return;
   // A song listed without its length (Home cards, podcast episodes) waits for its deck to know it.
   const duration = track.duration || (loadedId === track.id && Number.isFinite(el().duration) ? el().duration : 0);
   if (!duration) return;
@@ -1231,7 +1257,7 @@ function armStallRecovery(e: HTMLAudioElement): void {
     };
     e.addEventListener("loadedmetadata", resume);
     e.load();
-  }, 7000);
+  }, 3500);
 }
 
 /* ============================ engine boot ============================ */

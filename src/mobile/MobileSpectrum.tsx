@@ -7,6 +7,7 @@ import { useEffect, useRef } from "react";
 import { getSpectrumAnalyser } from "../lib/audio";
 import { usePlayer } from "../stores/player";
 import { effectiveTier } from "./env";
+import { liveLevels, startLiveSpectrum, stopLiveSpectrum } from "./liveSpectrum";
 
 const BARS = 30;
 const BASE = 0.045;
@@ -62,7 +63,15 @@ export function MobileSpectrum({ className = "" }: { className?: string }) {
     };
     const levels = (): number[] | null => {
       if (!analyser) analyser = getSpectrumAnalyser();
-      if (!analyser) return synth(performance.now() / 1000);
+      if (!analyser) {
+        // Real output levels from the phone itself; the page's own animation only when there are none.
+        const live = liveLevels();
+        if (live) {
+          ref = Math.max(0.5, Math.max(...live), ref * 0.995);
+          return live.map((x) => Math.min(1, (x / ref) * 0.98));
+        }
+        return synth(performance.now() / 1000);
+      }
       if (data.length !== analyser.frequencyBinCount) data = new Float32Array(analyser.frequencyBinCount);
       analyser.getFloatFrequencyData(data);
       const nyq = analyser.context.sampleRate / 2;
@@ -152,8 +161,20 @@ export function MobileSpectrum({ className = "" }: { className?: string }) {
     };
   }, []);
 
+  // The real-output reader runs only while a song plays and this meter is on screen: no CPU is spent otherwise.
   useEffect(() => {
     kick.current();
+    if (!playing) return;
+    const sync = (): void => {
+      if (document.hidden) stopLiveSpectrum();
+      else void startLiveSpectrum();
+    };
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      document.removeEventListener("visibilitychange", sync);
+      stopLiveSpectrum();
+    };
   }, [playing]);
 
   return <canvas ref={canvasRef} className={`m-spectrum ${className}`} aria-hidden="true" />;

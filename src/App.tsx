@@ -17,6 +17,7 @@ import { setAmbientFromArtwork } from "./lib/ambient";
 import { listenForDownloadProgress } from "./lib/downloads";
 import { listenForOpenedFiles } from "./lib/openedFiles";
 import { watchSpotify } from "./lib/spotify";
+import { afterIntro } from "./lib/introGate";
 import { watchDiscord } from "./lib/discordPresence";
 import { listenForRooms } from "./lib/rooms";
 import { FileDropOverlay } from "./components/FileDropOverlay";
@@ -327,6 +328,19 @@ function CurrentView(): ReactNode {
   }
 }
 
+/** Starts a watcher once the launch intro has handed over, so the hand-over's frames are not shared with start-up work. */
+const afterTheIntro = (start: () => () => void) => (): (() => void) => {
+  let live = true;
+  let stop: (() => void) | undefined;
+  void afterIntro().then(() => {
+    if (live) stop = start();
+  });
+  return () => {
+    live = false;
+    stop?.();
+  };
+};
+
 export default function App() {
   const viewName = useUI((s) => s.view.name);
   const viewReloadNonce = useUI((s) => s.viewReloadNonce);
@@ -354,7 +368,7 @@ export default function App() {
 
   // Cloud restores land on disk from the main process — rehydrate the
   // zustand stores so the UI picks them up live.
-  useEffect(() => watchSyncRestores(), []);
+  useEffect(afterTheIntro(watchSyncRestores), []);
 
   useEffect(() => {
     const unsubscribe = listenForDownloadProgress();
@@ -363,9 +377,9 @@ export default function App() {
 
   // Audio files opened with Blutheist or dropped on the window play at once.
   useEffect(() => listenForOpenedFiles(), []);
-  useEffect(() => watchSpotify(), []);
+  useEffect(afterTheIntro(watchSpotify), []);
   useEffect(() => watchDiscord(), []);
-  useEffect(() => listenForRooms(), []);
+  useEffect(afterTheIntro(listenForRooms), []);
 
   // Native miniplayer bridge: push playback snapshots to the PiP window and
   // execute transport commands coming back from it.
@@ -376,7 +390,7 @@ export default function App() {
   useEffect(() => watchMenuCommands(), []);
 
   // The old versions' synced "update available" playlist: this version is the update.
-  useEffect(() => watchUpdateNotice(), []);
+  useEffect(afterTheIntro(watchUpdateNotice), []);
 
   // Maximize / restore settle: the OS zooms the window while the layout snaps
   // underneath, and the seam reads as a jarring reflow. A short settle on the

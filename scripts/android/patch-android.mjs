@@ -44,6 +44,8 @@ const write = (p, s) => {
     ["android.permission.FOREGROUND_SERVICE"],
     ["android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"],
     ["android.permission.POST_NOTIFICATIONS"],
+    ["android.permission.RECORD_AUDIO"],
+    ["android.permission.MODIFY_AUDIO_SETTINGS"],
     ["android.permission.READ_MEDIA_AUDIO"],
     ["android.permission.READ_EXTERNAL_STORAGE", 'android:maxSdkVersion="32"'],
     ["android.permission.WRITE_EXTERNAL_STORAGE", 'android:maxSdkVersion="28"'],
@@ -248,6 +250,109 @@ android {
 </resources>
 `
   );
+
+  // Notification: the small status icon is the Blutheist eye as a white silhouette (Android recolours it), and the
+  // controls notification has its own layout with proper previous / play / pause / next icons and the logo.
+  {
+    const mark = `<svg width="512" height="512" viewBox="0 80 1254 1040" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <clipPath id="a"><path d="M268 600C420 494 540 466 627 466C714 466 834 494 985 600C834 706 714 734 627 734C540 734 420 706 268 600Z"/></clipPath>
+    <mask id="m" maskUnits="userSpaceOnUse" x="0" y="80" width="1254" height="1040">
+      <path fill="#fff" d="M627 100C627 250 650 310 740 360C880 435 1010 490 1100 555C1150 590 1190 596 1240 596C1190 596 1150 604 1100 640C1010 705 880 760 740 835C650 885 627 945 627 1100C627 945 604 885 514 835C374 760 244 705 154 640C104 604 64 596 15 596C64 596 104 590 154 555C244 490 374 435 514 360C604 310 627 250 627 100Z"/>
+      <path fill="#000" d="M268 600C420 494 540 466 627 466C714 466 834 494 985 600C834 706 714 734 627 734C540 734 420 706 268 600Z"/>
+      <g clip-path="url(#a)"><circle cx="627" cy="600" r="155" fill="#fff"/><path fill="#000" d="M627 466C627 540 680 595 750 600C680 605 627 660 627 735C627 660 574 605 505 600C574 595 627 540 627 466Z"/></g>
+    </mask>
+  </defs>
+  <rect x="0" y="80" width="1254" height="1040" fill="#fff" mask="url(#m)"/>
+</svg>`;
+    const statDens = { mdpi: 24, hdpi: 36, xhdpi: 48, xxhdpi: 72, xxxhdpi: 96 };
+    for (const [d, px] of Object.entries(statDens)) {
+      const dir = join(main, "res", `drawable-${d}`);
+      mkdirSync(dir, { recursive: true });
+      // 2 px of air on every side so the shape does not touch the icon's edge
+      const inner = Math.max(8, px - 4);
+      const b64 = Buffer.from(new Resvg(mark, { fitTo: { mode: "width", value: inner }, background: "rgba(0,0,0,0)" }).render().asPng()).toString("base64");
+      const wrap = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${px}" height="${px}" viewBox="0 0 ${px} ${px}"><image x="${Math.round((px - inner) / 2)}" y="${Math.round((px - inner * 0.83) / 2)}" width="${inner}" height="${inner}" xlink:href="data:image/png;base64,${b64}"/></svg>`;
+      writeFileSync(join(dir, "ic_stat_blutheist.png"), new Resvg(wrap, { background: "rgba(0,0,0,0)" }).render().asPng());
+    }
+    const vec = (name, path) =>
+      write(
+        join(main, "res", "drawable", `${name}.xml`),
+        `<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24" android:tint="?android:attr/textColorPrimary">
+    <path android:fillColor="#FFFFFFFF" android:pathData="${path}"/>
+</vector>
+`
+      );
+    vec("bn_prev", "M6,6h2v12H6zM9.5,12l8.5,6V6z");
+    vec("bn_next", "M16,6h2v12h-2zM6,18l8.5,-6L6,6z");
+    vec("bn_play", "M8,5v14l11,-7z");
+    vec("bn_pause", "M6,19h4V5H6zM14,5v14h4V5z");
+    write(
+      join(main, "res", "layout", "blutheist_notif.xml"),
+      `<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:minHeight="64dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingTop="4dp"
+    android:paddingBottom="4dp">
+    <ImageView
+        android:id="@+id/bn_logo"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_marginEnd="12dp"
+        android:src="@mipmap/ic_launcher" />
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+        <TextView
+            android:id="@+id/bn_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textAppearance="@android:style/TextAppearance.Material.Notification.Title" />
+        <TextView
+            android:id="@+id/bn_artist"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textAppearance="@android:style/TextAppearance.Material.Notification" />
+    </LinearLayout>
+    <ImageButton
+        android:id="@+id/bn_prev"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="Previous"
+        android:scaleType="center"
+        android:src="@drawable/bn_prev" />
+    <ImageButton
+        android:id="@+id/bn_play"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="Play or pause"
+        android:scaleType="center"
+        android:src="@drawable/bn_pause" />
+    <ImageButton
+        android:id="@+id/bn_next"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="Next"
+        android:scaleType="center"
+        android:src="@drawable/bn_next" />
+</LinearLayout>
+`
+    );
+  }
 
   // Black status/navigation bars and window background (no white flash before the page paints).
   const sp = join(main, "res", "values", "styles.xml");

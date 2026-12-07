@@ -52,6 +52,12 @@ public class MainActivity extends BridgeActivity {
         final Bridge bridge = getBridge();
         if (bridge == null || bridge.getWebView() == null) return;
         bridge.getWebView().addJavascriptInterface(bars, "BlutheistBars");
+        // The page's renderer keeps its high priority even when the app is in the background, so a song keeps
+        // playing smoothly with the screen off (the page itself sleeps its animations then); in the foreground the
+        // app simply gets everything the phone can give.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            bridge.getWebView().setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
+        }
         window.setStatusBarColor(Color.BLACK);
         window.setNavigationBarColor(Color.BLACK);
         WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());

@@ -135,6 +135,20 @@ export function patchNodePlugin(rootDir = root) {
 `;
   s = s.slice(0, start) + body + s.slice(end);
 
+  // 6. the engine's thread feeds every song to the player, so it runs at audio priority: a busy page or other apps
+  //    can no longer starve the loop that serves the audio bytes (a dropout the listener hears as a stutter)
+  const thread = "        Thread engine = new Thread(() -> {\n";
+  must(s, thread, "engine thread");
+  s = s.replace(
+    thread,
+    thread +
+      "            try {\n" +
+      "                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO);\n" +
+      "            } catch (Throwable ignored) {\n" +
+      "                // keep the default priority\n" +
+      "            }\n"
+  );
+
   writeFileSync(file, s);
   console.log("[patch-nodejs-plugin] capacitor-nodejs patched: single Node.js engine per process");
   return true;

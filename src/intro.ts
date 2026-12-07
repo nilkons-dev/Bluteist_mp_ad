@@ -20,6 +20,9 @@ declare global {
   }
 }
 
+/** True when the app starts only after the show (main.tsx, phones). */
+const deferred = (): boolean => !!(window as unknown as { __bluDeferApp?: boolean }).__bluDeferApp;
+
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 type Point = { x: number; y: number };
@@ -39,13 +42,15 @@ export function endIntro(): void {
     return;
   }
   // Resolves with the app's own Reduce animation; never held on the intro, ready or not.
+  // Resolves with the app's own Reduce animation. The app starts only once the show has played out (main.tsx), so
+  // this waits for the whole show plus the app's start-up; it is still never held forever.
   const ready = Promise.race([
     new Promise<boolean>((r) =>
       window.addEventListener("bytune-startup-ready", (e) => r(!!(e as CustomEvent<{ reduceMotion?: boolean }>).detail?.reduceMotion), {
         once: true,
       }),
     ),
-    wait(6000).then(() => false),
+    wait(deferred() ? SHOW_CAP_MS + 8000 : 6000).then(() => false),
   ]);
   void play(intro, ready);
 }
@@ -54,17 +59,33 @@ async function play(intro: HTMLElement, ready: Promise<boolean>): Promise<void> 
   const html = document.documentElement;
   const show = window.bytuneIntro;
   const played = Promise.race([show?.done ?? Promise.resolve(), wait(SHOW_CAP_MS)]);
-  const reduce = (await ready) || matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (reduce) {
-    // With Reduce animation on, the app shows as soon as it's ready.
+  let reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!deferred()) {
+    // The app boots alongside the show (desktop): it is usually ready first.
+    reduce = (await ready) || reduce;
+    if (reduce) {
+      show?.finish?.();
+    } else {
+      await played;
+      show?.finish?.();
+      await wait(280); // the sparkle eases to rest
+      window.bytune?.introDone?.();
+      await warmUp(intro);
+    }
+  } else if (reduce) {
+    // Reduced motion: the show stops and the app shows as soon as it is ready.
     show?.finish?.();
+    await ready;
   } else {
-    // The whole animation first; only then the app.
+    // The whole animation first, with nothing else running; then the app starts (main.tsx) and takes over.
     await played;
     show?.finish?.();
-    await wait(280); // the sparkle eases to rest
-    window.bytune?.introDone?.();
-    await warmUp(intro);
+    reduce = await ready; // the app's own Reduce animation, known once it has started
+    if (!reduce) {
+      await wait(280); // the sparkle eases to rest
+      window.bytune?.introDone?.();
+      await warmUp(intro);
+    }
   }
   html.classList.remove("intro-wait", "intro-glass");
   await Promise.race([handOver(intro, reduce).catch(() => undefined), wait(1500)]);

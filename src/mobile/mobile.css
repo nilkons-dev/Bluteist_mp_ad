@@ -70,6 +70,7 @@ html.platform-android textarea {
   overflow: hidden;
 }
 .platform-android .m-body {
+  position: relative;
   flex: 1 1 0;
   min-height: 0;
   display: flex;
@@ -1328,6 +1329,66 @@ html.m-layer-player .m-nav {
 .platform-android .m-sc-explore {
   background: linear-gradient(135deg, #1f78d9, #6fd0ff);
 }
+.platform-android .m-sc-sp {
+  position: relative;
+  background: #1b1b1f;
+}
+.platform-android .m-sc-img {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+}
+.platform-android .m-sc-badge {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #000;
+  overflow: hidden;
+}
+/* All playlists, two rows high, scrolling sideways: any number of them takes the same height. */
+.platform-android .m-sc-strip-wrap {
+  margin-top: 14px;
+}
+.platform-android .m-sc-strip-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 8px 2px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgb(var(--ink-dim));
+}
+.platform-android .m-sc-strip-head b {
+  font-weight: 600;
+  color: rgb(var(--ink-faint));
+}
+.platform-android .m-sc-strip {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(2, 56px);
+  grid-auto-columns: calc(50% - 4px);
+  gap: 8px;
+  margin-right: -12px;
+  padding-right: 12px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.platform-android .m-sc-strip::-webkit-scrollbar {
+  display: none;
+}
+.platform-android .m-sc-strip.is-one-row {
+  grid-template-rows: 56px;
+}
+.platform-android .m-sc-strip > .m-sc {
+  scroll-snap-align: start;
+}
 .platform-android .m-sc-label {
   flex: 1 1 0;
   min-width: 0;
@@ -1575,4 +1636,114 @@ html.m-layer-player .m-nav {
 .platform-android .m-player-extras {
   margin-top: 8px;
   padding-bottom: 6px;
+}
+
+/* ---------------------------------------------------------------- pull to refresh */
+.platform-android .m-ptr {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: #fff;
+  background: #2a2a2f;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.55), inset 0 0 0 1px rgb(255 255 255 / 0.1);
+  opacity: 0;
+  transform: translate(-50%, -52px);
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+/* ================================================================== round 5 */
+
+/* ---------------------------------------------------------------- song rows: the cover sits inside the highlight */
+/* Every row carries 8 px of its own padding and pulls it back with a negative margin, so the titles stay on the
+   page's left edge while a highlighted row (the song that plays) is a rounded box with its cover well inside it. */
+.platform-android .tl-row {
+  box-sizing: border-box;
+  padding-left: 8px !important;
+  padding-right: 6px !important;
+  margin-left: -8px;
+  margin-right: -6px;
+  border-radius: 14px !important;
+}
+.platform-android .tl-row .shrink-0:is(img, div):first-of-type {
+  flex: none;
+}
+.platform-android .tl-row.bg-ink-hi\/\[0\.06\] {
+  background: rgb(255 255 255 / 0.1);
+}
+
+/* ---------------------------------------------------------------- library collections: smaller covers, closer together */
+.platform-android .stack-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 10px;
+}
+.platform-android .stack-card .stack-art {
+  width: 100%;
+}
+
+/* ---------------------------------------------------------------- player: the artwork takes the room that is left */
+.platform-android .m-player-gesture {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.platform-android .m-player-art-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  container-type: size;
+  display: grid;
+  place-items: center;
+  padding: 10px 0 14px;
+}
+.platform-android .m-player-art {
+  width: min(100%, 44dvh);
+  width: min(100cqw, 100cqh);
+}
+.platform-android .m-player-spectrum {
+  height: 56px;
+}
+.platform-android .m-player-titlerow {
+  margin-top: 2px;
+}
+.platform-android .m-player-actions {
+  margin: 10px 0 12px;
+}
+
+/* ---------------------------------------------------------------- player: the lower icons are a bar of their own */
+.platform-android .m-player-extras {
+  margin-top: 0;
+  padding-bottom: 4px;
+}
+.platform-android .m-np-extras .ex {
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 28px;
+  background: rgb(255 255 255 / 0.07);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+.platform-android .m-np-extras .ex > button {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 20px;
+  color: rgb(255 255 255 / 0.78);
+}
+.platform-android .m-np-extras .ex > button:active {
+  background: rgb(255 255 255 / 0.12);
+}
+.platform-android .m-np-extras .ex > button svg {
+  width: 23px;
+  height: 23px;
 }

@@ -8,6 +8,7 @@
  *   queue / room    the right rail, as a bottom sheet
  */
 import { SmoothImg } from "../components/primitives";
+import { PullToRefresh } from "./PullToRefresh";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Heart, Home, Library as LibraryIcon, Menu as MenuIcon, MoreHorizontal, Pause, Play, Search, SkipBack, SkipForward, X } from "lucide-react";
 import { TopBar } from "../components/TopBar";
@@ -348,7 +349,10 @@ export function MobileShell({ children, shellRef }: { children: ReactNode; shell
   return (
     <div ref={shellRef} className={`m-shell ambient-root text-ink select-none${keyboard ? " kb-open" : ""}${hasTrack ? " has-mini" : ""}${showSearch ? " m-has-search" : ""}`}>
       <TopBar />
-      <div className="m-body">{children}</div>
+      <div className="m-body">
+        <PullToRefresh />
+        {children}
+      </div>
       <MiniPlayer />
       <BottomNav />
       <Drawer />

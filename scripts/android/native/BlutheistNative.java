@@ -7,6 +7,9 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
+import android.widget.RemoteViews;
+import android.content.pm.PackageManager;
+import android.media.audiofx.Visualizer;
 import android.content.IntentFilter;
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
@@ -46,7 +49,8 @@ import com.getcapacitor.annotation.PermissionCallback;
     permissions = {
         @Permission(alias = "audio33", strings = { Manifest.permission.READ_MEDIA_AUDIO }),
         @Permission(alias = "audioLegacy", strings = { Manifest.permission.READ_EXTERNAL_STORAGE }),
-        @Permission(alias = "notifications", strings = { Manifest.permission.POST_NOTIFICATIONS })
+        @Permission(alias = "notifications", strings = { Manifest.permission.POST_NOTIFICATIONS }),
+        @Permission(alias = "spectrum", strings = { Manifest.permission.RECORD_AUDIO })
     }
 )
 public class BlutheistNative extends Plugin {
@@ -170,19 +174,28 @@ public class BlutheistNative extends Plugin {
             final boolean playing = Boolean.TRUE.equals(call.getBoolean("playing", false));
             Intent launch = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
             PendingIntent open = launch == null ? null : PendingIntent.getActivity(ctx, 0, launch, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            final String title = call.getString("title", "Blutheist");
+            final String artist = call.getString("artist", "");
+            RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.blutheist_notif);
+            rv.setTextViewText(R.id.bn_title, title);
+            rv.setTextViewText(R.id.bn_artist, artist);
+            rv.setImageViewResource(R.id.bn_play, playing ? R.drawable.bn_pause : R.drawable.bn_play);
+            rv.setOnClickPendingIntent(R.id.bn_prev, controlIntent(ctx, ACT_PREV, 1));
+            rv.setOnClickPendingIntent(R.id.bn_play, controlIntent(ctx, ACT_TOGGLE, 2));
+            rv.setOnClickPendingIntent(R.id.bn_next, controlIntent(ctx, ACT_NEXT, 3));
             NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CTL_CHANNEL)
-                .setSmallIcon(android.R.drawable.ic_media_play)
-                .setContentTitle(call.getString("title", "Blutheist"))
-                .setContentText(call.getString("artist", ""))
+                .setSmallIcon(R.drawable.ic_stat_blutheist)
+                .setContentTitle(title)
+                .setContentText(artist)
+                .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
+                .setCustomContentView(rv)
+                .setCustomBigContentView(rv)
                 .setOnlyAlertOnce(true)
                 .setSilent(true)
                 .setShowWhen(false)
                 .setOngoing(playing)
                 .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
-                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                .addAction(android.R.drawable.ic_media_previous, "Previous", controlIntent(ctx, ACT_PREV, 1))
-                .addAction(playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play, playing ? "Pause" : "Play", controlIntent(ctx, ACT_TOGGLE, 2))
-                .addAction(android.R.drawable.ic_media_next, "Next", controlIntent(ctx, ACT_NEXT, 3));
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC);
             if (open != null) b.setContentIntent(open);
             Notification n = b.build();
             nm.notify(CTL_ID, n);
@@ -190,6 +203,129 @@ public class BlutheistNative extends Plugin {
             // no notification permission / channel trouble: the system media card still works
         }
         call.resolve();
+    }
+
+
+    /* ------------------------------------------------------------------ live spectrum (what is really playing) */
+
+    private Visualizer visualizer;
+    private static final int SPEC_BANDS = 30;
+
+    private boolean spectrumGranted() {
+        return ContextCompat.checkSelfPermission(getContext(), Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    @PluginMethod
+    public void spectrumPermission(PluginCall call) {
+        respond(call, spectrumGranted());
+    }
+
+    @PluginMethod
+    public void requestSpectrumPermission(PluginCall call) {
+        if (spectrumGranted()) {
+            respond(call, true);
+            return;
+        }
+        requestPermissionForAlias("spectrum", call, "spectrumPermsCallback");
+    }
+
+    @PermissionCallback
+    private void spectrumPermsCallback(PluginCall call) {
+        respond(call, spectrumGranted());
+    }
+
+    /**
+     * Starts reading the sound the phone is actually outputting (Android's Visualizer on the output mix), so the
+     * meter follows the real music without the song ever being routed through the web page's audio graph.
+     * Events: "spectrum" { bands: int[30] } 0..100, about 20 times a second.
+     */
+    @PluginMethod
+    public synchronized void spectrumStart(PluginCall call) {
+        stopVisualizer();
+        if (!spectrumGranted()) {
+            respond(call, false);
+            return;
+        }
+        try {
+            Visualizer v = new Visualizer(0);
+            int[] range = Visualizer.getCaptureSizeRange();
+            final int size = Math.min(range[1], 1024);
+            v.setCaptureSize(Math.max(range[0], size));
+            v.setDataCaptureListener(
+                new Visualizer.OnDataCaptureListener() {
+                    @Override
+                    public void onWaveFormDataCapture(Visualizer vis, byte[] waveform, int samplingRate) {}
+
+                    @Override
+                    public void onFftDataCapture(Visualizer vis, byte[] fft, int samplingRate) {
+                        final int bins = fft.length / 2;
+                        if (bins < 8) return;
+                        final double sr = samplingRate / 1000.0; // Hz
+                        final double perBin = sr / (bins * 2.0);
+                        final double f0 = 40.0;
+                        final double f1 = Math.min(16000.0, sr * 0.47);
+                        JSArray bands = new JSArray();
+                        for (int i = 0; i < SPEC_BANDS; i++) {
+                            double lo = f0 * Math.pow(f1 / f0, i / (double) SPEC_BANDS);
+                            double hi = f0 * Math.pow(f1 / f0, (i + 1) / (double) SPEC_BANDS);
+                            int a = Math.max(1, (int) Math.floor(lo / perBin));
+                            int b = Math.max(a, Math.min(bins - 1, (int) Math.ceil(hi / perBin) - 1));
+                            double peak = 0;
+                            for (int k = a; k <= b; k++) {
+                                double re = fft[2 * k];
+                                double im = fft[2 * k + 1];
+                                double m = Math.sqrt(re * re + im * im);
+                                if (m > peak) peak = m;
+                            }
+                            // 0 dB .. ~42 dB of 8-bit FFT magnitude -> 0..100, tilted up a little toward the treble
+                            double db = 20.0 * Math.log10(peak + 1.0) + 2.5 * Math.log(Math.sqrt(lo * hi) / 100.0) / Math.log(2.0);
+                            int val = (int) Math.round(Math.max(0, Math.min(1, (db - 6.0) / 38.0)) * 100.0);
+                            bands.put(val);
+                        }
+                        JSObject o = new JSObject();
+                        o.put("bands", bands);
+                        notifyListeners("spectrum", o);
+                    }
+                },
+                Math.min(Visualizer.getMaxCaptureRate(), 20000),
+                false,
+                true
+            );
+            v.setEnabled(true);
+            visualizer = v;
+            respond(call, true);
+        } catch (Throwable t) {
+            // some phones refuse the output mix (or the service is busy): the page falls back to its own meter
+            stopVisualizer();
+            respond(call, false);
+        }
+    }
+
+    @PluginMethod
+    public synchronized void spectrumStop(PluginCall call) {
+        stopVisualizer();
+        call.resolve();
+    }
+
+    private synchronized void stopVisualizer() {
+        Visualizer v = visualizer;
+        visualizer = null;
+        if (v == null) return;
+        try {
+            v.setEnabled(false);
+        } catch (Throwable ignored) {
+            // already gone
+        }
+        try {
+            v.release();
+        } catch (Throwable ignored) {
+            // already gone
+        }
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        stopVisualizer();
     }
 
     /** The recorded crash report (empty when the last run ended normally). */
