@@ -10,7 +10,7 @@
 import { SmoothImg } from "../components/primitives";
 import { PullToRefresh } from "./PullToRefresh";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Heart, Home, Library as LibraryIcon, Menu as MenuIcon, MoreHorizontal, Pause, Play, Search, SkipBack, SkipForward, X } from "lucide-react";
+import { Heart, HardDrive, Home, Library as LibraryIcon, Menu as MenuIcon, MoreHorizontal, Pause, Play, Search, SkipBack, SkipForward, X } from "lucide-react";
 import { TopBar } from "../components/TopBar";
 import { MobileMenu } from "./MobileMenu";
 import { RightRail } from "../components/RightRail";
@@ -96,8 +96,14 @@ function MiniPlayer() {
 
   return (
     <div
-      className={`m-mini${pull > 0 ? " is-pulling" : ""}${leaving ? " is-leaving" : ""}`}
-      style={pull > 0 && !leaving ? { transform: `translateY(${pull}px)`, opacity: Math.max(0.25, 1 - pull / 140) } : undefined}
+      className={`m-mini${pull !== 0 ? " is-pulling" : ""}${leaving ? " is-leaving" : ""}`}
+      style={
+        pull !== 0 && !leaving
+          ? pull > 0
+            ? { transform: `translate3d(0, ${pull}px, 0) scale(${1 - Math.min(0.04, pull / 3000)})`, opacity: Math.max(0.15, 1 - pull / 120) }
+            : { transform: `translate3d(0, ${pull * 0.6}px, 0)`, opacity: 1 }
+          : undefined
+      }
       role="contentinfo"
       aria-label="Now playing"
     >
@@ -115,8 +121,8 @@ function MiniPlayer() {
             if (!s0 || !t) return;
             const dx = t.clientX - s0.x;
             const dy = t.clientY - s0.y;
-            // Pulling down drags the whole player along with the finger.
-            if (dy > 8 && dy > Math.abs(dx)) setPull(Math.min(dy, 160));
+            // The player follows the finger: down to put it away, up to open the full player.
+            if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) setPull(Math.max(-90, Math.min(dy, 160)));
             else if (pull) setPull(0);
           }}
           onTouchCancel={() => {
@@ -135,11 +141,13 @@ function MiniPlayer() {
             const dy = t.clientY - s0.y;
             // Pulled down far enough: the player slides away (playback goes on; the notification keeps its controls).
             if (dy > 64 && dy > Math.abs(dx)) {
+              // Put away = stop: the song pauses as the player slides under the bar, and a tap on play brings it back.
+              usePlayer.getState().setPlaying(false);
               setLeaving(true);
               window.setTimeout(() => {
                 setPull(0);
                 hideMini(track.id);
-              }, 180);
+              }, 260);
               return;
             }
             setPull(0);
@@ -247,16 +255,25 @@ function BottomNav() {
       <span className="m-tab-label">{label}</span>
     </button>
   );
+  // Opened with no connection: straight to the music on the phone (online, the app opens on Home as usual).
+  useEffect(() => {
+    if (!navigator.onLine && useUI.getState().view.name === "home") navigate({ name: "local" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const onPage = (names: string[]): boolean => !drawerOpen && !lyricsCenter && names.includes(view);
   return (
     <nav className="m-nav" aria-label="Main">
       {item("home", "Home", <Home className="h-[22px] w-[22px]" />, onPage(["home"]), goHome)}
+      {item("local", "Local", <HardDrive className="h-[22px] w-[22px]" />, onPage(["local"]), () => {
+        useUI.setState({ lyricsCenter: false });
+        navigate({ name: "local" });
+      })}
       {item("search", "Search", <Search className="h-[22px] w-[22px]" />, onPage(["search"]), () => {
         useUI.setState({ lyricsCenter: false });
         // Just the page: Recent searches stay on the page until the field itself is tapped.
         navigate({ name: "search" });
       })}
-      {item("library", "Library", <LibraryIcon className="h-[22px] w-[22px]" />, onPage(["library", "playlists", "playlist", "liked", "folder", "local", "downloads"]), () => {
+      {item("library", "Library", <LibraryIcon className="h-[22px] w-[22px]" />, onPage(["library", "playlists", "playlist", "liked", "folder", "downloads"]), () => {
         useUI.setState({ lyricsCenter: false });
         navigate({ name: "library" });
       })}
@@ -278,10 +295,71 @@ function Drawer() {
       setDrawer(false);
     }
   }, [view, setDrawer]);
+  // Swipe left anywhere on the menu and it follows the finger out of the way (no need to reach the close button).
+  const panel = useRef<HTMLDivElement>(null);
+  const scrim = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ x: number; y: number; t: number; mode: "" | "h" | "v"; dx: number } | null>(null);
+  const release = (): void => {
+    const p = panel.current;
+    const sc = scrim.current;
+    if (p) {
+      p.style.transition = "";
+      p.style.transform = "";
+    }
+    if (sc) {
+      sc.style.transition = "";
+      sc.style.opacity = "";
+    }
+  };
+  const swipe = {
+    onTouchStart: (e: React.TouchEvent) => {
+      const t = e.touches[0];
+      drag.current = { x: t.clientX, y: t.clientY, t: performance.now(), mode: "", dx: 0 };
+    },
+    onTouchMove: (e: React.TouchEvent) => {
+      const d = drag.current;
+      const t = e.touches[0];
+      if (!d || !t) return;
+      const dx = t.clientX - d.x;
+      const dy = t.clientY - d.y;
+      if (!d.mode) {
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+        d.mode = Math.abs(dx) > Math.abs(dy) * 1.2 && dx < 0 ? "h" : "v";
+      }
+      if (d.mode !== "h") return;
+      d.dx = Math.min(0, dx);
+      const p = panel.current;
+      const sc = scrim.current;
+      if (p) {
+        p.style.transition = "none";
+        p.style.transform = `translate3d(${d.dx}px,0,0)`;
+      }
+      if (sc) {
+        sc.style.transition = "none";
+        sc.style.opacity = String(Math.max(0, 1 + d.dx / (window.innerWidth * 0.9)));
+      }
+    },
+    onTouchEnd: () => {
+      const d = drag.current;
+      drag.current = null;
+      if (!d || d.mode !== "h") return;
+      const fast = d.dx / Math.max(1, performance.now() - d.t) < -0.5; // px per ms
+      if (d.dx < -window.innerWidth * 0.28 || (fast && d.dx < -40)) {
+        release(); // the panel glides on from where the finger let go
+        setDrawer(false);
+      } else {
+        release();
+      }
+    },
+    onTouchCancel: () => {
+      drag.current = null;
+      release();
+    },
+  };
   return (
     <div className={`m-drawer${open ? " is-open" : ""}`} aria-hidden={!open}>
-      <div className="m-scrim" onClick={() => setDrawer(false)} />
-      <div className="m-drawer-panel" role="dialog" aria-label="Menu">
+      <div ref={scrim} className="m-scrim" onClick={() => setDrawer(false)} />
+      <div ref={panel} className="m-drawer-panel" role="dialog" aria-label="Menu" {...swipe}>
         <div className="m-drawer-head">
           <span className="text-[13px] font-semibold uppercase tracking-[0.14em] text-ink-faint">Menu</span>
           <button className="m-tap grid h-10 w-10 place-items-center rounded-full bg-white/[0.07]" onClick={() => setDrawer(false)} aria-label="Close menu">

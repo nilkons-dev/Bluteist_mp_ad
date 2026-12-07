@@ -1,0 +1,287 @@
+/**
+ * The phone's song player: Android's own media stack (BlutheistAudio, Media3 ExoPlayer) instead of the page's <audio>
+ * element. A NativeDeck looks like the HTMLAudioElement the audio engine already drives (src, play(), pause(),
+ * currentTime, volume, the usual events), so the engine's logic (queue, crossfade, gapless, loudness) is unchanged;
+ * only the sound itself is produced natively, where the page's load cannot make it stutter.
+ *
+ * The native player is used while the equalizer and 8D are off (those need the page's Web Audio graph, which only
+ * exists for <audio> elements); switching them on makes the app restart into the element engine, and back.
+ */
+import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
+import { isAndroid } from "./env";
+
+type NativeEvent = { id: number; gen: number; type: string; pos: number; dur: number; buf: number; code?: number; message?: string };
+
+interface AudioPlugin {
+  load(o: { id: number; url: string; at?: number; gen: number }): Promise<void>;
+  clear(o: { id: number; gen: number }): Promise<void>;
+  play(o: { id: number; ramp?: number }): Promise<void>;
+  pause(o: { id: number; ramp?: number }): Promise<void>;
+  seek(o: { id: number; ms: number }): Promise<void>;
+  setVolume(o: { id: number; v: number }): Promise<void>;
+  setSpeed(o: { rate: number }): Promise<void>;
+  setMain(o: { id: number }): Promise<void>;
+  addListener(name: "audio", fn: (e: NativeEvent) => void): Promise<PluginListenerHandle>;
+}
+
+const Plugin = registerPlugin<AudioPlugin>("BlutheistAudio");
+const PREF_KEY = "blutheist.audioEngine";
+const GLIDE_MS = 150;
+
+/** True when this build can play through the native player and the user has not forced the element engine. */
+export function nativeAudioAvailable(): boolean {
+  if (!isAndroid) return false;
+  try {
+    if (localStorage.getItem(PREF_KEY) === "web") return false;
+  } catch {
+    /* ignore */
+  }
+  return Capacitor.isPluginAvailable("BlutheistAudio");
+}
+
+/** Falls back to the element engine for good (until the preference is cleared) and restarts the page. */
+export function abandonNativeAudio(): void {
+  try {
+    localStorage.setItem(PREF_KEY, "web");
+  } catch {
+    /* ignore */
+  }
+  window.location.reload();
+}
+
+const decks: NativeDeck[] = [];
+let listening = false;
+
+function listen(): void {
+  if (listening) return;
+  listening = true;
+  void Plugin.addListener("audio", (e) => decks[e.id]?.onNative(e));
+}
+
+export function nativeSetMain(id: number): void {
+  void Plugin.setMain({ id }).catch(() => undefined);
+}
+
+export class NativeDeck extends EventTarget {
+  readonly id: number;
+  // the HTMLAudioElement fields the engine writes and ignores
+  preload = "auto";
+  crossOrigin: string | null = "anonymous";
+  preservesPitch = true;
+  error: { code: number; message: string } | null = null;
+  seeking = false;
+
+  paused = true;
+  ended = false;
+  readyState = 0;
+  private _src = "";
+  private _gen = 0;
+  private _pos = 0; // seconds, as last reported
+  private _posAt = 0;
+  private _dur = NaN;
+  private _buf = 0;
+  private _rate = 1;
+  private _vol = 1;
+  private _sentVol = -1;
+  private _volAt = 0;
+  private _volTimer = 0;
+  private _native = false; // the native player says it is playing
+  private _cmdAt = 0;
+
+  constructor(id: number) {
+    super();
+    this.id = id;
+    decks[id] = this;
+    listen();
+  }
+
+  /* ---------- element surface ---------- */
+
+  get src(): string {
+    return this._src;
+  }
+  set src(url: string) {
+    this._src = url;
+    this.resetState();
+    if (!url) {
+      void Plugin.clear({ id: this.id, gen: this._gen }).catch(() => undefined);
+      return;
+    }
+    void Plugin.load({ id: this.id, url, gen: this._gen }).catch((e: unknown) => this.fail(e));
+    this.flushVolume(true);
+  }
+  get currentSrc(): string {
+    return this._src;
+  }
+  removeAttribute(name: string): void {
+    if (name === "src") this._src = "";
+  }
+  load(): void {
+    if (!this._src) {
+      this.resetState();
+      void Plugin.clear({ id: this.id, gen: this._gen }).catch(() => undefined);
+      this.dispatchEvent(new Event("emptied"));
+      return;
+    }
+    // re-request the same source and carry on from where it was
+    const at = Math.round(this.currentTime * 1000);
+    this.resetState();
+    this._pos = at / 1000;
+    void Plugin.load({ id: this.id, url: this._src, at, gen: this._gen }).catch((e: unknown) => this.fail(e));
+  }
+
+  play(): Promise<void> {
+    if (!this._src) return Promise.reject(new DOMException("no source", "NotSupportedError"));
+    this.paused = false;
+    this.ended = false;
+    this._cmdAt = performance.now();
+    return Plugin.play({ id: this.id, ramp: GLIDE_MS }).then(() => undefined);
+  }
+  pause(): void {
+    if (this.paused) return;
+    this.paused = true;
+    this._cmdAt = performance.now();
+    this._posAt = 0;
+    void Plugin.pause({ id: this.id, ramp: GLIDE_MS }).catch(() => undefined);
+  }
+
+  get currentTime(): number {
+    if (this._native && !this.paused && this._posAt) {
+      const t = this._pos + ((performance.now() - this._posAt) / 1000) * this._rate;
+      return Number.isFinite(this._dur) ? Math.min(t, this._dur) : t;
+    }
+    return this._pos;
+  }
+  set currentTime(sec: number) {
+    if (!Number.isFinite(sec) || sec < 0) return;
+    this._pos = sec;
+    this._posAt = performance.now();
+    this.ended = false;
+    void Plugin.seek({ id: this.id, ms: Math.round(sec * 1000) }).catch(() => undefined);
+  }
+  get duration(): number {
+    return this._dur;
+  }
+  get buffered(): { length: number; start(i: number): number; end(i: number): number } {
+    const b = this._buf;
+    return { length: b > 0 ? 1 : 0, start: () => 0, end: () => b };
+  }
+
+  get volume(): number {
+    return this._vol;
+  }
+  set volume(v: number) {
+    this._vol = Math.min(1, Math.max(0, v));
+    this.flushVolume(false);
+  }
+  get playbackRate(): number {
+    return this._rate;
+  }
+  set playbackRate(r: number) {
+    if (r === this._rate) return;
+    this._rate = r;
+    void Plugin.setSpeed({ rate: r }).catch(() => undefined);
+  }
+  setSinkId(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  /* ---------- internals ---------- */
+
+  private resetState(): void {
+    this._gen++;
+    this.paused = true;
+    this.ended = false;
+    this.readyState = 0;
+    this._pos = 0;
+    this._posAt = 0;
+    this._dur = NaN;
+    this._buf = 0;
+    this._native = false;
+    this.error = null;
+  }
+
+  /** Volume changes can come every 25 ms during a crossfade: send at most ~20 a second, and always the last one. */
+  private flushVolume(force: boolean): void {
+    const send = (): void => {
+      this._volTimer = 0;
+      if (Math.abs(this._vol - this._sentVol) < 0.003 && !force) return;
+      this._sentVol = this._vol;
+      this._volAt = performance.now();
+      void Plugin.setVolume({ id: this.id, v: this._vol }).catch(() => undefined);
+    };
+    const wait = this._volAt + 50 - performance.now();
+    if (force || wait <= 0) {
+      if (this._volTimer) window.clearTimeout(this._volTimer);
+      send();
+    } else if (!this._volTimer) {
+      this._volTimer = window.setTimeout(send, wait);
+    }
+  }
+
+  private fail(e: unknown): void {
+    this.error = { code: 4, message: String((e as { message?: string })?.message ?? e) };
+    this.dispatchEvent(new Event("error"));
+  }
+
+  /** What the native player reports. Events of a source that has since been replaced are dropped (gen). */
+  onNative(e: NativeEvent): void {
+    if (e.gen !== this._gen) return;
+    if (e.dur > 0) this._dur = e.dur / 1000;
+    if (e.pos >= 0) {
+      this._pos = e.pos / 1000;
+      this._posAt = performance.now();
+    }
+    if (e.buf >= 0) this._buf = e.buf / 1000;
+    switch (e.type) {
+      case "loadedmetadata":
+        this.readyState = Math.max(this.readyState, 1);
+        this.dispatchEvent(new Event("loadedmetadata"));
+        this.dispatchEvent(new Event("durationchange"));
+        break;
+      case "canplay":
+        this.readyState = 4;
+        this.dispatchEvent(new Event("canplay"));
+        break;
+      case "waiting":
+        this.readyState = 2;
+        this.dispatchEvent(new Event("waiting"));
+        break;
+      case "playing":
+        this._native = true;
+        this.readyState = 4;
+        if (!this.paused) this.dispatchEvent(new Event("playing"));
+        else if (performance.now() - this._cmdAt > 800) {
+          // the native side resumed by itself (a notification button): the page learns of it
+          this.paused = false;
+          this.dispatchEvent(new Event("playing"));
+        }
+        break;
+      case "pause":
+        this._native = false;
+        if (!this.paused) {
+          this.paused = true; // stopped by the system / notification, not by the page
+          this.dispatchEvent(new Event("pause"));
+        }
+        break;
+      case "seeked":
+        this.dispatchEvent(new Event("seeked"));
+        break;
+      case "ended":
+        this._native = false;
+        this.ended = true;
+        this.paused = true;
+        this.dispatchEvent(new Event("ended"));
+        break;
+      case "tick":
+        this.dispatchEvent(new Event("timeupdate"));
+        this.dispatchEvent(new Event("progress"));
+        break;
+      case "error":
+        this._native = false;
+        this.error = { code: e.code ?? 4, message: e.message ?? "playback error" };
+        this.dispatchEvent(new Event("error"));
+        break;
+    }
+  }
+}

@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.graphics.Color;
+import android.view.Display;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
@@ -32,9 +33,11 @@ public class MainActivity extends BridgeActivity {
         CrashLog.install(getApplicationContext());
         // Local plugins must be registered before super.onCreate().
         registerPlugin(BlutheistNative.class);
+        registerPlugin(BlutheistAudio.class);
         super.onCreate(savedInstanceState);
         CrashLog.recordPreviousExit(getApplicationContext());
         setupSystemBars();
+        useHighestRefreshRate();
         guardRenderer();
         handleOpenIntent(getIntent());
     }
@@ -95,6 +98,34 @@ public class MainActivity extends BridgeActivity {
             return WindowInsetsCompat.CONSUMED;
         });
         ViewCompat.requestApplyInsets(content);
+    }
+
+    /**
+     * While the app is in use it asks the display for its highest refresh rate (90 / 120 Hz where the phone has it),
+     * at the screen's current resolution, so scrolling and animations get every frame the hardware can show.
+     */
+    private void useHighestRefreshRate() {
+        try {
+            final Display d = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ? getDisplay() : getWindowManager().getDefaultDisplay();
+            if (d == null) return;
+            final Display.Mode cur = d.getMode();
+            Display.Mode best = cur;
+            for (Display.Mode m : d.getSupportedModes()) {
+                if (m.getPhysicalWidth() == cur.getPhysicalWidth() && m.getPhysicalHeight() == cur.getPhysicalHeight() && m.getRefreshRate() > best.getRefreshRate()) best = m;
+            }
+            final WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.preferredDisplayModeId = best.getModeId();
+            lp.preferredRefreshRate = best.getRefreshRate();
+            getWindow().setAttributes(lp);
+        } catch (Throwable ignored) {
+            // the phone keeps its own refresh rate
+        }
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        useHighestRefreshRate();
     }
 
     private void pushInsets() {

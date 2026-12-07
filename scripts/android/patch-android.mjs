@@ -141,6 +141,7 @@ const write = (p, s) => {
   const dir = join(main, "java", ...PKG.split("."));
   mkdirSync(dir, { recursive: true });
   cpSync(join(root, "scripts/android/native/BlutheistNative.java"), join(dir, "BlutheistNative.java"));
+  cpSync(join(root, "scripts/android/native/BlutheistAudio.java"), join(dir, "BlutheistAudio.java"));
   cpSync(join(root, "scripts/android/native/MainActivity.java"), join(dir, "MainActivity.java"));
   cpSync(join(root, "scripts/android/native/CrashLog.java"), join(dir, "CrashLog.java"));
   cpSync(join(root, "scripts/android/native/SpotifyLoginActivity.java"), join(dir, "SpotifyLoginActivity.java"));
@@ -196,6 +197,10 @@ android {
     aaptOptions {
         ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:!CVS:!thumbs.db:!picasa.ini:!*~'
     }
+}
+dependencies {
+    // The song player (BlutheistAudio): Android's own media stack, like any native music player.
+    implementation "androidx.media3:media3-exoplayer:1.4.1"
 }
 `;
     write(gp, g);
@@ -288,6 +293,9 @@ android {
     vec("bn_next", "M16,6h2v12h-2zM6,18l8.5,-6L6,6z");
     vec("bn_play", "M8,5v14l11,-7z");
     vec("bn_pause", "M6,19h4V5H6zM14,5v14h4V5z");
+    // replay / forward with the "30" the system media card uses
+    vec("bn_back30", "M12,5V1L7,6l5,5V7c3.31,0 6,2.69 6,6s-2.69,6 -6,6 -6,-2.69 -6,-6H4c0,4.42 3.58,8 8,8s8,-3.58 8,-8 -3.58,-8 -8,-8zM10.89,16h-0.85v-3.26l-1.01,0.31v-0.69l1.77,-0.63h0.09V16zM15.17,14.24c0,0.32 -0.03,0.6 -0.1,0.82s-0.17,0.42 -0.29,0.57 -0.28,0.26 -0.45,0.33 -0.37,0.1 -0.59,0.1 -0.41,-0.03 -0.59,-0.1 -0.33,-0.18 -0.46,-0.33 -0.23,-0.34 -0.3,-0.57 -0.11,-0.5 -0.11,-0.82v-0.74c0,-0.32 0.03,-0.6 0.1,-0.82s0.17,-0.42 0.29,-0.57 0.28,-0.26 0.45,-0.33 0.37,-0.1 0.59,-0.1 0.41,0.03 0.59,0.1 0.33,0.18 0.46,0.33 0.23,0.34 0.3,0.57 0.11,0.5 0.11,0.82v0.74zM14.32,13.38c0,-0.19 -0.01,-0.35 -0.04,-0.48s-0.07,-0.23 -0.12,-0.31 -0.11,-0.14 -0.19,-0.17 -0.16,-0.05 -0.25,-0.05 -0.18,0.02 -0.25,0.05 -0.14,0.09 -0.19,0.17 -0.09,0.18 -0.12,0.31 -0.04,0.29 -0.04,0.48v0.97c0,0.19 0.01,0.35 0.04,0.48s0.07,0.24 0.12,0.32 0.11,0.14 0.19,0.17 0.16,0.05 0.25,0.05 0.18,-0.02 0.25,-0.05 0.14,-0.09 0.19,-0.17 0.09,-0.19 0.11,-0.32 0.04,-0.29 0.04,-0.48v-0.97z");
+    vec("bn_fwd30", "M18,13c0,3.31 -2.69,6 -6,6s-6,-2.69 -6,-6 2.69,-6 6,-6v4l5,-5 -5,-5v4c-4.42,0 -8,3.58 -8,8s3.58,8 8,8 8,-3.58 8,-8h-2zM10.86,15.94v-4.27h-0.09L9,12.3v0.69l1.01,-0.31v3.26h0.85zM15.17,14.24v-0.74c0,-0.32 -0.04,-0.6 -0.11,-0.82s-0.17,-0.42 -0.3,-0.57 -0.28,-0.26 -0.46,-0.33 -0.37,-0.1 -0.59,-0.1 -0.41,0.03 -0.59,0.1 -0.33,0.18 -0.45,0.33 -0.22,0.34 -0.29,0.57 -0.1,0.5 -0.1,0.82v0.74c0,0.32 0.04,0.6 0.11,0.82s0.17,0.42 0.3,0.57 0.28,0.26 0.46,0.33 0.37,0.1 0.59,0.1 0.41,-0.03 0.59,-0.1 0.33,-0.18 0.45,-0.33 0.22,-0.34 0.29,-0.57 0.1,-0.5 0.1,-0.82zM14.32,13.38v0.97c0,0.19 -0.01,0.35 -0.04,0.48s-0.07,0.24 -0.12,0.32 -0.11,0.14 -0.19,0.17 -0.16,0.05 -0.25,0.05 -0.18,-0.02 -0.25,-0.05 -0.14,-0.09 -0.19,-0.17 -0.09,-0.19 -0.12,-0.32 -0.04,-0.29 -0.04,-0.48v-0.97c0,-0.19 0.01,-0.35 0.04,-0.48s0.07,-0.23 0.12,-0.31 0.11,-0.14 0.19,-0.17 0.16,-0.05 0.25,-0.05 0.18,0.02 0.25,0.05 0.14,0.09 0.19,0.17 0.09,0.18 0.12,0.31 0.04,0.29 0.04,0.48z");
     write(
       join(main, "res", "layout", "blutheist_notif.xml"),
       `<?xml version="1.0" encoding="utf-8"?>
@@ -327,24 +335,40 @@ android {
     </LinearLayout>
     <ImageButton
         android:id="@+id/bn_prev"
-        android:layout_width="44dp"
-        android:layout_height="44dp"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
         android:background="?android:attr/selectableItemBackgroundBorderless"
         android:contentDescription="Previous"
         android:scaleType="center"
         android:src="@drawable/bn_prev" />
     <ImageButton
+        android:id="@+id/bn_back"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="Back 30 seconds"
+        android:scaleType="center"
+        android:src="@drawable/bn_back30" />
+    <ImageButton
         android:id="@+id/bn_play"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
+        android:layout_width="46dp"
+        android:layout_height="46dp"
         android:background="?android:attr/selectableItemBackgroundBorderless"
         android:contentDescription="Play or pause"
         android:scaleType="center"
         android:src="@drawable/bn_pause" />
     <ImageButton
+        android:id="@+id/bn_fwd"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="Forward 30 seconds"
+        android:scaleType="center"
+        android:src="@drawable/bn_fwd30" />
+    <ImageButton
         android:id="@+id/bn_next"
-        android:layout_width="44dp"
-        android:layout_height="44dp"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
         android:background="?android:attr/selectableItemBackgroundBorderless"
         android:contentDescription="Next"
         android:scaleType="center"

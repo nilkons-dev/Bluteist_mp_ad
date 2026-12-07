@@ -62,14 +62,16 @@ export function installMediaControls(): void {
     const st = usePlayer.getState();
     if (a === "prev") st.prev();
     else if (a === "next") st.next(true);
-    else st.toggle();
+    else if (a === "back30") st.seek(Math.max(0, st.position - 30));
+    else if (a === "fwd30") st.seek(Math.min(st.duration || Infinity, st.position + 30));
+    else st.toggle(); // (play / pause are done natively; this is only the fallback)
   });
   let ctlKey = "";
   const syncControls = (t: Track | null, playing: boolean): void => {
-    const key = t ? `${t.id}|${playing}` : "";
+    const key = t ? `${t.id}|${playing}|${t.thumb ?? ""}` : "";
     if (key === ctlKey) return;
     ctlKey = key;
-    void androidNative.setControls(t ? { show: true, title: t.title, artist: t.artist, playing } : { show: false });
+    void androidNative.setControls(t ? { show: true, title: t.title, artist: t.artist, art: upgradeArtwork(t.thumb, 400) ?? "", playing } : { show: false });
   };
 
   usePlayer.subscribe((s) => {

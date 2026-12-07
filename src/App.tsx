@@ -18,6 +18,7 @@ import { listenForDownloadProgress } from "./lib/downloads";
 import { listenForOpenedFiles } from "./lib/openedFiles";
 import { watchSpotify } from "./lib/spotify";
 import { afterIntro } from "./lib/introGate";
+import { prefetchMoods } from "./views/ExploreView";
 import { watchDiscord } from "./lib/discordPresence";
 import { listenForRooms } from "./lib/rooms";
 import { FileDropOverlay } from "./components/FileDropOverlay";
@@ -378,6 +379,11 @@ export default function App() {
   // Audio files opened with Blutheist or dropped on the window play at once.
   useEffect(() => listenForOpenedFiles(), []);
   useEffect(afterTheIntro(watchSpotify), []);
+  // Explore opens instantly: its categories are fetched in the background once the intro is over.
+  useEffect(afterTheIntro(() => {
+    const id = window.setTimeout(prefetchMoods, 2500);
+    return () => window.clearTimeout(id);
+  }), []);
   useEffect(() => watchDiscord(), []);
   useEffect(afterTheIntro(listenForRooms), []);
 

@@ -31,11 +31,11 @@ interface NativePlugin {
   requestSpectrumPermission(): Promise<{ granted: boolean }>;
   spectrumStart(): Promise<{ granted: boolean }>;
   spectrumStop(): Promise<void>;
-  setControls(opts: { show: boolean; title?: string; artist?: string; playing?: boolean }): Promise<void>;
+  setControls(opts: { show: boolean; title?: string; artist?: string; art?: string; playing?: boolean }): Promise<void>;
   ignoreBatteryOptimizations(): Promise<{ granted: boolean }>;
   addListener(eventName: "openFiles", fn: () => void): Promise<{ remove: () => Promise<void> }>;
   addListener(eventName: "spectrum", fn: (e: { bands: number[] }) => void): Promise<{ remove: () => Promise<void> }>;
-  addListener(eventName: "controlAction", fn: (e: { action: "prev" | "next" | "toggle" }) => void): Promise<{ remove: () => Promise<void> }>;
+  addListener(eventName: "controlAction", fn: (e: { action: "prev" | "next" | "toggle" | "back30" | "fwd30" }) => void): Promise<{ remove: () => Promise<void> }>;
   lastCrash(): Promise<{ text: string }>;
   clearLastCrash(): Promise<void>;
 }
@@ -506,8 +506,8 @@ export const androidNative = {
   spectrumStart: () => Native.spectrumStart().then((r) => r.granted).catch(() => false),
   spectrumStop: () => Native.spectrumStop().catch(() => undefined),
   onSpectrum: (fn: (bands: number[]) => void) => Native.addListener("spectrum", (e) => fn(e.bands)).catch(() => undefined),
-  setControls: (o: { show: boolean; title?: string; artist?: string; playing?: boolean }) => Native.setControls(o).catch(() => undefined),
-  onControlAction: (fn: (a: "prev" | "next" | "toggle") => void) => void Native.addListener("controlAction", (e) => fn(e.action)).catch(() => undefined),
+  setControls: (o: { show: boolean; title?: string; artist?: string; art?: string; playing?: boolean }) => Native.setControls(o).catch(() => undefined),
+  onControlAction: (fn: (a: "prev" | "next" | "toggle" | "back30" | "fwd30") => void) => void Native.addListener("controlAction", (e) => fn(e.action)).catch(() => undefined),
   ignoreBatteryOptimizations: () => Native.ignoreBatteryOptimizations().catch(() => ({ granted: false })),
   /** Where the page can reach local cover art (the loopback server), once the backend is up. */
   artBase: (): string | null => artBase,

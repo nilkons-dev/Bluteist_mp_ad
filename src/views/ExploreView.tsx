@@ -4,7 +4,6 @@ import { requireBridge } from "../lib/bridge";
 import { useCovers } from "../lib/exploreCovers";
 import { useUI } from "../stores/ui";
 import { FALLBACK_MOODS, type MoodEntry } from "../../electron/moods";
-import { loadPodcasts } from "./PodcastsView";
 
 /**
  * Explore — the provider's own per-market moods & genres, under the moods
@@ -54,8 +53,6 @@ function bySection(moods: MoodEntry[]): Array<[string, MoodEntry[]]> {
   return [...groups];
 }
 
-/** Podcasts' own color: a cool graphite, in step with the black-and-white theme. */
-const PODCASTS_COLOR = "#8d8d96";
 
 /** The color a card's gradients and record grooves mix from. */
 export const tone = (color: string): CSSProperties => ({ ["--xc" as string]: color });
@@ -99,28 +96,42 @@ function MoodCard({ mood }: { mood: MoodEntry }) {
   );
 }
 
-/** One card for all of podcasts: the region's first shows fanned out; opens the podcasts page. */
-function PodcastsCard() {
-  const navigate = useUI((s) => s.navigate);
-  const { ref, covers, onError } = useCovers<HTMLButtonElement>("podcasts", async () =>
-    (await loadPodcasts())
-      .flatMap((shelf) => shelf.shows.map((show) => show.thumb))
-      .filter(Boolean)
-      .slice(0, 3)
-  );
-  const shows = covers.slice(0, 3);
+/** Prefetches the categories (Explore opens instantly afterwards); safe to call any time, cached for a day. */
+export function prefetchMoods(): void {
+  void loadMoods();
+}
 
+/** The category shown big on top: the first of these the region has, else its first. */
+const FEATURED_ORDER = ["Chill", "Feel good", "Relax", "Energize", "Focus"];
+
+/** One category as a wide banner: its first playlists fan out; opens the category's own page. */
+function FeaturedMood({ moods }: { moods: MoodEntry[] }) {
+  const navigate = useUI((s) => s.navigate);
+  const mood = useMemo(() => {
+    const usable = moods.filter((m) => m.params && m.browseId === MOOD_BROWSE_ID);
+    for (const t of FEATURED_ORDER) {
+      const hit = usable.find((m) => m.title.toLowerCase() === t.toLowerCase());
+      if (hit) return hit;
+    }
+    return usable[0];
+  }, [moods]);
+  const params = mood?.params ?? "";
+  const { ref, covers, onError } = useCovers<HTMLButtonElement>(
+    mood ? `mood:${MOOD_BROWSE_ID}|${params}` : "",
+    () => requireBridge().getMoodCovers(mood!.browseId, params)
+  );
+  if (!mood) return null;
+  const shows = covers.slice(0, 3);
   return (
-    <button ref={ref} onClick={() => navigate({ name: "podcasts" })} className="xc-card xc-banner" style={tone(PODCASTS_COLOR)}>
+    <button ref={ref} onClick={() => navigate({ name: "mood", param: params })} className="xc-card xc-banner" style={tone(mood.color ?? "#5b4bd6")}>
       <span className="xc-banner-text">
-        <span className="xc-title font-display">Podcasts</span>
-        <span className="xc-sub">Popular shows and episodes in your region</span>
+        <span className="xc-title font-display">{mood.title}</span>
+        <span className="xc-sub">Hand-picked playlists for the mood</span>
       </span>
       {shows.length > 0 && (
         <span className="xc-fan" aria-hidden>
           {shows.map((url, i) => (
-            // The last cover sits in front: with fewer than three, they take the front places.
-            <img key={url} className={`xc-show xc-show-${i + 3 - shows.length}`} src={url} alt="" draggable={false} onError={onError} />
+            <img key={url} className={`xc-show xc-show-${i + 3 - shows.length}`} src={url} alt="" draggable={false} decoding="async" onError={onError} />
           ))}
         </span>
       )}
@@ -155,7 +166,7 @@ export function ExploreView() {
         </div>
       </header>
 
-      <PodcastsCard />
+      <FeaturedMood moods={moods} />
 
       {sections.map(([title, list]) => (
         <section key={title} className="tile-host mt-9">

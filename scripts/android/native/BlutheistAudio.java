@@ -1,0 +1,480 @@
+package com.blutheist.music;
+
+import android.content.Context;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import androidx.media3.common.C;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.PlaybackException;
+import androidx.media3.common.PlaybackParameters;
+import androidx.media3.common.Player;
+import androidx.media3.exoplayer.ExoPlayer;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+/**
+ * The song player. Playing audio through the web page's <audio> element made songs stutter on weak phones (the page's
+ * audio pipeline competes with everything else the page does); this plays through Android's own media stack (Media3
+ * ExoPlayer), exactly like any native music player, and the page only sends commands and receives events.
+ *
+ * Two decks (0 and 1) exist so the page can crossfade and play gapless, like it did with two audio elements. Because
+ * the play / pause glide, audio focus, the notification buttons and the position clock all live here, they keep
+ * working with the screen off and the page asleep.
+ *
+ * Events ("audio"): { id, type, pos, dur, buf } with type one of
+ *   loadedmetadata, canplay, waiting, playing, pause, ended, seeked, error, tick (every 250 ms while playing).
+ * pos / dur / buf are milliseconds (dur is -1 until known).
+ */
+@CapacitorPlugin(name = "BlutheistAudio")
+public class BlutheistAudio extends Plugin {
+    private static final int GLIDE_MS = 150;
+
+    private final ExoPlayer[] players = new ExoPlayer[2];
+    private final boolean[] metaSent = new boolean[2];
+    private final boolean[] wantPlay = new boolean[2];
+    private final int[] gen = new int[2];
+    private final float[] volume = new float[]{1f, 1f};
+    private final Runnable[] glide = new Runnable[2];
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private volatile int mainDeck = 0;
+    private boolean ticking = false;
+
+    private AudioManager audio;
+    private AudioFocusRequest focusRequest;
+    private boolean hasFocus = false;
+    private boolean pausedByFocus = false;
+
+    @Override
+    public void load() {
+        audio = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+        instance = this;
+    }
+
+    private static BlutheistAudio instance;
+
+    /** Used by the notification buttons (BlutheistNative): act on the playing deck with no page involved. */
+    static boolean nativeToggle() {
+        final BlutheistAudio a = instance;
+        if (a == null) return false;
+        a.main.post(() -> {
+            final int d = a.mainDeck;
+            final ExoPlayer p = a.players[d];
+            if (p == null) return;
+            if (a.wantPlay[d]) a.doPause(d, GLIDE_MS);
+            else a.doPlay(d, GLIDE_MS);
+        });
+        return true;
+    }
+
+    static boolean nativeSeekBy(final long deltaMs) {
+        final BlutheistAudio a = instance;
+        if (a == null) return false;
+        a.main.post(() -> {
+            final ExoPlayer p = a.players[a.mainDeck];
+            if (p == null) return;
+            long dur = p.getDuration();
+            long to = Math.max(0, p.getCurrentPosition() + deltaMs);
+            if (dur != C.TIME_UNSET) to = Math.min(to, Math.max(0, dur - 500));
+            p.seekTo(to);
+        });
+        return true;
+    }
+
+    static boolean nativePlaying() {
+        final BlutheistAudio a = instance;
+        return a != null && a.wantPlay[a.mainDeck];
+    }
+
+    /** Audio session of the playing deck, so the spectrum reads exactly what it plays (0 = the output mix). */
+    static int sessionId() {
+        final BlutheistAudio a = instance;
+        if (a == null) return 0;
+        final ExoPlayer p = a.players[a.mainDeck];
+        return p == null ? 0 : p.getAudioSessionId();
+    }
+
+    /* ------------------------------------------------------------------ players */
+
+    private ExoPlayer player(final int id) {
+        ExoPlayer p = players[id];
+        if (p != null) return p;
+        final Context ctx = getContext();
+        p =
+            new ExoPlayer.Builder(ctx)
+                .setHandleAudioBecomingNoisy(true)
+                .setWakeMode(C.WAKE_MODE_NETWORK)
+                .build();
+        p.setAudioAttributes(
+            new androidx.media3.common.AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
+            false // focus is managed once for both decks below: a crossfade must not make one deck steal it from the other
+        );
+        final ExoPlayer pl = p;
+        p.addListener(
+            new Player.Listener() {
+                @Override
+                public void onPlaybackStateChanged(int state) {
+                    if (state == Player.STATE_BUFFERING) {
+                        if (pl.getMediaItemCount() > 0) emit(id, "waiting");
+                    } else if (state == Player.STATE_READY) {
+                        if (!metaSent[id]) {
+                            metaSent[id] = true;
+                            emit(id, "loadedmetadata");
+                        }
+                        emit(id, "canplay");
+                        if (pl.getPlayWhenReady()) emit(id, "playing");
+                    } else if (state == Player.STATE_ENDED) {
+                        wantPlay[id] = false;
+                        emit(id, "ended");
+                        updateTicker();
+                    }
+                }
+
+                @Override
+                public void onIsPlayingChanged(boolean isPlaying) {
+                    if (isPlaying) emit(id, "playing");
+                    updateTicker();
+                }
+
+                @Override
+                public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
+                    // the system stopped it (headphones unplugged, a call): tell the page, it shows a paused player
+                    if (!playWhenReady && wantPlay[id] && reason != Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) {
+                        wantPlay[id] = false;
+                        emit(id, "pause");
+                    }
+                }
+
+                @Override
+                public void onPositionDiscontinuity(Player.PositionInfo oldPos, Player.PositionInfo newPos, int reason) {
+                    if (reason == Player.DISCONTINUITY_REASON_SEEK) emit(id, "seeked");
+                }
+
+                @Override
+                public void onPlayerError(PlaybackException error) {
+                    wantPlay[id] = false;
+                    JSObject o = base(id, "error");
+                    o.put("code", error.errorCode);
+                    o.put("message", String.valueOf(error.getMessage()));
+                    notifyListeners("audio", o);
+                    updateTicker();
+                }
+            }
+        );
+        players[id] = p;
+        return p;
+    }
+
+    private JSObject base(int id, String type) {
+        JSObject o = new JSObject();
+        o.put("id", id);
+        o.put("type", type);
+        o.put("gen", gen[id]);
+        final ExoPlayer p = players[id];
+        if (p != null) {
+            o.put("pos", p.getCurrentPosition());
+            long d = p.getDuration();
+            o.put("dur", d == C.TIME_UNSET ? -1 : d);
+            o.put("buf", p.getBufferedPosition());
+        }
+        return o;
+    }
+
+    private void emit(int id, String type) {
+        notifyListeners("audio", base(id, type));
+    }
+
+    private void updateTicker() {
+        boolean any = false;
+        for (int i = 0; i < 2; i++) if (players[i] != null && players[i].isPlaying()) any = true;
+        if (any && !ticking) {
+            ticking = true;
+            main.postDelayed(tick, 250);
+        }
+    }
+
+    private final Runnable tick = new Runnable() {
+        @Override
+        public void run() {
+            boolean any = false;
+            for (int i = 0; i < 2; i++) {
+                if (players[i] != null && (players[i].isPlaying() || (i == mainDeck && wantPlay[i]))) {
+                    any = true;
+                    emit(i, "tick");
+                }
+            }
+            if (any) main.postDelayed(this, 250);
+            else ticking = false;
+        }
+    };
+
+    /* ------------------------------------------------------------------ audio focus (one request for both decks) */
+
+    private final AudioManager.OnAudioFocusChangeListener focusListener = change -> main.post(() -> {
+        if (change == AudioManager.AUDIOFOCUS_LOSS) {
+            hasFocus = false;
+            pausedByFocus = false;
+            for (int i = 0; i < 2; i++) if (wantPlay[i]) doPause(i, 0);
+        } else if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+            if (anyWanted()) {
+                pausedByFocus = true;
+                for (int i = 0; i < 2; i++) if (wantPlay[i]) doPause(i, 0, true);
+            }
+        } else if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
+            for (int i = 0; i < 2; i++) if (players[i] != null) players[i].setVolume(volume[i] * 0.3f);
+        } else if (change == AudioManager.AUDIOFOCUS_GAIN) {
+            hasFocus = true;
+            for (int i = 0; i < 2; i++) if (players[i] != null) players[i].setVolume(volume[i]);
+            if (pausedByFocus) {
+                pausedByFocus = false;
+                doPlay(mainDeck, 0);
+            }
+        }
+    });
+
+    private boolean anyWanted() {
+        return wantPlay[0] || wantPlay[1];
+    }
+
+    private boolean requestFocus() {
+        if (hasFocus || audio == null) return true;
+        int r;
+        if (Build.VERSION.SDK_INT >= 26) {
+            focusRequest =
+                new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                    .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                    .setOnAudioFocusChangeListener(focusListener, main)
+                    .build();
+            r = audio.requestAudioFocus(focusRequest);
+        } else {
+            r = audio.requestAudioFocus(focusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
+        }
+        hasFocus = r == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+        return hasFocus;
+    }
+
+    private void abandonFocusIfIdle() {
+        if (anyWanted() || audio == null || !hasFocus) return;
+        if (Build.VERSION.SDK_INT >= 26) {
+            if (focusRequest != null) audio.abandonAudioFocusRequest(focusRequest);
+        } else {
+            audio.abandonAudioFocus(focusListener);
+        }
+        hasFocus = false;
+    }
+
+    /* ------------------------------------------------------------------ play / pause with a glide (all on the main thread) */
+
+    private void cancelGlide(int id) {
+        if (glide[id] != null) main.removeCallbacks(glide[id]);
+        glide[id] = null;
+    }
+
+    private void rampVolume(final int id, final float from, final float to, final int ms, final Runnable done) {
+        cancelGlide(id);
+        final ExoPlayer p = players[id];
+        if (p == null) return;
+        if (ms <= 0) {
+            p.setVolume(to);
+            if (done != null) done.run();
+            return;
+        }
+        final long start = System.currentTimeMillis();
+        glide[id] =
+            new Runnable() {
+                @Override
+                public void run() {
+                    float t = Math.min(1f, (System.currentTimeMillis() - start) / (float) ms);
+                    float eased = (float) ((1 - Math.cos(Math.PI * t)) / 2);
+                    p.setVolume(from + (to - from) * eased);
+                    if (t >= 1f) {
+                        glide[id] = null;
+                        if (done != null) done.run();
+                    } else {
+                        main.postDelayed(this, 16);
+                    }
+                }
+            };
+        main.post(glide[id]);
+    }
+
+    private void doPlay(int id, int glideMs) {
+        final ExoPlayer p = player(id);
+        if (p.getMediaItemCount() == 0) return;
+        requestFocus();
+        wantPlay[id] = true;
+        if (p.getPlaybackState() == Player.STATE_ENDED) p.seekTo(0);
+        if (glideMs > 0) p.setVolume(0f);
+        p.setPlayWhenReady(true);
+        rampVolume(id, 0f, volume[id], glideMs, null);
+        updateTicker();
+        if (id == mainDeck) BlutheistNative.onNativePlayState(true);
+    }
+
+    private void doPause(final int id, int glideMs) {
+        doPause(id, glideMs, false);
+    }
+
+    private void doPause(final int id, int glideMs, final boolean keepWanted) {
+        final ExoPlayer p = players[id];
+        if (p == null) return;
+        wantPlay[id] = keepWanted ? wantPlay[id] : false;
+        final Runnable finish = () -> {
+            // a play that arrived during the glide wins
+            if (!wantPlay[id] || keepWanted) {
+                p.setPlayWhenReady(false);
+                p.setVolume(volume[id]);
+            }
+            emit(id, "pause");
+            if (!keepWanted) abandonFocusIfIdle();
+            updateTicker();
+            if (id == mainDeck) BlutheistNative.onNativePlayState(false);
+        };
+        if (!p.isPlaying() || glideMs <= 0) {
+            cancelGlide(id);
+            finish.run();
+        } else {
+            rampVolume(id, volume[id], 0f, glideMs, finish);
+        }
+    }
+
+    /* ------------------------------------------------------------------ plugin methods */
+
+    private int deck(PluginCall call) {
+        Integer id = call.getInt("id", 0);
+        return id != null && id == 1 ? 1 : 0;
+    }
+
+    @PluginMethod
+    public void load(final PluginCall call) {
+        final int id = deck(call);
+        final String url = call.getString("url");
+        final long at = call.getInt("at", 0) == null ? 0 : call.getInt("at", 0);
+        gen[id] = call.getInt("gen", 0) == null ? 0 : call.getInt("gen", 0);
+        if (url == null || url.isEmpty()) {
+            call.reject("no url");
+            return;
+        }
+        main.post(() -> {
+            cancelGlide(id);
+            final ExoPlayer p = player(id);
+            wantPlay[id] = false;
+            metaSent[id] = false;
+            p.setPlayWhenReady(false);
+            p.setMediaItem(MediaItem.fromUri(url), Math.max(0, at));
+            p.setVolume(volume[id]);
+            p.prepare();
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void clear(final PluginCall call) {
+        final int id = deck(call);
+        gen[id] = call.getInt("gen", 0) == null ? 0 : call.getInt("gen", 0);
+        main.post(() -> {
+            cancelGlide(id);
+            final ExoPlayer p = players[id];
+            wantPlay[id] = false;
+            metaSent[id] = false;
+            if (p != null) {
+                p.stop();
+                p.clearMediaItems();
+            }
+            abandonFocusIfIdle();
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void play(final PluginCall call) {
+        final int id = deck(call);
+        final int ramp = call.getInt("ramp", 0) == null ? 0 : call.getInt("ramp", 0);
+        main.post(() -> {
+            final ExoPlayer p = player(id);
+            if (p.getMediaItemCount() == 0) {
+                call.reject("no source");
+                return;
+            }
+            doPlay(id, ramp);
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void pause(final PluginCall call) {
+        final int id = deck(call);
+        final int ramp = call.getInt("ramp", 0) == null ? 0 : call.getInt("ramp", 0);
+        main.post(() -> {
+            doPause(id, ramp);
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void seek(final PluginCall call) {
+        final int id = deck(call);
+        final long ms = call.getInt("ms", 0) == null ? 0 : call.getInt("ms", 0);
+        main.post(() -> {
+            final ExoPlayer p = players[id];
+            if (p != null) p.seekTo(Math.max(0, ms));
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void setVolume(final PluginCall call) {
+        final int id = deck(call);
+        final Double v = call.getDouble("v", 1.0);
+        main.post(() -> {
+            volume[id] = (float) Math.max(0.0, Math.min(1.0, v == null ? 1.0 : v));
+            final ExoPlayer p = players[id];
+            if (p != null && glide[id] == null) p.setVolume(volume[id]);
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void setSpeed(final PluginCall call) {
+        final Double r = call.getDouble("rate", 1.0);
+        main.post(() -> {
+            final float rate = (float) Math.max(0.25, Math.min(4.0, r == null ? 1.0 : r));
+            for (ExoPlayer p : players) if (p != null) p.setPlaybackParameters(new PlaybackParameters(rate, 1f));
+            call.resolve();
+        });
+    }
+
+    /** The deck whose song the user is listening to (the notification buttons act on it). */
+    @PluginMethod
+    public void setMain(PluginCall call) {
+        mainDeck = deck(call);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void ping(PluginCall call) {
+        JSObject o = new JSObject();
+        o.put("ok", true);
+        call.resolve(o);
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        main.removeCallbacksAndMessages(null);
+        for (int i = 0; i < 2; i++) {
+            if (players[i] != null) {
+                players[i].release();
+                players[i] = null;
+            }
+        }
+        wantPlay[0] = wantPlay[1] = false;
+        abandonFocusIfIdle();
+        if (instance == this) instance = null;
+    }
+}

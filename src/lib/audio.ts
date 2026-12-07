@@ -56,6 +56,7 @@ import { useSleepTimer } from "./sleepTimer";
 import { isBackground } from "./background";
 import { createEightD, isTuning, type EightD } from "./eightD";
 import { isAndroid } from "../mobile/env";
+import { NativeDeck, abandonNativeAudio, nativeAudioAvailable, nativeSetMain } from "../mobile/nativeAudio";
 import { inRoom, stopHere, useRoom } from "../stores/room";
 import {
   deviceChoices,
@@ -68,6 +69,9 @@ import {
 let elements: [HTMLAudioElement, HTMLAudioElement] | null = null;
 /** which element is the session player right now */
 let mainIdx: 0 | 1 = 0;
+/** True while the songs play through the native player (see mobile/nativeAudio.ts) instead of <audio> elements. */
+let nativeMode = false;
+let lastJsPlayCmd = 0;
 let loadedId: string | null = null;
 let pendingSeek = 0;
 /** retries (with client rotation) for the current track */
@@ -434,6 +438,12 @@ function ppRampGain(): number {
 }
 
 function startPpRamp(dir: 0 | 1): void {
+  if (nativeMode) {
+    // The native player does the glide itself (play() / pause() carry it), on its own thread: it finishes even with
+    // the screen off and the page asleep, where this page timer would be frozen.
+    if (dir === 0 && !usePlayer.getState().playing) el().pause();
+    return;
+  }
   const from = ppRamp ? ppRampGain() : dir === 1 ? 0 : 1;
   stopPpRamp();
   if (!elements) return;
@@ -635,6 +645,7 @@ function applyHeadroom(level: number): void {
  * (0 dB biquads are transparent).
  */
 function applyEq(): void {
+  if (nativeMode) return; // the native player has no page audio graph (EQ / 8D switch the engine instead)
   if (!elements) return;
   const { eqEnabled, eqGains, eightD: eightDOn } = useSettings.getState();
   if (!eqCtx) {
@@ -1067,6 +1078,7 @@ function completeTransition(
     // outgoing main gets cleaned up only after it has been demoted.
     const oldMain = el();
     mainIdx = mainIdx === 0 ? 1 : 0;
+    if (nativeMode) nativeSetMain(mainIdx);
     loadedId = f.toId;
     historyForId = f.toId;
     try {
@@ -1242,6 +1254,7 @@ function disarmStallRecovery(): void {
  */
 function armStallRecovery(e: HTMLAudioElement): void {
   disarmStallRecovery();
+  if (nativeMode) return; // the native player recovers its own connections
   stallTimer = window.setTimeout(() => {
     stallTimer = 0;
     if (e.paused || e.ended || e.readyState >= 3 || !e.src) return;
@@ -1264,7 +1277,12 @@ function armStallRecovery(e: HTMLAudioElement): void {
 
 export function initAudioEngine(): void {
   if (elements) return;
-  const mk = (): HTMLAudioElement => {
+  const fx = useSettings.getState();
+  nativeMode = nativeAudioAvailable() && !fx.eqEnabled && !fx.eightD;
+  const mk = (i: number): HTMLAudioElement => {
+    // The phone plays through Android's own media stack (smooth, and it keeps working with the screen off);
+    // the equalizer / 8D need the page's audio graph, so with those on it uses the <audio> elements instead.
+    if (nativeMode) return new NativeDeck(i) as unknown as HTMLAudioElement;
     const a = new Audio();
     a.preload = "auto";
     // CORS mode, so the EQ graph can read the proxy's audio: a no-cors
@@ -1273,7 +1291,8 @@ export function initAudioEngine(): void {
     a.crossOrigin = "anonymous";
     return a;
   };
-  elements = [mk(), mk()];
+  elements = [mk(0), mk(1)];
+  if (nativeMode) nativeSetMain(0);
   applyElementVolumes(1, 0);
   applySpeed();
   applySink();
@@ -1299,6 +1318,23 @@ export function initAudioEngine(): void {
       disarmStallRecovery();
     });
     for (const ev of ["playing", "pause", "emptied", "ended", "seeked"] as const) e.addEventListener(ev, disarmStallRecovery);
+    if (nativeMode) {
+      // The native side can pause / resume by itself (notification button, a call, headphones pulled out): the
+      // player screen follows it.
+      e.addEventListener("pause", () => {
+        if (i === mainIdx && usePlayer.getState().playing) usePlayer.getState().setPlaying(false);
+      });
+      e.addEventListener("playing", () => {
+        if (i === mainIdx && !usePlayer.getState().playing && performance.now() - lastJsPlayCmd > 800) usePlayer.getState().setPlaying(true);
+      });
+      let nativeErrors = 0;
+      e.addEventListener("error", () => {
+        if (++nativeErrors >= 4) abandonNativeAudio(); // the native player is not working on this phone: element engine
+      });
+      e.addEventListener("playing", () => {
+        nativeErrors = 0;
+      });
+    }
     e.addEventListener("playing", () => {
       if (eqCtx?.state === "suspended") void eqCtx.resume();
       if (i !== mainIdx) return;
@@ -1415,6 +1451,7 @@ export function initAudioEngine(): void {
           if (stand.src) void stand.play().catch(() => undefined);
         }
         if (loadedId === cur?.id && el().src) {
+          lastJsPlayCmd = performance.now();
           el().play().catch((err: unknown) => {
             // An aborted play() is a pause() or src change winning the race —
             // not a failure (see isAbortError).
@@ -1481,6 +1518,16 @@ export function initAudioEngine(): void {
     if (st.eqEnabled !== prev.eqEnabled || st.eqGains !== prev.eqGains || st.eqAutoHeadroom !== prev.eqAutoHeadroom) applyEq();
   });
   // 8D: the switch may have to build the graph first (applyEq does that); the sliders only retune a running stage.
+  // Equalizer / 8D live in the page's audio graph: turning one on (or both off) restarts the app into the engine
+  // that suits it, the song resumes from the saved session.
+  useSettings.subscribe((st) => {
+    if (!isAndroid || !nativeAudioAvailable() && !nativeMode) return;
+    const wantNative = nativeAudioAvailable() && !st.eqEnabled && !st.eightD;
+    if (wantNative !== nativeMode) {
+      useUI.getState().toast(wantNative ? "Switching to the smooth native player…" : "Switching to the effects player…");
+      window.setTimeout(() => window.location.reload(), 900);
+    }
+  });
   useSettings.subscribe((st, prev) => {
     if (st.eightD !== prev.eightD) applyEq();
     else if (st.eightDMotion !== prev.eightDMotion || st.eightDSpeed !== prev.eightDSpeed || st.eightDSpace !== prev.eightDSpace || st.eightDSeparation !== prev.eightDSeparation || st.eightDClarity !== prev.eightDClarity || st.eightDBass !== prev.eightDBass || st.eightDPunch !== prev.eightDPunch || st.eightDDetail !== prev.eightDDetail || st.eightDTame !== prev.eightDTame || st.eightDTuning !== prev.eightDTuning || st.eightDOrbit !== prev.eightDOrbit) applyEightD();
@@ -1823,8 +1870,22 @@ function setupMediaSession(): void {
       multi: () => usePlayer.getState().next(true),
     },
   );
-  set("play", () => tap.press("play"));
-  set("pause", () => tap.press("pause"));
+  // A phone applies the button at once. The deferral above exists to recognise a headset's double press, and it
+  // waits on a page timer, which a sleeping page (screen off) never fires: the button then appeared dead. A second
+  // press within the window still means "next", counted from timestamps (no timer needed).
+  let lastKeyAt = 0;
+  const instant = (kind: "play" | "pause"): void => {
+    const now = performance.now();
+    if (now - lastKeyAt < 450) {
+      lastKeyAt = 0;
+      usePlayer.getState().next(true);
+      return;
+    }
+    lastKeyAt = now;
+    usePlayer.getState().setPlaying(kind === "play");
+  };
+  set("play", () => (isAndroid ? instant("play") : tap.press("play")));
+  set("pause", () => (isAndroid ? instant("pause") : tap.press("pause")));
   // A pending single press belongs to the pre-skip context; applying it after
   // the user already moved (or seeked) elsewhere would stop what they chose.
   set("previoustrack", () => {
