@@ -24,6 +24,7 @@ function artworkFor(track: Track): Array<{ src: string; sizes: string; type: str
     if (!base) return [];
     src = `${base}/art/${m[1].toLowerCase()}`;
   }
+  if (/^https?:/i.test(src) && !navigator.onLine) return []; // nothing to download without a connection
   return [{ src, sizes: "512x512", type: "image/jpeg" }];
 }
 
@@ -57,26 +58,8 @@ export function installMediaControls(): void {
     if (s.duration > 0) quiet(ms.setPositionState({ duration: s.duration, playbackRate: 1, position: Math.min(s.position, s.duration) }));
   };
 
-  // The same three buttons, as a notification of their own in the notification list.
-  androidNative.onControlAction((a) => {
-    const st = usePlayer.getState();
-    if (a === "prev") st.prev();
-    else if (a === "next") st.next(true);
-    else if (a === "back30") st.seek(Math.max(0, st.position - 30));
-    else if (a === "fwd30") st.seek(Math.min(st.duration || Infinity, st.position + 30));
-    else st.toggle(); // (play / pause are done natively; this is only the fallback)
-  });
-  let ctlKey = "";
-  const syncControls = (t: Track | null, playing: boolean): void => {
-    const key = t ? `${t.id}|${playing}|${t.thumb ?? ""}` : "";
-    if (key === ctlKey) return;
-    ctlKey = key;
-    void androidNative.setControls(t ? { show: true, title: t.title, artist: t.artist, art: upgradeArtwork(t.thumb, 400) ?? "", playing } : { show: false });
-  };
-
   usePlayer.subscribe((s) => {
     const t = shownTrack(s);
-    syncControls(t ?? null, s.playing);
     if (t && t.id !== lastId) {
       lastId = t.id;
       quiet(

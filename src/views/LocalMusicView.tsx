@@ -47,6 +47,8 @@ import type { Track } from "../types";
 import { localToTrack } from "../lib/localTrack";
 import { OPENED_FILES_EVENT } from "../lib/openedFiles";
 import { trackMenuItems } from "../lib/trackActions";
+import { androidNative } from "../mobile/androidBridge";
+import { useLibrary } from "../stores/library";
 
 type Tab = "songs" | "albums" | "artists" | "folders";
 type Sort = "title" | "artist" | "recent";
@@ -101,7 +103,10 @@ export function LocalMusicView() {
   const openDialog = useUI((s) => s.openDialog);
   const openContextMenu = useUI((s) => s.openContextMenu);
   const navigate = useUI((s) => s.navigate);
-  const routeParam = useUI((s) => (s.view.name === "local" ? s.view.param ?? null : null));
+  const rawParam = useUI((s) => (s.view.name === "local" ? s.view.param ?? null : null));
+  // On a phone "Local" is simply every song on the device in one list (no folder to dig into first).
+  const routeParam = isAndroid && !rawParam ? ALL : rawParam;
+  const downloads = useLibrary((s) => s.downloads);
 
   const openFolder = useMemo(
     () => (routeParam && routeParam !== ALL ? lib?.folders.find((f) => f.path === routeParam) ?? null : null),
@@ -168,18 +173,27 @@ export function LocalMusicView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lib]);
 
-  const rescan = async (): Promise<void> => {
+  // Every visit refreshes the list quietly, so a song that just arrived on the phone is there.
+  const visitScanned = useRef(false);
+  useEffect(() => {
+    if (!isAndroid || visitScanned.current || !lib || autoScanned.current) return;
+    visitScanned.current = true;
+    if (Date.now() - (lib.scannedAt || 0) > 15_000) void rescan(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lib]);
+
+  const rescan = async (quiet = false): Promise<void> => {
     if (!window.bytune) return;
-    setScanning(true);
+    if (!quiet) setScanning(true);
     try {
       // Phone: first look for music anywhere on the device (every folder Android's media index knows), then scan it.
       const bridge = window.bytune as unknown as { scanDevice?: (f: boolean) => Promise<unknown> };
       const res = isAndroid && bridge.scanDevice ? await bridge.scanDevice(settings.filterNonMusicAudio) : await window.bytune.scanLibrary(settings.filterNonMusicAudio);
       setLib(res as LibState);
       void refresh();
-      toast("Local library scanned", "success");
+      if (!quiet) toast("Local library scanned", "success");
     } catch (err) {
-      toast(isAndroid && err instanceof Error && err.message ? err.message : "Scan failed", "error");
+      if (!quiet) toast(isAndroid && err instanceof Error && err.message ? err.message : "Scan failed", "error");
     } finally {
       setScanning(false);
     }
@@ -261,8 +275,22 @@ export function LocalMusicView() {
     return all.filter((t) => isUnderPath(t.path, openPath));
   }, [lib, openPath, opened]);
 
+  // Songs downloaded inside the app are part of the phone's music too: they appear here the moment they finish.
+  const downloaded: (Track & { mtime: number })[] = useMemo(() => {
+    if (!isAndroid || openPath !== ALL) return [];
+    const have = new Set(scoped.map((t) => `${t.title}|${t.artist}`.toLowerCase()));
+    const out: (Track & { mtime: number })[] = [];
+    for (const d of Object.values(downloads)) {
+      if (d.status !== "done") continue;
+      const key = `${d.track.title}|${d.track.artist}`.toLowerCase();
+      if (have.has(key)) continue;
+      out.push({ ...d.track, mtime: Date.now() });
+    }
+    return out;
+  }, [downloads, scoped, openPath]);
+
   const tracks: (Track & { mtime: number })[] = useMemo(() => {
-    let out = scoped.map(localToTrack);
+    let out: (Track & { mtime: number })[] = [...scoped.map(localToTrack), ...downloaded];
     const needle = q.trim().toLowerCase();
     if (needle) {
       out = out.filter(
@@ -279,7 +307,7 @@ export function LocalMusicView() {
     if (sort === "artist") sorted.sort((a, b) => a.artist.localeCompare(b.artist) || a.title.localeCompare(b.title));
     if (sort === "recent") sorted.sort((a, b) => b.mtime - a.mtime);
     return sorted;
-  }, [scoped, q, sort, albumFilter, artistFilter]);
+  }, [scoped, downloaded, q, sort, albumFilter, artistFilter]);
 
   const albums = useMemo(() => {
     const map = new Map<string, { name: string; artist: string; count: number; art?: string }>();
@@ -495,8 +523,40 @@ export function LocalMusicView() {
     openPath === ALL ? "All songs" : openPath === OPENED ? "Opened files" : folderTitle(openFolder as LocalFolderEntry);
   const collectionPath = openFolder?.path ?? null;
   // Opened files keep a way out of the list (the files themselves stay where they are).
+  const askDelete = (t: Track): void => {
+    const isDownload = !t.id.startsWith("local:") && !!downloads[t.id];
+    openDialog({
+      title: `Delete "${t.title}"?`,
+      body: "The song is deleted from this phone for good. This can't be undone.",
+      confirmLabel: "Delete",
+      danger: true,
+      onConfirm: () => {
+        void (async () => {
+          if (isDownload) {
+            useLibrary.getState().removeDownload(t.id);
+            toast("Deleted", "success");
+            return;
+          }
+          const path = scoped.find((l) => localToTrack(l).id === t.id)?.path;
+          if (!path) {
+            toast("Couldn't find the file", "error");
+            return;
+          }
+          const ok = await androidNative.deleteAudio(path);
+          if (ok) {
+            toast("Deleted from this phone", "success");
+            void rescan(true);
+          } else {
+            toast("Couldn't delete it: Android did not allow it", "error");
+          }
+        })();
+      },
+    });
+  };
   const menuFor =
-    openPath === OPENED
+    isAndroid && openPath === ALL
+      ? (t: Track) => [...trackMenuItems(t), { label: "Delete from phone", icon: Trash2, separatorBefore: true, danger: true, action: () => askDelete(t) }]
+      : openPath === OPENED
       ? (t: Track) => [
           ...trackMenuItems(t),
           { label: "Remove from Opened files", icon: X, separatorBefore: true, action: () => forgetOpened(t) },

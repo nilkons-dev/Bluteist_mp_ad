@@ -1,0 +1,74 @@
+/**
+ * Fixes the "app crashes the moment it opens with no internet" crash.
+ *
+ * @jofr/capacitor-media-session downloads the cover for the lock-screen / notification card INSIDE its setMetadata
+ * plugin method, with no error handling. With no connection that throws UnknownHostException on the plugin thread and
+ * the whole app dies (the crash report shows "Unable to resolve host i.ytimg.com" under thread CapacitorPlugins).
+ * It also blocked that thread on the download (no timeouts), which delayed the media card on a slow connection.
+ *
+ * Patched here (build time, idempotent, loud when the plugin source changed):
+ *   - a failed or slow cover download only means "no cover": it can no longer throw out of the plugin method;
+ *   - the download gets connect / read timeouts;
+ *   - a missing artwork array is not a NullPointerException.
+ */
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const MARK = "// BLUTHEIST-SAFE-ARTWORK";
+
+function must(src, needle, label) {
+  if (!src.includes(needle)) throw new Error(`[patch-media-session] expected code not found (${label}); the plugin version changed - update this patch`);
+}
+
+export function patchMediaSession(rootDir = root) {
+  const file = join(rootDir, "node_modules", "@jofr", "capacitor-media-session", "android", "src", "main", "java", "io", "github", "jofr", "capacitor", "mediasessionplugin", "MediaSessionPlugin.java");
+  if (!existsSync(file)) {
+    console.warn("[patch-media-session] plugin source not found; skipped");
+    return false;
+  }
+  let s = readFileSync(file, "utf8");
+  if (s.includes(MARK)) return true;
+
+  const conn = "            connection.setDoInput(true);\n            connection.connect();";
+  must(s, conn, "connection");
+  s = s.replace(conn, "            connection.setConnectTimeout(3000);\n            connection.setReadTimeout(4000);\n            connection.setDoInput(true);\n            connection.connect();");
+
+  const loop = `        final JSArray artworkArray = call.getArray("artwork");
+        final List<JSONObject> artworkList = artworkArray.toList();
+        for (JSONObject artwork : artworkList) {
+            String src = artwork.getString("src");
+            if (src != null) {
+                this.artwork = urlToBitmap(src);
+            }
+        }
+`;
+  must(s, loop, "artwork loop");
+  s = s.replace(
+    loop,
+    `        ${MARK}: no connection / a bad cover never takes the app down
+        this.artwork = null;
+        try {
+            final JSArray artworkArray = call.getArray("artwork");
+            if (artworkArray != null) {
+                final List<JSONObject> artworkList = artworkArray.toList();
+                for (JSONObject artwork : artworkList) {
+                    String src = artwork.getString("src");
+                    if (src != null) {
+                        Bitmap bm = urlToBitmap(src);
+                        if (bm != null) this.artwork = bm;
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "Could not load the media artwork: " + t);
+        }
+`
+  );
+  writeFileSync(file, s);
+  console.log("[patch-media-session] media session plugin patched: offline-safe artwork");
+  return true;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) patchMediaSession();

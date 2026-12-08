@@ -2,16 +2,9 @@ package com.blutheist.music;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.Notification;
-import android.app.NotificationChannel;
-import android.app.NotificationManager;
-import android.app.PendingIntent;
-import android.content.BroadcastReceiver;
-import android.widget.RemoteViews;
 import android.content.pm.PackageManager;
 import android.media.audiofx.Visualizer;
 import android.content.IntentFilter;
-import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 import android.content.Context;
 import android.content.Intent;
@@ -115,183 +108,6 @@ public class BlutheistNative extends Plugin {
         respond(call, getPermissionState("notifications") == PermissionState.GRANTED);
     }
 
-
-    /* ------------------------------------------------------------------ controls in the notification list */
-
-    private static final String CTL_CHANNEL = "blutheist_controls";
-    private static final int CTL_ID = 7311;
-    private static final String ACT_PREV = "com.blutheist.music.CTL_PREV";
-    private static final String ACT_TOGGLE = "com.blutheist.music.CTL_TOGGLE";
-    private static final String ACT_NEXT = "com.blutheist.music.CTL_NEXT";
-    private static final String ACT_BACK = "com.blutheist.music.CTL_BACK30";
-    private static final String ACT_FWD = "com.blutheist.music.CTL_FWD30";
-    private BroadcastReceiver controlReceiver;
-
-    // What the notification currently shows, so a native play / pause can redraw it with the page asleep.
-    private static BlutheistNative self;
-    private String ctlTitle = "Blutheist";
-    private String ctlArtist = "";
-    private String ctlArtUrl = "";
-    private android.graphics.Bitmap ctlArt = null;
-    private boolean ctlShown = false;
-
-    private PendingIntent controlIntent(Context ctx, String action, int code) {
-        Intent i = new Intent(action).setPackage(ctx.getPackageName());
-        return PendingIntent.getBroadcast(ctx, code, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-    }
-
-    /** Called by the native player when playback starts or stops by itself (notification button, focus loss ...). */
-    static void onNativePlayState(final boolean playing) {
-        final BlutheistNative n = self;
-        if (n == null || !n.ctlShown) return;
-        new Thread(() -> n.postControls(playing)).start();
-    }
-
-    private android.graphics.Bitmap fetchArt(String url) {
-        try {
-            java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
-            c.setConnectTimeout(4000);
-            c.setReadTimeout(5000);
-            try (java.io.InputStream in = c.getInputStream()) {
-                byte[] data = readAll(in);
-                android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
-                o.inJustDecodeBounds = true;
-                android.graphics.BitmapFactory.decodeByteArray(data, 0, data.length, o);
-                int sample = 1;
-                while (o.outWidth / (sample * 2) >= 256 && o.outHeight / (sample * 2) >= 256) sample *= 2;
-                o = new android.graphics.BitmapFactory.Options();
-                o.inSampleSize = sample;
-                return android.graphics.BitmapFactory.decodeByteArray(data, 0, data.length, o);
-            }
-        } catch (Throwable t) {
-            return null;
-        }
-    }
-
-    private static byte[] readAll(java.io.InputStream in) throws java.io.IOException {
-        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-        byte[] buf = new byte[8192];
-        int n;
-        while ((n = in.read(buf)) > 0 && out.size() < 4_000_000) out.write(buf, 0, n);
-        return out.toByteArray();
-    }
-
-    private synchronized void postControls(boolean playing) {
-        final Context ctx = getContext();
-        final NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm == null) return;
-        try {
-            if (Build.VERSION.SDK_INT >= 26) {
-                NotificationChannel ch = new NotificationChannel(CTL_CHANNEL, "Playback controls", NotificationManager.IMPORTANCE_LOW);
-                ch.setShowBadge(false);
-                ch.setSound(null, null);
-                nm.createNotificationChannel(ch);
-            }
-            if (controlReceiver == null) {
-                controlReceiver = new BroadcastReceiver() {
-                    @Override
-                    public void onReceive(Context c, Intent intent) {
-                        String a = intent.getAction();
-                        // Play / pause and the 30 s skips are done by the native player itself: they work with the
-                        // screen off and the page asleep. Only previous / next need the page (it owns the queue).
-                        if (ACT_TOGGLE.equals(a)) {
-                            if (BlutheistAudio.nativeToggle()) return;
-                        } else if (ACT_BACK.equals(a)) {
-                            if (BlutheistAudio.nativeSeekBy(-30000)) return;
-                        } else if (ACT_FWD.equals(a)) {
-                            if (BlutheistAudio.nativeSeekBy(30000)) return;
-                        }
-                        JSObject o = new JSObject();
-                        o.put("action", ACT_PREV.equals(a) ? "prev" : ACT_NEXT.equals(a) ? "next" : ACT_BACK.equals(a) ? "back30" : ACT_FWD.equals(a) ? "fwd30" : "toggle");
-                        notifyListeners("controlAction", o, true);
-                    }
-                };
-                IntentFilter f = new IntentFilter();
-                f.addAction(ACT_PREV);
-                f.addAction(ACT_TOGGLE);
-                f.addAction(ACT_NEXT);
-                f.addAction(ACT_BACK);
-                f.addAction(ACT_FWD);
-                ContextCompat.registerReceiver(ctx.getApplicationContext(), controlReceiver, f, ContextCompat.RECEIVER_NOT_EXPORTED);
-            }
-            Intent launch = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
-            PendingIntent open = launch == null ? null : PendingIntent.getActivity(ctx, 0, launch, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-            RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.blutheist_notif);
-            rv.setTextViewText(R.id.bn_title, ctlTitle);
-            rv.setTextViewText(R.id.bn_artist, ctlArtist);
-            if (ctlArt != null) rv.setImageViewBitmap(R.id.bn_logo, ctlArt);
-            else rv.setImageViewResource(R.id.bn_logo, R.mipmap.ic_launcher);
-            rv.setImageViewResource(R.id.bn_play, playing ? R.drawable.bn_pause : R.drawable.bn_play);
-            rv.setOnClickPendingIntent(R.id.bn_prev, controlIntent(ctx, ACT_PREV, 1));
-            rv.setOnClickPendingIntent(R.id.bn_back, controlIntent(ctx, ACT_BACK, 4));
-            rv.setOnClickPendingIntent(R.id.bn_play, controlIntent(ctx, ACT_TOGGLE, 2));
-            rv.setOnClickPendingIntent(R.id.bn_fwd, controlIntent(ctx, ACT_FWD, 5));
-            rv.setOnClickPendingIntent(R.id.bn_next, controlIntent(ctx, ACT_NEXT, 3));
-            NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CTL_CHANNEL)
-                .setSmallIcon(R.drawable.ic_stat_blutheist)
-                .setContentTitle(ctlTitle)
-                .setContentText(ctlArtist)
-                .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
-                .setCustomContentView(rv)
-                .setCustomBigContentView(rv)
-                .setOnlyAlertOnce(true)
-                .setSilent(true)
-                .setShowWhen(false)
-                .setOngoing(playing)
-                .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
-                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC);
-            if (ctlArt != null) b.setLargeIcon(ctlArt);
-            if (open != null) b.setContentIntent(open);
-            nm.notify(CTL_ID, b.build());
-        } catch (Exception ignored) {
-            // no notification permission / channel trouble: the system media card still works
-        }
-    }
-
-    /**
-     * A normal notification (it stays in the notification list, under the system's media card) with the song's cover,
-     * previous / back 30 s / play-pause / forward 30 s / next. args: show (false removes it), title, artist, art (url),
-     * playing.
-     */
-    @PluginMethod
-    public void setControls(final PluginCall call) {
-        self = this;
-        final Context ctx = getContext();
-        final NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm == null) {
-            call.resolve();
-            return;
-        }
-        if (!Boolean.TRUE.equals(call.getBoolean("show", true))) {
-            ctlShown = false;
-            nm.cancel(CTL_ID);
-            call.resolve();
-            return;
-        }
-        ctlShown = true;
-        ctlTitle = call.getString("title", "Blutheist");
-        ctlArtist = call.getString("artist", "");
-        final String art = call.getString("art", "");
-        final boolean playing = Boolean.TRUE.equals(call.getBoolean("playing", false));
-        call.resolve();
-        new Thread(() -> {
-            if (art != null && !art.equals(ctlArtUrl)) {
-                // the previous song's cover must not stay on a new song
-                ctlArtUrl = art;
-                ctlArt = null;
-                postControls(playing);
-                if (!art.isEmpty()) {
-                    android.graphics.Bitmap bm = fetchArt(art);
-                    if (art.equals(ctlArtUrl) && bm != null) {
-                        ctlArt = bm;
-                        postControls(BlutheistAudio.nativePlaying() || playing);
-                    }
-                }
-            } else {
-                postControls(playing);
-            }
-        }).start();
-    }
 
     /* ------------------------------------------------------------------ live spectrum (what is really playing) */
 
@@ -413,6 +229,80 @@ public class BlutheistNative extends Plugin {
     @Override
     protected void handleOnDestroy() {
         stopVisualizer();
+    }
+
+
+    /* ------------------------------------------------------------------ delete a song from the phone for good */
+
+    private Uri audioUriForPath(String path) {
+        try (Cursor c = getContext().getContentResolver().query(
+            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+            new String[]{MediaStore.Audio.Media._ID},
+            MediaStore.Audio.Media.DATA + "=?",
+            new String[]{path},
+            null
+        )) {
+            if (c != null && c.moveToFirst()) return android.content.ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, c.getLong(0));
+        } catch (Throwable ignored) {
+            // not in the media index
+        }
+        return null;
+    }
+
+    /**
+     * Deletes an audio file permanently. Files the app may touch go straight away; for the others Android 11+ shows its
+     * own "allow Blutheist to delete this?" sheet (that consent is the system's rule, not ours).
+     * args: path. Resolves { ok }.
+     */
+    @PluginMethod
+    public void deleteAudio(final PluginCall call) {
+        final String path = call.getString("path");
+        final JSObject r = new JSObject();
+        if (path == null || path.isEmpty()) {
+            r.put("ok", false);
+            call.resolve(r);
+            return;
+        }
+        boolean ok = false;
+        try {
+            final File f = new File(path);
+            ok = !f.exists() || f.delete();
+        } catch (SecurityException ignored) {
+            // fall through to the media index
+        }
+        final Uri uri = ok ? null : audioUriForPath(path);
+        if (!ok && uri != null) {
+            try {
+                ok = getContext().getContentResolver().delete(uri, null, null) > 0;
+            } catch (SecurityException e) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    try {
+                        final android.app.PendingIntent pi = MediaStore.createDeleteRequest(getContext().getContentResolver(), Collections.singletonList(uri));
+                        final androidx.activity.ComponentActivity act = (androidx.activity.ComponentActivity) getActivity();
+                        act.runOnUiThread(() -> {
+                            final androidx.activity.result.ActivityResultLauncher<androidx.activity.result.IntentSenderRequest>[] holder = new androidx.activity.result.ActivityResultLauncher[1];
+                            holder[0] = act.getActivityResultRegistry().register(
+                                "blutheist-delete-" + System.nanoTime(),
+                                new androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult(),
+                                result -> {
+                                    final JSObject o = new JSObject();
+                                    o.put("ok", result.getResultCode() == Activity.RESULT_OK);
+                                    call.resolve(o);
+                                    if (holder[0] != null) holder[0].unregister();
+                                }
+                            );
+                            holder[0].launch(new androidx.activity.result.IntentSenderRequest.Builder(pi.getIntentSender()).build());
+                        });
+                        return;
+                    } catch (Throwable t) {
+                        ok = false;
+                    }
+                }
+            }
+        }
+        if (ok) android.media.MediaScannerConnection.scanFile(getContext(), new String[]{path}, null, null);
+        r.put("ok", ok);
+        call.resolve(r);
     }
 
     /** The recorded crash report (empty when the last run ended normally). */

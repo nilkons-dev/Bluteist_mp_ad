@@ -1809,11 +1809,12 @@ function updateMediaSession(track: Track | null): void {
       title: track.title,
       artist: track.artist,
       album: track.album || "Blutheist",
-      artwork: [96, 192, 512].map((size) => ({
-        src: upgradeArtwork(track.thumb),
-        sizes: `${size}x${size}`,
-        type: "image/jpeg",
-      })),
+      // One cover (the Android plugin downloads every entry in turn, so three copies of one URL tripled the wait
+      // for the media card), and none at all without a connection (nothing to download, nothing to wait for).
+      artwork:
+        navigator.onLine && track.thumb && /^(https?:|data:)/.test(upgradeArtwork(track.thumb))
+          ? [{ src: upgradeArtwork(track.thumb), sizes: "512x512", type: "image/jpeg" }]
+          : [],
     });
   } catch {
     /* ignore */

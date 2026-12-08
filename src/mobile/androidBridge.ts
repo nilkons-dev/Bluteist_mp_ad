@@ -27,15 +27,14 @@ interface NativePlugin {
   audioFolders(): Promise<{ granted: boolean; folders: Array<{ path: string; count: number }> }>;
   takeOpenFiles(): Promise<{ paths: string[] }>;
   keepAwake(opts: { on: boolean }): Promise<void>;
+  deleteAudio(opts: { path: string }): Promise<{ ok: boolean }>;
   spectrumPermission(): Promise<{ granted: boolean }>;
   requestSpectrumPermission(): Promise<{ granted: boolean }>;
   spectrumStart(): Promise<{ granted: boolean }>;
   spectrumStop(): Promise<void>;
-  setControls(opts: { show: boolean; title?: string; artist?: string; art?: string; playing?: boolean }): Promise<void>;
   ignoreBatteryOptimizations(): Promise<{ granted: boolean }>;
   addListener(eventName: "openFiles", fn: () => void): Promise<{ remove: () => Promise<void> }>;
   addListener(eventName: "spectrum", fn: (e: { bands: number[] }) => void): Promise<{ remove: () => Promise<void> }>;
-  addListener(eventName: "controlAction", fn: (e: { action: "prev" | "next" | "toggle" | "back30" | "fwd30" }) => void): Promise<{ remove: () => Promise<void> }>;
   lastCrash(): Promise<{ text: string }>;
   clearLastCrash(): Promise<void>;
 }
@@ -501,13 +500,12 @@ export function createAndroidBridge(): BlutheistApi {
 /** Android-only extras the mobile UI uses directly. */
 export const androidNative = {
   keepAwake: (on: boolean) => Native.keepAwake({ on }).catch(() => undefined),
+  deleteAudio: (path: string) => Native.deleteAudio({ path }).then((r) => r.ok).catch(() => false),
   spectrumPermission: () => Native.spectrumPermission().then((r) => r.granted).catch(() => false),
   requestSpectrumPermission: () => Native.requestSpectrumPermission().then((r) => r.granted).catch(() => false),
   spectrumStart: () => Native.spectrumStart().then((r) => r.granted).catch(() => false),
   spectrumStop: () => Native.spectrumStop().catch(() => undefined),
   onSpectrum: (fn: (bands: number[]) => void) => Native.addListener("spectrum", (e) => fn(e.bands)).catch(() => undefined),
-  setControls: (o: { show: boolean; title?: string; artist?: string; art?: string; playing?: boolean }) => Native.setControls(o).catch(() => undefined),
-  onControlAction: (fn: (a: "prev" | "next" | "toggle" | "back30" | "fwd30") => void) => void Native.addListener("controlAction", (e) => fn(e.action)).catch(() => undefined),
   ignoreBatteryOptimizations: () => Native.ignoreBatteryOptimizations().catch(() => ({ granted: false })),
   /** Where the page can reach local cover art (the loopback server), once the backend is up. */
   artBase: (): string | null => artBase,

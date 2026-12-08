@@ -14,6 +14,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Resvg } from "@resvg/resvg-js";
 import { patchNodePlugin } from "./patch-nodejs-plugin.mjs";
+import { patchMediaSession } from "./patch-media-session.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const android = join(root, "android");
@@ -25,6 +26,8 @@ if (!existsSync(app)) throw new Error("android/ not found — run `npx cap add a
 
 // The root-cause fix for the "CRASH_NATIVE (status 5)" crash: one Node.js engine per process (see the file).
 patchNodePlugin(root);
+// Opening with no internet crashed the app (the media card cover download threw); see the file.
+patchMediaSession(root);
 
 const read = (p) => readFileSync(p, "utf8");
 const write = (p, s) => {
@@ -255,128 +258,6 @@ dependencies {
 </resources>
 `
   );
-
-  // Notification: the small status icon is the Blutheist eye as a white silhouette (Android recolours it), and the
-  // controls notification has its own layout with proper previous / play / pause / next icons and the logo.
-  {
-    const mark = `<svg width="512" height="512" viewBox="0 80 1254 1040" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <clipPath id="a"><path d="M268 600C420 494 540 466 627 466C714 466 834 494 985 600C834 706 714 734 627 734C540 734 420 706 268 600Z"/></clipPath>
-    <mask id="m" maskUnits="userSpaceOnUse" x="0" y="80" width="1254" height="1040">
-      <path fill="#fff" d="M627 100C627 250 650 310 740 360C880 435 1010 490 1100 555C1150 590 1190 596 1240 596C1190 596 1150 604 1100 640C1010 705 880 760 740 835C650 885 627 945 627 1100C627 945 604 885 514 835C374 760 244 705 154 640C104 604 64 596 15 596C64 596 104 590 154 555C244 490 374 435 514 360C604 310 627 250 627 100Z"/>
-      <path fill="#000" d="M268 600C420 494 540 466 627 466C714 466 834 494 985 600C834 706 714 734 627 734C540 734 420 706 268 600Z"/>
-      <g clip-path="url(#a)"><circle cx="627" cy="600" r="155" fill="#fff"/><path fill="#000" d="M627 466C627 540 680 595 750 600C680 605 627 660 627 735C627 660 574 605 505 600C574 595 627 540 627 466Z"/></g>
-    </mask>
-  </defs>
-  <rect x="0" y="80" width="1254" height="1040" fill="#fff" mask="url(#m)"/>
-</svg>`;
-    const statDens = { mdpi: 24, hdpi: 36, xhdpi: 48, xxhdpi: 72, xxxhdpi: 96 };
-    for (const [d, px] of Object.entries(statDens)) {
-      const dir = join(main, "res", `drawable-${d}`);
-      mkdirSync(dir, { recursive: true });
-      // 2 px of air on every side so the shape does not touch the icon's edge
-      const inner = Math.max(8, px - 4);
-      const b64 = Buffer.from(new Resvg(mark, { fitTo: { mode: "width", value: inner }, background: "rgba(0,0,0,0)" }).render().asPng()).toString("base64");
-      const wrap = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${px}" height="${px}" viewBox="0 0 ${px} ${px}"><image x="${Math.round((px - inner) / 2)}" y="${Math.round((px - inner * 0.83) / 2)}" width="${inner}" height="${inner}" xlink:href="data:image/png;base64,${b64}"/></svg>`;
-      writeFileSync(join(dir, "ic_stat_blutheist.png"), new Resvg(wrap, { background: "rgba(0,0,0,0)" }).render().asPng());
-    }
-    const vec = (name, path) =>
-      write(
-        join(main, "res", "drawable", `${name}.xml`),
-        `<?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24" android:tint="?android:attr/textColorPrimary">
-    <path android:fillColor="#FFFFFFFF" android:pathData="${path}"/>
-</vector>
-`
-      );
-    vec("bn_prev", "M6,6h2v12H6zM9.5,12l8.5,6V6z");
-    vec("bn_next", "M16,6h2v12h-2zM6,18l8.5,-6L6,6z");
-    vec("bn_play", "M8,5v14l11,-7z");
-    vec("bn_pause", "M6,19h4V5H6zM14,5v14h4V5z");
-    // replay / forward with the "30" the system media card uses
-    vec("bn_back30", "M12,5V1L7,6l5,5V7c3.31,0 6,2.69 6,6s-2.69,6 -6,6 -6,-2.69 -6,-6H4c0,4.42 3.58,8 8,8s8,-3.58 8,-8 -3.58,-8 -8,-8zM10.89,16h-0.85v-3.26l-1.01,0.31v-0.69l1.77,-0.63h0.09V16zM15.17,14.24c0,0.32 -0.03,0.6 -0.1,0.82s-0.17,0.42 -0.29,0.57 -0.28,0.26 -0.45,0.33 -0.37,0.1 -0.59,0.1 -0.41,-0.03 -0.59,-0.1 -0.33,-0.18 -0.46,-0.33 -0.23,-0.34 -0.3,-0.57 -0.11,-0.5 -0.11,-0.82v-0.74c0,-0.32 0.03,-0.6 0.1,-0.82s0.17,-0.42 0.29,-0.57 0.28,-0.26 0.45,-0.33 0.37,-0.1 0.59,-0.1 0.41,0.03 0.59,0.1 0.33,0.18 0.46,0.33 0.23,0.34 0.3,0.57 0.11,0.5 0.11,0.82v0.74zM14.32,13.38c0,-0.19 -0.01,-0.35 -0.04,-0.48s-0.07,-0.23 -0.12,-0.31 -0.11,-0.14 -0.19,-0.17 -0.16,-0.05 -0.25,-0.05 -0.18,0.02 -0.25,0.05 -0.14,0.09 -0.19,0.17 -0.09,0.18 -0.12,0.31 -0.04,0.29 -0.04,0.48v0.97c0,0.19 0.01,0.35 0.04,0.48s0.07,0.24 0.12,0.32 0.11,0.14 0.19,0.17 0.16,0.05 0.25,0.05 0.18,-0.02 0.25,-0.05 0.14,-0.09 0.19,-0.17 0.09,-0.19 0.11,-0.32 0.04,-0.29 0.04,-0.48v-0.97z");
-    vec("bn_fwd30", "M18,13c0,3.31 -2.69,6 -6,6s-6,-2.69 -6,-6 2.69,-6 6,-6v4l5,-5 -5,-5v4c-4.42,0 -8,3.58 -8,8s3.58,8 8,8 8,-3.58 8,-8h-2zM10.86,15.94v-4.27h-0.09L9,12.3v0.69l1.01,-0.31v3.26h0.85zM15.17,14.24v-0.74c0,-0.32 -0.04,-0.6 -0.11,-0.82s-0.17,-0.42 -0.3,-0.57 -0.28,-0.26 -0.46,-0.33 -0.37,-0.1 -0.59,-0.1 -0.41,0.03 -0.59,0.1 -0.33,0.18 -0.45,0.33 -0.22,0.34 -0.29,0.57 -0.1,0.5 -0.1,0.82v0.74c0,0.32 0.04,0.6 0.11,0.82s0.17,0.42 0.3,0.57 0.28,0.26 0.46,0.33 0.37,0.1 0.59,0.1 0.41,-0.03 0.59,-0.1 0.33,-0.18 0.45,-0.33 0.22,-0.34 0.29,-0.57 0.1,-0.5 0.1,-0.82zM14.32,13.38v0.97c0,0.19 -0.01,0.35 -0.04,0.48s-0.07,0.24 -0.12,0.32 -0.11,0.14 -0.19,0.17 -0.16,0.05 -0.25,0.05 -0.18,-0.02 -0.25,-0.05 -0.14,-0.09 -0.19,-0.17 -0.09,-0.19 -0.12,-0.32 -0.04,-0.29 -0.04,-0.48v-0.97c0,-0.19 0.01,-0.35 0.04,-0.48s0.07,-0.23 0.12,-0.31 0.11,-0.14 0.19,-0.17 0.16,-0.05 0.25,-0.05 0.18,0.02 0.25,0.05 0.14,0.09 0.19,0.17 0.09,0.18 0.12,0.31 0.04,0.29 0.04,0.48z");
-    write(
-      join(main, "res", "layout", "blutheist_notif.xml"),
-      `<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:minHeight="64dp"
-    android:gravity="center_vertical"
-    android:orientation="horizontal"
-    android:paddingTop="4dp"
-    android:paddingBottom="4dp">
-    <ImageView
-        android:id="@+id/bn_logo"
-        android:layout_width="44dp"
-        android:layout_height="44dp"
-        android:layout_marginEnd="12dp"
-        android:src="@mipmap/ic_launcher" />
-    <LinearLayout
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:orientation="vertical">
-        <TextView
-            android:id="@+id/bn_title"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textAppearance="@android:style/TextAppearance.Material.Notification.Title" />
-        <TextView
-            android:id="@+id/bn_artist"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textAppearance="@android:style/TextAppearance.Material.Notification" />
-    </LinearLayout>
-    <ImageButton
-        android:id="@+id/bn_prev"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:background="?android:attr/selectableItemBackgroundBorderless"
-        android:contentDescription="Previous"
-        android:scaleType="center"
-        android:src="@drawable/bn_prev" />
-    <ImageButton
-        android:id="@+id/bn_back"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:background="?android:attr/selectableItemBackgroundBorderless"
-        android:contentDescription="Back 30 seconds"
-        android:scaleType="center"
-        android:src="@drawable/bn_back30" />
-    <ImageButton
-        android:id="@+id/bn_play"
-        android:layout_width="46dp"
-        android:layout_height="46dp"
-        android:background="?android:attr/selectableItemBackgroundBorderless"
-        android:contentDescription="Play or pause"
-        android:scaleType="center"
-        android:src="@drawable/bn_pause" />
-    <ImageButton
-        android:id="@+id/bn_fwd"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:background="?android:attr/selectableItemBackgroundBorderless"
-        android:contentDescription="Forward 30 seconds"
-        android:scaleType="center"
-        android:src="@drawable/bn_fwd30" />
-    <ImageButton
-        android:id="@+id/bn_next"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:background="?android:attr/selectableItemBackgroundBorderless"
-        android:contentDescription="Next"
-        android:scaleType="center"
-        android:src="@drawable/bn_next" />
-</LinearLayout>
-`
-    );
-  }
 
   // Black status/navigation bars and window background (no white flash before the page paints).
   const sp = join(main, "res", "values", "styles.xml");

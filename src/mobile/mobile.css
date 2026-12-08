@@ -1777,3 +1777,16 @@ html.m-layer-player .m-nav {
     rotate: 360deg;
   }
 }
+
+/* ---------------------------------------------------------------- player sheet: moved by script, not keyframes */
+.platform-android .m-player {
+  animation: none;
+  transform-origin: 50% 0;
+  will-change: transform, border-radius;
+  overflow: hidden;
+  box-shadow: 0 -24px 70px rgb(0 0 0 / 0.55);
+}
+.platform-android .m-player.is-dragging,
+.platform-android .m-player.is-leaving {
+  animation: none;
+}

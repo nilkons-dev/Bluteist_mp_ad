@@ -11,7 +11,7 @@
  *   extras      sleep timer · lyrics · queue (the desktop's own buttons) + download, equalizer, more
  */
 import { SmoothImg } from "../components/primitives";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Download, Heart, ListPlus, MoreHorizontal } from "lucide-react";
 import { EyeExtras } from "../components/EyeExtras";
 import { EyeTransport } from "../components/EyeTransport";
@@ -41,19 +41,53 @@ function PlayerBody({ track, onClose }: { track: Track; onClose: () => void }) {
   const openContextMenu = useUI((s) => s.openContextMenu);
   const palette = useArtworkPalette(track.thumb);
 
-  const [dy, setDy] = useState(0);
-  const [leaving, setLeaving] = useState(false);
+  // The sheet is moved with direct style writes (one per frame, transform + radius only), never through React state:
+  // dragging it down is as light as the finger. It rises with a springy ease, follows the finger while pulled
+  // (shrinking a little, corners rounding, the app showing behind it), and leaves with an accelerating slide.
+  const root = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState(false);
   const start = useRef<{ x: number; y: number; t: number; mode: "" | "v" | "h" } | null>(null);
+  const pending = useRef(0);
+  const raf = useRef(0);
+  const closing = useRef(false);
+
+  const place = (dy: number): void => {
+    const el = root.current;
+    if (!el) return;
+    const p = Math.min(1, dy / (window.innerHeight * 0.7));
+    el.style.transform = `translate3d(0, ${dy}px, 0) scale(${1 - p * 0.07})`;
+    el.style.borderRadius = `${Math.round(Math.min(1, p * 5) * 34)}px`;
+  };
+
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    el.style.transition = "none";
+    el.style.transform = `translate3d(0, ${window.innerHeight}px, 0)`;
+    void el.offsetHeight; // commit the starting position
+    const id = requestAnimationFrame(() => {
+      el.style.transition = "transform .46s cubic-bezier(.16,1,.3,1), border-radius .3s ease";
+      el.style.transform = "translate3d(0,0,0) scale(1)";
+      el.style.borderRadius = "0px";
+    });
+    return () => cancelAnimationFrame(id);
+  }, []);
 
   const close = (): void => {
-    setLeaving(true);
-    window.setTimeout(onClose, 220);
+    const el = root.current;
+    if (closing.current) return;
+    closing.current = true;
+    if (el) {
+      el.style.transition = "transform .3s cubic-bezier(.5,0,.9,.45), border-radius .2s ease";
+      el.style.transform = `translate3d(0, ${window.innerHeight}px, 0) scale(.93)`;
+      el.style.borderRadius = "34px";
+    }
+    window.setTimeout(onClose, 290);
   };
 
   const onDown = (e: React.PointerEvent): void => {
-    if ((e.target as HTMLElement).closest("button")) return;
-    start.current = { x: e.clientX, y: e.clientY, t: Date.now(), mode: "" };
+    if (closing.current || (e.target as HTMLElement).closest("button")) return;
+    start.current = { x: e.clientX, y: e.clientY, t: performance.now(), mode: "" };
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
   };
   const onMove = (e: React.PointerEvent): void => {
@@ -63,24 +97,43 @@ function PlayerBody({ track, onClose }: { track: Track; onClose: () => void }) {
     const dyv = e.clientY - s.y;
     if (!s.mode && (Math.abs(dx) > 10 || Math.abs(dyv) > 10)) s.mode = Math.abs(dyv) > Math.abs(dx) ? "v" : "h";
     if (s.mode === "v") {
-      setDragging(true);
-      setDy(Math.max(0, dyv));
+      if (!dragging) {
+        setDragging(true);
+        if (root.current) root.current.style.transition = "none";
+      }
+      // pulled up past the top there is a little resistance, down it follows 1:1
+      pending.current = dyv > 0 ? dyv : dyv * 0.15;
+      if (!raf.current) {
+        raf.current = requestAnimationFrame(() => {
+          raf.current = 0;
+          place(pending.current);
+        });
+      }
     }
   };
   const onUp = (e: React.PointerEvent): void => {
     const s = start.current;
     start.current = null;
+    if (raf.current) {
+      cancelAnimationFrame(raf.current);
+      raf.current = 0;
+    }
     setDragging(false);
     if (!s) return;
     const dx = e.clientX - s.x;
     const dyv = e.clientY - s.y;
-    const velocity = dyv / Math.max(1, Date.now() - s.t);
-    if (s.mode === "v" && (dyv > 150 || velocity > 0.7)) {
-      setDy(0);
+    const velocity = dyv / Math.max(1, performance.now() - s.t);
+    if (s.mode === "v" && (dyv > window.innerHeight * 0.2 || velocity > 0.6)) {
       close();
       return;
     }
-    setDy(0);
+    // not far enough: it settles back up with a spring
+    const el = root.current;
+    if (el) {
+      el.style.transition = "transform .42s cubic-bezier(.16,1,.3,1), border-radius .3s ease";
+      el.style.transform = "translate3d(0,0,0) scale(1)";
+      el.style.borderRadius = "0px";
+    }
     if (s.mode === "h" && Math.abs(dx) > 70) {
       if (dx < 0) next(true);
       else prev();
@@ -94,8 +147,9 @@ function PlayerBody({ track, onClose }: { track: Track; onClose: () => void }) {
 
   return (
     <div
-      className={`m-player${leaving ? " is-leaving" : ""}${dragging ? " is-dragging" : ""}`}
-      style={{ ...pageColors(palette), transform: dy ? `translateY(${dy}px)` : undefined }}
+      ref={root}
+      className={`m-player${dragging ? " is-dragging" : ""}`}
+      style={pageColors(palette)}
       role="dialog"
       aria-label="Now playing"
     >

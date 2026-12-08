@@ -59,39 +59,6 @@ public class BlutheistAudio extends Plugin {
 
     private static BlutheistAudio instance;
 
-    /** Used by the notification buttons (BlutheistNative): act on the playing deck with no page involved. */
-    static boolean nativeToggle() {
-        final BlutheistAudio a = instance;
-        if (a == null) return false;
-        a.main.post(() -> {
-            final int d = a.mainDeck;
-            final ExoPlayer p = a.players[d];
-            if (p == null) return;
-            if (a.wantPlay[d]) a.doPause(d, GLIDE_MS);
-            else a.doPlay(d, GLIDE_MS);
-        });
-        return true;
-    }
-
-    static boolean nativeSeekBy(final long deltaMs) {
-        final BlutheistAudio a = instance;
-        if (a == null) return false;
-        a.main.post(() -> {
-            final ExoPlayer p = a.players[a.mainDeck];
-            if (p == null) return;
-            long dur = p.getDuration();
-            long to = Math.max(0, p.getCurrentPosition() + deltaMs);
-            if (dur != C.TIME_UNSET) to = Math.min(to, Math.max(0, dur - 500));
-            p.seekTo(to);
-        });
-        return true;
-    }
-
-    static boolean nativePlaying() {
-        final BlutheistAudio a = instance;
-        return a != null && a.wantPlay[a.mainDeck];
-    }
-
     /** Audio session of the playing deck, so the spectrum reads exactly what it plays (0 = the output mix). */
     static int sessionId() {
         final BlutheistAudio a = instance;
@@ -314,7 +281,6 @@ public class BlutheistAudio extends Plugin {
         p.setPlayWhenReady(true);
         rampVolume(id, 0f, volume[id], glideMs, null);
         updateTicker();
-        if (id == mainDeck) BlutheistNative.onNativePlayState(true);
     }
 
     private void doPause(final int id, int glideMs) {
@@ -334,7 +300,6 @@ public class BlutheistAudio extends Plugin {
             emit(id, "pause");
             if (!keepWanted) abandonFocusIfIdle();
             updateTicker();
-            if (id == mainDeck) BlutheistNative.onNativePlayState(false);
         };
         if (!p.isPlaying() || glideMs <= 0) {
             cancelGlide(id);
