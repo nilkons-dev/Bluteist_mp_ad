@@ -177,8 +177,8 @@ export function Artwork({
 
   if (!displaySrc || failed) {
     return (
-      <div className={`grid place-items-center bg-ink-hi/[0.04] art-hairline ${rounded} ${className}`}>
-        <Music2 className={`${iconClassName} text-ink-ghost`} />
+      <div className={`cover-fallback grid place-items-center art-hairline ${rounded} ${className}`}>
+        <Music2 className={iconClassName} />
       </div>
     );
   }

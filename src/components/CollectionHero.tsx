@@ -5,6 +5,7 @@
  * colour of its own: the covers light it. A service's page (Spotify) leads with the service's own mark
  * and may add a light of its colour. Motion and shading live in index.css (.collection-hero).
  */
+import { useEffect, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { wallCovers } from "../lib/collection";
@@ -45,7 +46,28 @@ export function CollectionHero({
   /** the page's buttons */
   children: ReactNode;
 }) {
-  const tiles = wallCovers(covers, ROWS * PER_ROW);
+  // A cover that will not load (no art for that song, a dead link, no connection) must not leave a dark hole in the
+  // wall: every distinct cover is test-loaded once, and only the ones that load fill the tiles.
+  const [bad, setBad] = useState<ReadonlySet<string>>(() => new Set());
+  const key = covers.filter(Boolean).join("|");
+  useEffect(() => {
+    let live = true;
+    for (const u of [...new Set(covers.filter((c): c is string => !!c))].slice(0, 60)) {
+      const im = new Image();
+      im.onerror = () => {
+        if (live) setBad((prev) => (prev.has(u) ? prev : new Set(prev).add(u)));
+      };
+      im.src = upgradeArtwork(u);
+    }
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  const tiles = wallCovers(
+    covers.filter((c) => !c || !bad.has(c)),
+    ROWS * PER_ROW
+  );
   return (
     <header className="collection-hero -mx-10 -mt-5">
       <div aria-hidden className="cover-wall">

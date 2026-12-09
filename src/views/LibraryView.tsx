@@ -123,6 +123,9 @@ export function LibraryView() {
     };
   }, []);
 
+  // (hooks stay above the early returns below: the tab changes inside this component)
+  const spotifyConnected = useSpotify((s) => s.status.connected);
+  const spotifyPlaylists = useSpotify((s) => s.playlists);
   if (tab === "liked") return <LikedView />;
   if (tab === "downloaded") return <DownloadsView />;
 
@@ -132,8 +135,6 @@ export function LibraryView() {
   const unfiled = playlists.filter((p) => !p.folderId);
   const pinnedFirst = [...unfiled.filter((p) => p.pinned), ...unfiled.filter((p) => !p.pinned)];
   const play = (tracks: Track[], from: string) => (): void => usePlayer.getState().playQueue(tracks, 0, from);
-  const spotifyConnected = useSpotify((s) => s.status.connected);
-  const spotifyPlaylists = useSpotify((s) => s.playlists);
 
   /** A collection's options: pin it to the top of the left panel, or unpin it. */
   const pinMenu =

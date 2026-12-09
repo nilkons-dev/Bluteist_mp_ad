@@ -28,6 +28,8 @@ interface NativePlugin {
   takeOpenFiles(): Promise<{ paths: string[] }>;
   keepAwake(opts: { on: boolean }): Promise<void>;
   deleteAudio(opts: { path: string }): Promise<{ ok: boolean }>;
+  allFilesAccess(): Promise<{ ok: boolean }>;
+  requestAllFilesAccess(): Promise<void>;
   spectrumPermission(): Promise<{ granted: boolean }>;
   requestSpectrumPermission(): Promise<{ granted: boolean }>;
   spectrumStart(): Promise<{ granted: boolean }>;
@@ -500,6 +502,8 @@ export function createAndroidBridge(): BlutheistApi {
 /** Android-only extras the mobile UI uses directly. */
 export const androidNative = {
   keepAwake: (on: boolean) => Native.keepAwake({ on }).catch(() => undefined),
+  allFilesAccess: () => Native.allFilesAccess().then((r) => r.ok).catch(() => true),
+  requestAllFilesAccess: () => Native.requestAllFilesAccess().catch(() => undefined),
   deleteAudio: (path: string) => Native.deleteAudio({ path }).then((r) => r.ok).catch(() => false),
   spectrumPermission: () => Native.spectrumPermission().then((r) => r.granted).catch(() => false),
   requestSpectrumPermission: () => Native.requestSpectrumPermission().then((r) => r.granted).catch(() => false),

@@ -532,6 +532,28 @@ export function LocalMusicView() {
       danger: true,
       onConfirm: () => {
         void (async () => {
+          // Songs the app did not download need "All files access" once, so Android never asks per file again.
+          if (!isDownload && !(await androidNative.allFilesAccess())) {
+            let asked = false;
+            try {
+              asked = localStorage.getItem("blutheist.filesAsked") === "1";
+              localStorage.setItem("blutheist.filesAsked", "1");
+            } catch {
+              /* ignore */
+            }
+            if (!asked) {
+              openDialog({
+                title: "One-time setup",
+                body: "To delete songs without Android asking every time, switch on “Allow access to manage all files” for Blutheist. You do this once, then Delete just deletes.",
+                confirmLabel: "Open settings",
+                onConfirm: () => {
+                  void androidNative.requestAllFilesAccess();
+                  toast("Switch it on, come back, and tap Delete again");
+                },
+              });
+              return;
+            }
+          }
           if (isDownload) {
             useLibrary.getState().removeDownload(t.id);
             toast("Deleted", "success");
@@ -579,7 +601,7 @@ export function LocalMusicView() {
           </button>
         }
         title={collectionTitle}
-        covers={scoped.map((t) => t.art)}
+        covers={tracks.map((t) => t.thumb)}
         facts={
           <>
             {[facts.songs, facts.length, scannedLabel].filter(Boolean).join(" · ")}
@@ -668,14 +690,14 @@ export function LocalMusicView() {
             onChange={(k) => setSort(k as Sort)}
           />
         )}
-        <div className="relative ml-auto">
+        <div className={`relative ml-auto ${isAndroid ? "w-full" : ""}`}>
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-ink-faint pointer-events-none" />
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search your files"
             aria-label="Search your files"
-            className="w-56 h-9 pl-8 pr-3 rounded-full bg-ink-hi/[0.05] border border-ink-hi/10 text-[13px] text-ink-hi placeholder:text-ink-faint outline-none focus:border-ink-hi/25 focus:bg-ink-hi/[0.07] transition-colors"
+            className={`${isAndroid ? "w-full h-11" : "w-56 h-9"} pl-8 pr-3 rounded-full bg-ink-hi/[0.05] border border-ink-hi/10 text-[13px] text-ink-hi placeholder:text-ink-faint outline-none focus:border-ink-hi/25 focus:bg-ink-hi/[0.07] transition-colors`}
           />
         </div>
       </div>

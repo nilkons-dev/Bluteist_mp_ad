@@ -305,6 +305,35 @@ public class BlutheistNative extends Plugin {
         call.resolve(r);
     }
 
+
+    /**
+     * "All files access": a one-time switch (Settings > Special access) that lets the app delete the songs on the phone
+     * without Android asking about every single file. Below Android 11 deleting needs no such switch.
+     */
+    @PluginMethod
+    public void allFilesAccess(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("ok", Build.VERSION.SDK_INT < Build.VERSION_CODES.R || android.os.Environment.isExternalStorageManager());
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void requestAllFilesAccess(PluginCall call) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                Intent i = new Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + getContext().getPackageName()));
+                getActivity().startActivity(i);
+            }
+        } catch (Throwable t) {
+            try {
+                getActivity().startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+            } catch (Throwable ignored) {
+                // no settings screen for it on this phone: deleting falls back to Android's per-file question
+            }
+        }
+        call.resolve();
+    }
+
     /** The recorded crash report (empty when the last run ended normally). */
     @PluginMethod
     public void lastCrash(PluginCall call) {
