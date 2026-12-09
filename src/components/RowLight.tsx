@@ -6,9 +6,10 @@
  */
 import { useRef, type CSSProperties, type ReactNode } from "react";
 import { upgradeArtwork } from "../lib/artwork";
+import { resolveLocalArt } from "../lib/localArt";
 
 /** The row's own cover URL (already loaded for the row): the light needs no download of its own. */
-const lightOf = (thumb: string): string => `url(${JSON.stringify(upgradeArtwork(thumb))})`;
+const lightOf = (thumb: string): string => `url(${JSON.stringify(resolveLocalArt(upgradeArtwork(thumb)))})`;
 
 /** The playing row's own light, inside that row (a .tl-row). */
 export function PlayingLight({ thumb }: { thumb?: string | null }) {

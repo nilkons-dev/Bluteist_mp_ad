@@ -776,6 +776,8 @@ body.bytune-dragging * {
   gap: 30px 26px;
 }
 .stack-card {
+  /* how far the top sleeve sits in from the card's edge: the room the fanned-out sleeves swing into */
+  --stack-inset: 13%;
   position: relative;
   min-width: 0;
   animation: rise-in 520ms var(--ease-enter) both;
@@ -792,12 +794,21 @@ body.bytune-dragging * {
 }
 .stack-sleeve {
   position: absolute;
-  inset: 13%;
+  inset: var(--stack-inset);
   border-radius: 12px;
   background: rgb(var(--panel)) center / cover no-repeat;
   box-shadow: 0 14px 34px rgb(0 0 0 / 0.5), inset 0 0 0 1px rgb(255 255 255 / 0.06);
   transition: transform 460ms var(--ease-enter);
 }
+/* A playlist's own picture (one cover, or its songs' covers merged): a square, not a stack of sleeves. */
+.stack-card.is-mosaic { --stack-inset: 8%; }
+.stack-sleeve.stack-mosaic {
+  overflow: hidden;
+  background: rgb(var(--panel));
+}
+.stack-card.is-mosaic:hover .stack-sleeve.s0,
+.stack-card.is-mosaic:focus-within .stack-sleeve.s0,
+.stack-card.is-mosaic.is-lit .stack-sleeve.s0 { transform: translateY(-3%) scale(1.03); }
 .stack-sleeve.s1 { transform: rotate(-7deg) translateX(-9%); }
 .stack-sleeve.s2 { transform: rotate(7deg) translateX(9%); }
 .stack-card:hover .stack-sleeve.s0,
@@ -826,15 +837,15 @@ body.bytune-dragging * {
 /* The Play button sits on the top sleeve's corner, not the card's. */
 .stack-play {
   position: absolute;
-  inset: 13%;
+  inset: var(--stack-inset);
   z-index: 4;
   pointer-events: none;
 }
 /* Its options: a round … on the top sleeve's upper corner, on hover. */
 .stack-menu {
   position: absolute;
-  top: calc(13% + 8px);
-  right: calc(13% + 8px);
+  top: calc(var(--stack-inset) + 8px);
+  right: calc(var(--stack-inset) + 8px);
   z-index: 5;
   width: 32px;
   height: 32px;
@@ -856,8 +867,8 @@ body.bytune-dragging * {
 /* Needs attention (a local folder that can't be reached). */
 .stack-warn {
   position: absolute;
-  top: calc(13% - 9px);
-  left: calc(13% - 9px);
+  top: calc(var(--stack-inset) - 9px);
+  left: calc(var(--stack-inset) - 9px);
   z-index: 5;
   width: 26px;
   height: 26px;
@@ -872,7 +883,7 @@ body.bytune-dragging * {
 .stack-add .stack-art::before {
   content: "";
   position: absolute;
-  inset: 13%;
+  inset: var(--stack-inset);
   border-radius: 12px;
   border: 1.5px dashed rgb(255 255 255 / 0.18);
   transition: border-color 200ms ease, background-color 200ms ease;
@@ -5624,4 +5635,82 @@ html.is-bg *, html.is-bg *::before, html.is-bg *::after { animation-play-state: 
   text-underline-offset: 3px;
   white-space: nowrap;
   cursor: pointer;
+}
+
+/* A playlist from Spotify being matched on YouTube: a row waits with a small spinner chip, and a song that is nowhere
+   folds shut and leaves the list. */
+.mp-collapse {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition: grid-template-rows 360ms var(--ease-enter), opacity 260ms ease;
+}
+.mp-collapse.is-closing {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+.mp-collapse-inner {
+  min-height: 0;
+}
+.mp-collapse.is-closing > .mp-collapse-inner {
+  overflow: hidden;
+}
+.mp-finding {
+  opacity: 0.78;
+}
+.mp-collapse .tl-row {
+  transition: opacity 320ms ease;
+}
+.mp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: rgb(var(--ink-dim));
+  background: rgb(255 255 255 / 0.07);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+.mp-chip-retry {
+  cursor: pointer;
+  color: rgb(var(--ink-hi));
+}
+.mp-chip-retry:active {
+  background: rgb(255 255 255 / 0.14);
+}
+.mp-spin {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 2px solid rgb(255 255 255 / 0.2);
+  border-top-color: rgb(255 255 255 / 0.85);
+  animation: mp-rot 800ms linear infinite;
+}
+@keyframes mp-rot {
+  to { transform: rotate(360deg); }
+}
+.mp-bar {
+  display: block;
+  width: min(260px, 70%);
+  height: 3px;
+  margin-bottom: 8px;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.14);
+  overflow: hidden;
+}
+.mp-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.85);
+  transition: width 300ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mp-collapse { transition: none; }
+  .mp-spin { animation-duration: 2.4s; }
 }

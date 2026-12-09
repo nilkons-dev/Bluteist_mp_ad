@@ -54,17 +54,31 @@ public class BlutheistAudio extends Plugin {
     @Override
     public void load() {
         audio = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+        if (sharedSession <= 0 && audio != null) {
+            try {
+                final int id = audio.generateAudioSessionId();
+                if (id > 0) sharedSession = id;
+            } catch (Throwable ignored) {
+                // no shared session: the spectrum listens to the output mix instead
+            }
+        }
         instance = this;
     }
 
     private static BlutheistAudio instance;
 
-    /** Audio session of the playing deck, so the spectrum reads exactly what it plays (0 = the output mix). */
+    /**
+     * One audio session shared by both decks, created up front. The live spectrum (BlutheistNative.spectrumStart) attaches
+     * Android's Visualizer to it, so it hears exactly what is playing from either deck, through a crossfade, from the
+     * first note. It used to ask a player for its session id: that call is only legal on the player's own (main) thread,
+     * the plugin method runs on another, so it threw, the Visualizer never started and the meter fell back to a made-up
+     * animation. A session id fixed in advance needs no player at all.
+     */
+    private static volatile int sharedSession = 0;
+
+    /** The audio session both decks play in (0 when the system would not give one: the output mix). */
     static int sessionId() {
-        final BlutheistAudio a = instance;
-        if (a == null) return 0;
-        final ExoPlayer p = a.players[a.mainDeck];
-        return p == null ? 0 : p.getAudioSessionId();
+        return sharedSession;
     }
 
     /* ------------------------------------------------------------------ players */
@@ -82,6 +96,7 @@ public class BlutheistAudio extends Plugin {
             new androidx.media3.common.AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
             false // focus is managed once for both decks below: a crossfade must not make one deck steal it from the other
         );
+        if (sharedSession > 0) p.setAudioSessionId(sharedSession);
         final ExoPlayer pl = p;
         p.addListener(
             new Player.Listener() {

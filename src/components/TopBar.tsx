@@ -14,7 +14,6 @@ import { useEffect, useRef, useState } from "react";
 import {
   ArrowDownToLine,
   ArrowUpLeft,
-  ChevronLeft,
   ChevronRight,
   Compass,
   Copy,
@@ -170,9 +169,7 @@ export function TopBar() {
   const setQuery = useUI((s) => s.setSearchQuery);
   const view = useUI((s) => s.view);
   const navigate = useUI((s) => s.navigate);
-  const goBack = useUI((s) => s.goBack);
   const goForward = useUI((s) => s.goForward);
-  const canBack = useUI((s) => s.navPast.length > 0);
   const canForward = useUI((s) => s.navFuture.length > 0);
   /** Settings is what you're looking at (not hidden under the lyrics): the profile button closes it. */
   const settingsShown = useUI((s) => s.view.name === "settings" && !s.lyricsCenter);
@@ -410,19 +407,6 @@ export function TopBar() {
           <BrandHeader />
         </button>
         <div className="tb-x mx-1.5 h-6 w-px bg-ink-hi/15" />
-        <button
-          onClick={() => goBack()}
-          title="Go back"
-          aria-label="Go back"
-          disabled={!canBack}
-          className={`app-no-drag w-9 h-9 grid place-items-center rounded-full transition-colors ${
-            canBack
-              ? "text-ink-hi/90 hover:text-ink-hi hover:bg-ink-hi/[0.08]"
-              : "text-ink-hi/30 pointer-events-none"
-          }`}
-        >
-          <ChevronLeft className="w-5 h-5" strokeWidth={2.5} />
-        </button>
         <button
           onClick={() => goForward()}
           title="Go forward"

@@ -5,6 +5,7 @@
  */
 import { Pin, PinOff } from "lucide-react";
 import { CoverStack } from "./CoverStack";
+import { playlistCovers } from "../lib/playlistCovers";
 import { draggingFromPlaylist, useDrag, useTrackDrop } from "../lib/dnd";
 import { addSongToPlaylist } from "../lib/panelDrop";
 import { playlistOwnItems } from "../lib/trackActions";
@@ -41,6 +42,7 @@ export function PlaylistStack({ playlist }: { playlist: Playlist }) {
   return (
     <CoverStack
       covers={coversOf(playlist)}
+      mosaic={playlistCovers(playlist)}
       title={playlist.name}
       subtitle={`${pinned ? "Pinned · " : ""}${plural(playlist.tracks.length, "song", "songs")}`}
       onOpen={() => navigate(playlist.artistId ? { name: "artist", param: playlist.artistId } : { name: "playlist", param: playlist.id })}

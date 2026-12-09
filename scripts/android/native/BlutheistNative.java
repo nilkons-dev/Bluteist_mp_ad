@@ -138,9 +138,10 @@ public class BlutheistNative extends Plugin {
     }
 
     /**
-     * Starts reading the sound the phone is actually outputting (Android's Visualizer on the output mix), so the
-     * meter follows the real music without the song ever being routed through the web page's audio graph.
-     * Events: "spectrum" { bands: int[30] } 0..100, about 20 times a second.
+     * Starts reading the sound the phone is actually outputting (Android's Visualizer on the players' shared audio
+     * session, BlutheistAudio.sessionId), so the meter follows the real music without the song ever being routed
+     * through the web page's audio graph: playback is untouched, whatever the equalizer is doing.
+     * Events: "spectrum" { bands: int[30] } 0..100, about 25 times a second.
      */
     @PluginMethod
     public synchronized void spectrumStart(PluginCall call) {
@@ -152,7 +153,7 @@ public class BlutheistNative extends Plugin {
         try {
             Visualizer v = new Visualizer(BlutheistAudio.sessionId());
             int[] range = Visualizer.getCaptureSizeRange();
-            final int size = Math.min(range[1], 1024);
+            final int size = Math.min(range[1], 2048); // finer bass bands; still cheap at ~25 reads a second
             v.setCaptureSize(Math.max(range[0], size));
             v.setDataCaptureListener(
                 new Visualizer.OnDataCaptureListener() {
@@ -190,7 +191,7 @@ public class BlutheistNative extends Plugin {
                         notifyListeners("spectrum", o);
                     }
                 },
-                Math.min(Visualizer.getMaxCaptureRate(), 20000),
+                Math.min(Visualizer.getMaxCaptureRate(), 25000),
                 false,
                 true
             );

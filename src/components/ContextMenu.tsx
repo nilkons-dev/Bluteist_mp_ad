@@ -5,6 +5,7 @@
  * album or an artist opens with it at the top, lit by its cover. A chosen option carries a check at
  * the right; a row with more (›) opens its own menu beside it. Paint and motion: index.css (.menu).
  */
+import { resolveLocalArt } from "../lib/localArt";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronRight } from "lucide-react";
@@ -94,7 +95,7 @@ export function useMenuLight(): {
 function Subject({ subject }: { subject: MenuSubject }) {
   const src = subject.thumb ? upgradeArtwork(subject.thumb) : "";
   return (
-    <div role="presentation" className="menu-subject" style={src ? ({ "--light": `url(${JSON.stringify(src)})` } as CSSProperties) : undefined}>
+    <div role="presentation" className="menu-subject" style={src ? ({ "--light": `url(${JSON.stringify(resolveLocalArt(src))})` } as CSSProperties) : undefined}>
       <Artwork src={subject.thumb ?? ""} rounded={subject.round ? "rounded-full" : "rounded-lg"} className="w-10 h-10 shrink-0" iconClassName="w-4 h-4" alt="" />
       <span className="min-w-0 flex-1">
         <span className="menu-subject-title">{subject.title}</span>

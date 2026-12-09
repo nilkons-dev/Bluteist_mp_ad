@@ -21,10 +21,39 @@ export function artworkUrlOk(url: string): boolean {
   return /^(https?:\/\/|data:image\/|blob:|localart:)/i.test(url);
 }
 
+/**
+ * Spotify's image CDN names the size inside the file id: the first 16 characters of the id say which rendition it is
+ * (album art 64 / 300 / 640 px, artist photos 160 / 320 / 640 px), and the same picture exists in all of them. A
+ * playlist row in the library answers with the small one; this asks for the 640 px rendition of the same picture, so
+ * a cover shown at 46–120 dp stays sharp on a 3× screen. Mosaic covers (`mosaic.scdn.co/<size>/…`) take the same swap.
+ */
+const SPOTIFY_RENDITIONS: Record<string, string> = {
+  ab67616d00004851: "ab67616d0000b273",
+  ab67616d00001e02: "ab67616d0000b273",
+  ab6761610000f178: "ab6761610000e5eb",
+  ab67616100005174: "ab6761610000e5eb",
+};
+/** Playlist pictures the listener uploaded: the larger rendition is not guaranteed for every one, so callers that use it also keep the original as a fallback. */
+const SPOTIFY_PLAYLIST_RENDITIONS: Record<string, string> = {
+  ab67706c0000da84: "ab67706c0000bebb",
+};
+
+export function spotifyHiRes(url: string | null | undefined, includePlaylists = false): string {
+  if (!url || typeof url !== "string") return "";
+  const m = /^(https:\/\/(?:i\.scdn\.co|image-cdn-[a-z]{2}\.spotifycdn\.com)\/image\/)([0-9a-f]{16})([0-9a-f]+)(.*)$/i.exec(url);
+  if (m) {
+    const key = m[2].toLowerCase();
+    const to = SPOTIFY_RENDITIONS[key] ?? (includePlaylists ? SPOTIFY_PLAYLIST_RENDITIONS[key] : undefined);
+    return to ? `${m[1]}${to}${m[3]}${m[4]}` : url;
+  }
+  return url.replace(/^(https:\/\/mosaic\.scdn\.co\/)(?:60|120|300)(\/)/i, "$1640$2");
+}
+
 export function upgradeArtwork(url: string | null | undefined, target = 544): string {
   if (!url || typeof url !== "string") return "";
   let out = url.trim();
   if (!out || !artworkUrlOk(out)) return "";
+  out = spotifyHiRes(out);
 
   // Sparse 150px/50px sizes → full 500px art (the largest such rendition).
   out = out.replace(/150x150|50x50/g, "500x500");

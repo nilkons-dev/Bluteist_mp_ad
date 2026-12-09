@@ -5,6 +5,7 @@
  * stay consistent across the entire application.
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { CoverPlaceholder } from "./CoverPlaceholder";
 import { AlertTriangle, ChevronLeft, ChevronRight, MoreHorizontal, Music2, Play, type LucideIcon } from "lucide-react";
 import { isAndroid } from "../mobile/env";
 import { extractPalette, type Palette } from "../lib/ambient";
@@ -177,8 +178,8 @@ export function Artwork({
 
   if (!displaySrc || failed) {
     return (
-      <div className={`cover-fallback grid place-items-center art-hairline ${rounded} ${className}`}>
-        <Music2 className={iconClassName} />
+      <div className={`cover-fallback overflow-hidden art-hairline ${rounded} ${className}`}>
+        <CoverPlaceholder />
       </div>
     );
   }
@@ -209,23 +210,44 @@ export function revealWhenDecoded(img: HTMLImageElement, show: () => void): void
  * A plain <img> that appears all at once: transparent until fully decoded, then a short fade. For covers that are
  * not drawn through <Artwork> (the phone's mini player, full-screen player and menu rows).
  */
-export function SmoothImg({ src, className = "", alt = "", loading }: { src: string; className?: string; alt?: string; loading?: "lazy" | "eager" }) {
+export function SmoothImg({
+  src,
+  className = "",
+  alt = "",
+  loading,
+  fallbackSrc,
+}: {
+  src: string;
+  className?: string;
+  alt?: string;
+  loading?: "lazy" | "eager";
+  /** shown instead when `src` fails to load (a sharper rendition that turns out not to exist) */
+  fallbackSrc?: string;
+}) {
   const [ready, setReady] = useState(false);
+  const [useFallback, setUseFallback] = useState(false);
   const ref = useRef<HTMLImageElement>(null);
+  const shown = useFallback && fallbackSrc ? fallbackSrc : src;
   useEffect(() => {
     setReady(false);
+    setUseFallback(false);
+  }, [src]);
+  useEffect(() => {
     const img = ref.current;
     if (img && img.complete && img.naturalWidth > 0) revealWhenDecoded(img, () => setReady(true));
-  }, [src]);
+  }, [shown]);
   return (
     <img
       ref={ref}
-      src={src}
+      src={shown}
       alt={alt}
       loading={loading}
       decoding="async"
       draggable={false}
       onLoad={(e) => revealWhenDecoded(e.currentTarget, () => setReady(true))}
+      onError={() => {
+        if (fallbackSrc && !useFallback && fallbackSrc !== src) setUseFallback(true);
+      }}
       style={{ opacity: ready ? 1 : 0, transition: "opacity 180ms ease-out" }}
       className={className}
     />

@@ -16,6 +16,7 @@ import type { HostOp, InitInfo } from "../../android-backend/src/protocol";
 import { version as appVersion } from "../../package.json";
 import { connect, invoke, onEvent, send } from "./nodeLink";
 import { showFolderBrowser } from "./FolderBrowser";
+import { setLocalArtBase } from "../lib/localArt";
 
 /* ------------------------------------------------------------------ native helper plugin (Java, see scripts/android/native) */
 
@@ -228,6 +229,7 @@ export function createAndroidBridge(): BlutheistApi {
     .then(() => invoke<number>("android:proxyPort"))
     .then((port) => {
       artBase = `http://127.0.0.1:${port}`;
+      setLocalArtBase(artBase);
       resolveWaitingArt();
     })
     .catch(() => undefined);

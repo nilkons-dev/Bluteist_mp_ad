@@ -67,7 +67,7 @@ export function MobileSpectrum({ className = "" }: { className?: string }) {
         // Real output levels from the phone itself; the page's own animation only when there are none.
         const live = liveLevels();
         if (live) {
-          ref = Math.max(0.5, Math.max(...live), ref * 0.995);
+          ref = Math.max(0.35, Math.max(...live), ref * 0.995);
           return live.map((x) => Math.min(1, (x / ref) * 0.98));
         }
         return synth(performance.now() / 1000);

@@ -10,11 +10,16 @@ import type { CSSProperties, ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { wallCovers } from "../lib/collection";
 import { upgradeArtwork } from "../lib/artwork";
+import { resolveLocalArt, useLocalArtReady } from "../lib/localArt";
+import { isAndroid } from "../lib/platform";
 import { titleStep } from "../lib/format";
 
-const ROWS = 4;
+/** A phone shows a shorter wall (fewer tiles to decode and animate): the header is only about 250 dp tall. */
+const ROWS = isAndroid ? 3 : 4;
 /** Tiles per row, drawn twice so a row can slide by one length and start over unseen. */
-const PER_ROW = 14;
+const PER_ROW = isAndroid ? 9 : 14;
+/** How many distinct covers are test-loaded for the wall. */
+const TEST_LOADS = isAndroid ? 24 : 60;
 /** By name length (titleStep): a short name goes big. */
 const TITLE_SIZE = ["text-[clamp(44px,5vw,76px)]", "text-[clamp(36px,3.8vw,56px)]", "text-[clamp(28px,2.8vw,40px)]"] as const;
 
@@ -49,10 +54,12 @@ export function CollectionHero({
   // A cover that will not load (no art for that song, a dead link, no connection) must not leave a dark hole in the
   // wall: every distinct cover is test-loaded once, and only the ones that load fill the tiles.
   const [bad, setBad] = useState<ReadonlySet<string>>(() => new Set());
+  // A song from this phone has a `localart://` cover: a CSS background needs the loopback address (see lib/localArt).
+  useLocalArtReady();
   const key = covers.filter(Boolean).join("|");
   useEffect(() => {
     let live = true;
-    for (const u of [...new Set(covers.filter((c): c is string => !!c))].slice(0, 60)) {
+    for (const u of [...new Set(covers.filter((c): c is string => !!c))].slice(0, TEST_LOADS)) {
       const im = new Image();
       im.onerror = () => {
         if (live) setBad((prev) => (prev.has(u) ? prev : new Set(prev).add(u)));
@@ -85,7 +92,7 @@ export function CollectionHero({
                     key={i}
                     className="cover-wall-tile"
                     // The rows' own cover URL: one download fills both, so the wall comes in with the list.
-                    style={src ? { backgroundImage: `url(${JSON.stringify(upgradeArtwork(src))})` } : undefined}
+                    style={src ? { backgroundImage: `url(${JSON.stringify(resolveLocalArt(upgradeArtwork(src)))})` } : undefined}
                   />
                 ))}
               </div>

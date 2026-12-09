@@ -1799,23 +1799,119 @@ html.m-layer-player .m-nav {
     radial-gradient(circle at 28% 18%, rgb(255 255 255 / 0.12), transparent 58%),
     linear-gradient(150deg, #2b2b33 0%, #17171c 100%);
 }
-.cover-fallback::before {
-  /* a soft disc behind the note, like a record */
+/* ---------------------------------------------------------------- cover placeholder (a song or playlist without a picture) */
+.cover-ph {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 30% 20%, rgb(255 255 255 / 0.13), transparent 60%),
+    linear-gradient(150deg, #2d2d36 0%, #18181d 100%);
+}
+.cover-ph::before {
+  /* a record behind the note: one soft disc and one groove ring */
   content: "";
   position: absolute;
-  inset: 22%;
+  inset: 14%;
   border-radius: 50%;
-  background: radial-gradient(circle, rgb(255 255 255 / 0.07) 0%, rgb(255 255 255 / 0.02) 70%, transparent 71%);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.05);
+  background: radial-gradient(circle, rgb(255 255 255 / 0.06) 0%, rgb(255 255 255 / 0.02) 68%, transparent 69%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
 }
-.cover-fallback > svg {
+.cover-ph-note {
   position: relative;
-  width: 44% !important;
-  height: auto !important;
-  aspect-ratio: 1;
-  min-width: 14px;
-  max-width: 132px;
-  color: rgb(255 255 255 / 0.62) !important;
-  filter: drop-shadow(0 4px 14px rgb(0 0 0 / 0.45));
-  stroke-width: 1.6;
+  display: block;
+  height: 54%;
+  width: auto;
+  aspect-ratio: 10 / 18.67;
+  color: rgb(255 255 255 / 0.7);
+  filter: drop-shadow(0 3px 10px rgb(0 0 0 / 0.5));
+}
+
+/* ---------------------------------------------------------------- search: the filter chips are one swipeable row */
+/* The five chips are wider than a phone. A centred wrapping row clipped "All" on the left and "Playlists" on the right and
+   could not be moved; a single row that scrolls sideways from its left edge shows every chip. */
+.platform-android .sx-filters {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 8px;
+  margin: 0 calc(var(--m-gutter) * -1);
+  padding: 2px var(--m-gutter);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding: 0 var(--m-gutter);
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+}
+.platform-android .sx-filters::-webkit-scrollbar {
+  display: none;
+}
+.platform-android .sx-filters > * {
+  flex: none;
+  scroll-snap-align: start;
+}
+.platform-android .sx-filters button {
+  height: 36px;
+  padding: 0 14px;
+  flex: none;
+}
+/* the sticky strip itself spans the page and may not clip its scroller */
+.platform-android .sx-filters svg {
+  flex: none;
+}
+
+/* ---------------------------------------------------------------- library: playlists sit close together */
+.platform-android .lib-shelf {
+  margin-top: 20px;
+}
+.platform-android .lib-shelf:first-of-type {
+  margin-top: 14px;
+}
+.platform-android .lib-shelf-title {
+  margin-bottom: 8px;
+}
+.platform-android .stack-grid {
+  gap: 12px 8px;
+}
+.platform-android .stack-card {
+  --stack-inset: 3%;
+  animation: none;
+}
+.platform-android .stack-card.is-mosaic {
+  --stack-inset: 3%;
+}
+/* the fan of sleeves is subtler on a phone, where it rests partly open and there is no hover */
+.platform-android .stack-sleeve.s1 {
+  transform: rotate(-5deg) translateX(-4%);
+}
+.platform-android .stack-sleeve.s2 {
+  transform: rotate(5deg) translateX(4%);
+}
+.platform-android .stack-sleeve {
+  box-shadow: 0 6px 14px rgb(0 0 0 / 0.4), inset 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+/* the blurred glow behind a stack only shows on hover: a phone has none, and a 28 px blur costs real GPU time */
+.platform-android .stack-light {
+  display: none;
+}
+.platform-android .stack-card .block.w-full.mt-3 {
+  margin-top: 4px;
+}
+
+/* ---------------------------------------------------------------- low-end phones */
+html.perf-low .cover-wall-row,
+html.perf-low .cover-wall-rows {
+  animation: none !important;
+}
+html.perf-low .stack-sleeve {
+  box-shadow: none;
+}
+html.perf-low .mp-collapse {
+  transition: none;
 }

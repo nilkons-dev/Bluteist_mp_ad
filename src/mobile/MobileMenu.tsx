@@ -9,6 +9,7 @@
  * It reads the same stores as the sidebar, so a playlist made on either shows on both.
  */
 import { SmoothImg } from "../components/primitives";
+import { spotifyHiRes } from "../lib/artwork";
 import { useMemo } from "react";
 import { ChevronRight, Compass, Info, Link2, Settings as SettingsIcon } from "lucide-react";
 import { LibIcon } from "../components/LibraryIcons";
@@ -105,7 +106,7 @@ export function MobileMenu() {
             <div className="m-spotify-list">
               {spotifyPlaylists.map((p) => (
                 <button key={p.id} className="m-row m-tap" onClick={go(() => navigate({ name: "spotify", param: p.id }))}>
-                  <span className="m-row-cover">{p.thumb ? <SmoothImg src={p.thumb} loading="lazy" /> : <LibIcon kind="playlist" />}</span>
+                  <span className="m-row-cover">{p.thumb ? <SmoothImg src={spotifyHiRes(p.thumb, true)} fallbackSrc={p.thumb} loading="lazy" /> : <LibIcon kind="playlist" />}</span>
                   <span className="m-row-text">
                     <span className="m-row-title">{p.name}</span>
                     <span className="m-row-sub">Spotify{p.owner ? ` · ${p.owner}` : ""}</span>

@@ -86,3 +86,40 @@ test("search queries drop the packaging and keep the version", () => {
   assert.deepEqual(searchQueries({ title: 'Kesariya (From "Brahmastra")', artist: "Pritam, Arijit Singh" }), ["Kesariya Pritam", "Kesariya"]);
   assert.deepEqual(searchQueries({ title: "Clarity", artist: "" }), ["Clarity"]);
 });
+
+/* ---------------- the YouTube fallback (a song YouTube Music's catalogue lacks) ---------------- */
+import { bestVideoMatch, videoMatchScore, videoSearchQueries } from "../.test-build/track-match.mjs";
+
+const vid = (id, title, artist, duration) => ({ id, title, artist, duration, thumb: "" });
+
+test("a video with the song's name and its artist is found", () => {
+  const target = { title: "Ranjish Hi Sahi Dil Hi Dukhane Ke Liye", artist: "Mehdi Hassan", duration: 300 };
+  const hit = bestVideoMatch(target, [
+    vid("a", "Ranjish Hi Sahi Dil Hi Dukhane Ke Liye - Mehdi Hassan | Official Audio", "Mehdi Hassan - Topic", 305),
+    vid("b", "Ranjish Hi Sahi (Live) - Ali Sethi", "Coke Studio", 290),
+  ]);
+  assert.equal(hit?.id, "a");
+});
+
+test("a video is the song only when its artist, version and length agree", () => {
+  const target = { title: "Kun Faya Kun", artist: "A.R. Rahman, Javed Ali", duration: 471 };
+  // wrong artist
+  assert.equal(videoMatchScore(target, vid("x", "Kun Faya Kun cover by someone", "Some Singer", 470)), null);
+  // a live take is another recording
+  assert.equal(videoMatchScore(target, vid("y", "Kun Faya Kun (Live) A.R. Rahman", "Rahman", 470)), null);
+  // far too long (a 10-hour loop)
+  assert.equal(videoMatchScore(target, vid("z", "Kun Faya Kun - A.R. Rahman", "Loops", 36000)), null);
+  // reactions are not the song
+  assert.equal(videoMatchScore(target, vid("r", "Kun Faya Kun reaction A.R. Rahman", "Reactor", 471)), null);
+  assert.ok(videoMatchScore(target, vid("ok", "Kun Faya Kun | A.R. Rahman | Javed Ali", "T-Series", 468)) > 0);
+});
+
+test("nothing is better than the wrong video", () => {
+  assert.equal(bestVideoMatch({ title: "Obscure Song", artist: "Nobody", duration: 200 }, [vid("n", "Completely Different Title", "Nobody", 200)]), null);
+});
+
+test("video queries pair the name with its artist first", () => {
+  const q = videoSearchQueries({ title: "Chaap Tilak", artist: "Hadiqa Kiani", album: "Wajd" });
+  assert.equal(q[0], "Chaap Tilak Hadiqa Kiani");
+  assert.ok(q.includes("Chaap Tilak Hadiqa Kiani audio"));
+});

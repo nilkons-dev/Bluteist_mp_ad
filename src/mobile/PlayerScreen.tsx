@@ -16,7 +16,7 @@ import { Check, ChevronDown, Download, Heart, ListPlus, MoreHorizontal } from "l
 import { EyeExtras } from "../components/EyeExtras";
 import { EyeTransport } from "../components/EyeTransport";
 import { FitText } from "../components/FitText";
-import { SpCoverNote } from "../components/SpotifyIcons";
+import { CoverPlaceholder } from "../components/CoverPlaceholder";
 import { startDownload } from "../lib/downloads";
 import { shortTitle } from "../lib/format";
 import { upgradeArtwork } from "../lib/artwork";
@@ -169,9 +169,7 @@ function PlayerBody({ track, onClose }: { track: Track; onClose: () => void }) {
             {track.thumb ? (
               <SmoothImg key={track.id} src={upgradeArtwork(track.thumb, 800)} className="m-player-img" loading="eager" />
             ) : (
-              <span className="grid h-full w-full place-items-center">
-                <SpCoverNote />
-              </span>
+              <CoverPlaceholder />
             )}
             <button className="m-player-corner m-tap" onClick={menu} aria-label="More options">
               <MoreHorizontal className="w-5 h-5" />

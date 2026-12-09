@@ -1,14 +1,18 @@
 /**
  * The phone's real-time spectrum. The song is NOT routed through the page's audio graph (that was what made songs
  * stutter); instead Android's Visualizer reads the sound the phone is actually outputting and sends 30 band levels
- * about 20 times a second (BlutheistNative.spectrumStart). Needs the microphone permission (Android requires it for
- * any audio-output analysis; nothing is recorded), asked once; without it, or on a phone that refuses the output mix,
- * the meter falls back to its own animation.
+ * about 25 times a second (BlutheistNative.spectrumStart). It works with the equalizer on or off, because it listens
+ * to the players' output, not to the web page's audio. Needs the microphone permission (Android requires it for any
+ * audio-output analysis; nothing is recorded); it is asked again on a later start (up to 3 times) if it was refused.
+ * Without it, or on a phone that refuses the analysis, the meter falls back to its own animation.
  */
 import { androidNative } from "./androidBridge";
 import { isAndroid } from "./env";
 
 const ASKED_KEY = "blutheist.spectrumAsked";
+const MAX_ASKS = 3;
+/** After a silent-only run the reader is retried this much later (a quiet intro must not disable it for good). */
+const RETRY_MS = 30_000;
 
 let bands: number[] | null = null;
 let at = 0;
@@ -16,7 +20,7 @@ let wired = false;
 let running = false;
 let startedAt = 0;
 let sawSignal = false;
-let unsupported = false;
+let unsupportedUntil = 0;
 
 function wire(): void {
   if (wired) return;
@@ -30,19 +34,19 @@ function wire(): void {
 
 /** Starts the native reader while a song plays and the player is on screen. Safe to call repeatedly. */
 export async function startLiveSpectrum(): Promise<void> {
-  if (!isAndroid || running || unsupported) return;
+  if (!isAndroid || running || performance.now() < unsupportedUntil) return;
   running = true;
   wire();
   let granted = await androidNative.spectrumPermission();
   if (!granted) {
-    let asked = false;
+    let asked = 0;
     try {
-      asked = localStorage.getItem(ASKED_KEY) === "1";
-      localStorage.setItem(ASKED_KEY, "1");
+      asked = Number(localStorage.getItem(ASKED_KEY)) || 0;
+      localStorage.setItem(ASKED_KEY, String(asked + 1));
     } catch {
       /* ignore */
     }
-    if (asked) {
+    if (asked >= MAX_ASKS) {
       running = false;
       return;
     }
@@ -53,6 +57,7 @@ export async function startLiveSpectrum(): Promise<void> {
     return;
   }
   startedAt = performance.now();
+  sawSignal = false;
 }
 
 export function stopLiveSpectrum(): void {
@@ -68,8 +73,8 @@ export function liveLevels(): number[] | null {
   const now = performance.now();
   if (now - at > 400) return null;
   // A phone that "works" but only ever reports silence: stop trying, the page's own meter takes over.
-  if (!sawSignal && now - startedAt > 4000) {
-    unsupported = true;
+  if (!sawSignal && now - startedAt > 10_000) {
+    unsupportedUntil = now + RETRY_MS;
     stopLiveSpectrum();
     return null;
   }

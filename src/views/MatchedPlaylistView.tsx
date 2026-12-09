@@ -7,7 +7,7 @@
  * Blutheist playlist. One of the connected account's playlists is named from the library at once and fills
  * in as Spotify answers; an import (a Spotify link, a CSV, a pasted list) is here already.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Download, ExternalLink, Heart, ListMusic, ListPlus, MoreHorizontal, Play, Plus, RotateCw, Shuffle } from "lucide-react";
 import { Artwork, EqBars, ErrorState, ExplicitBadge, ListSkeleton } from "../components/primitives";
 import { CollectionHero, HERO_PLAY } from "../components/CollectionHero";
@@ -36,17 +36,50 @@ const LANGUAGE_LABEL: Record<string, string> = {
   telugu: "Telugu", tamil: "Tamil", hindi: "Hindi", kannada: "Kannada", malayalam: "Malayalam", english: "English",
 };
 
+/**
+ * A row that leaves the list gracefully: when its song turns out to be nowhere (not in YouTube Music, not on YouTube) the
+ * row folds shut and is removed. A song already known to be missing when the page opens is never drawn at all.
+ */
+function Collapse({ open, children }: { open: boolean; children: ReactNode }) {
+  const [mounted, setMounted] = useState(open);
+  const first = useRef(true);
+  useEffect(() => {
+    if (open) {
+      setMounted(true);
+      return;
+    }
+    if (first.current) {
+      setMounted(false);
+      return;
+    }
+    const t = window.setTimeout(() => setMounted(false), 380);
+    return () => window.clearTimeout(t);
+  }, [open]);
+  useEffect(() => {
+    first.current = false;
+  }, []);
+  if (!mounted) return null;
+  return (
+    <div className={`mp-collapse${open ? "" : " is-closing"}`}>
+      <div className="mp-collapse-inner">{children}</div>
+    </div>
+  );
+}
+
 function MatchRow({
   song,
   state,
   index,
   onPlay,
+  onRetry,
   onHover,
 }: {
   song: ImportSong;
   state: MatchState | undefined;
   index: number;
   onPlay: () => void;
+  /** the search failed (offline): try this song again */
+  onRetry: () => void;
   /** the pointer came onto this row: the list's light moves to it (none for a song that can't play) */
   onHover: (row: HTMLElement, thumb: string | null | undefined) => void;
 }) {
@@ -62,9 +95,9 @@ function MatchRow({
   const openMenu = (x: number, y: number): void => {
     if (track) useUI.getState().openContextMenu(x, y, trackMenuItems(track));
   };
-  const status =
-    !state || state.state === "matching" ? "Finding…" : state.state === "missing" ? "Not available" : state.state === "failed" ? "Couldn't check" : null;
-  const dim = state?.state === "missing" || state?.state === "failed";
+  const finding = !state || state.state === "matching";
+  const failed = state?.state === "failed";
+  const dim = failed;
   return (
     <div
       {...(track ? drag.props : {})}
@@ -77,7 +110,7 @@ function MatchRow({
       title={track && (track.title !== song.title || track.artist !== song.artist) ? `Plays “${track.title}” by ${track.artist}` : undefined}
       className={`tl-row fit-host group flex items-center gap-3.5 h-[64px] px-3 rounded-lg select-none ${
         track ? "cursor-pointer" : "cursor-default"
-      } ${current ? "bg-ink-hi/[0.06]" : track ? "hover:bg-ink-hi/[0.04]" : ""} ${dim ? "opacity-45" : ""} ${drag.dragging ? "opacity-40" : ""}`}
+      } ${current ? "bg-ink-hi/[0.06]" : track ? "hover:bg-ink-hi/[0.04]" : ""} ${dim ? "opacity-60" : ""} ${finding ? "mp-finding" : ""} ${drag.dragging ? "opacity-40" : ""}`}
     >
       {current && <PlayingLight thumb={thumb} />}
       <div className="tl-idx w-7 shrink-0 grid place-items-center text-[13px] text-ink-faint tabular-nums">
@@ -143,7 +176,27 @@ function MatchRow({
           <div className="w-11 shrink-0 text-right text-xs text-ink-faint tabular-nums">{track.duration > 0 ? fmtTime(track.duration) : "—"}</div>
         </>
       ) : (
-        <div className="shrink-0 text-[13px] text-ink-faint">{status}</div>
+        <div className="shrink-0 flex items-center">
+          {finding ? (
+            <span className="mp-chip" role="status" aria-label="Finding this song on YouTube">
+              <span className="mp-spin" aria-hidden />
+              YouTube
+            </span>
+          ) : (
+            <button
+              type="button"
+              className="mp-chip mp-chip-retry"
+              onClick={(e) => {
+                e.stopPropagation();
+                onRetry();
+              }}
+              aria-label={`Try ${song.title} again`}
+            >
+              <RotateCw className="w-3 h-3" aria-hidden />
+              Retry
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
@@ -216,6 +269,16 @@ export function MatchedPlaylistView({ spotifyId, importId = "" }: { spotifyId: s
     else failed++;
   });
   const done = !loading && finding === 0;
+  // A song that is nowhere is taken off the list: it is shown to nobody, and numbering carries on without it.
+  const shownIndex: number[] = [];
+  {
+    let n = 0;
+    songs.forEach((_, i) => {
+      shownIndex[i] = n;
+      if (states[i]?.state !== "missing") n++;
+    });
+  }
+  const shownCount = songs.length - missing;
   const play = (shuffle: boolean): void => {
     if (!matched.length) return;
     if (shuffle) usePlayer.setState({ shuffle: true });
@@ -255,10 +318,11 @@ export function MatchedPlaylistView({ spotifyId, importId = "" }: { spotifyId: s
     loading || !songs.length
       ? null
       : !done
-        ? `Finding ${songs.length - finding} of ${songs.length} songs…`
-        : `${matched.length} of ${songs.length} songs found${missing ? `. ${missing === 1 ? "1 isn't" : `${missing} aren't`} there` : ""}${
+        ? `Matching songs on YouTube · ${songs.length - finding} of ${songs.length}`
+        : `${missing ? `${missing === 1 ? "1 song wasn't" : `${missing} songs weren't`} found on YouTube and ${missing === 1 ? "was" : "were"} left out` : "Every song was found"}${
             failed ? `. ${failed} couldn't be checked` : ""
           }.`;
+  const pct = songs.length ? Math.round(((songs.length - finding) / songs.length) * 100) : 0;
   const cut = playlist && playlist.total > songs.length ? `The playlist has ${playlist.total} songs; Blutheist could read the first ${songs.length}.` : null;
   // Songs from a pasted list have no covers of their own: theirs from YouTube Music join once all are found.
   const covers = [playlist?.thumb, ...songs.map((s) => s.thumb), ...(done ? matched.map((t) => t.thumb) : [])];
@@ -276,11 +340,16 @@ export function MatchedPlaylistView({ spotifyId, importId = "" }: { spotifyId: s
           <>
             {loading
               ? "Reading the playlist from Spotify"
-              : [plural(songs.length, "song", "songs"), owner ? (fromSpotify && owner === account ? "By you" : `By ${owner}`) : null]
+              : [plural(shownCount, "song", "songs"), owner ? (fromSpotify && owner === account ? "By you" : `By ${owner}`) : null]
                   .filter(Boolean)
                   .join(" · ")}
             {(progress || cut) && (
               <span className="block mt-1.5 text-[13px] text-white/60" aria-live="polite">
+                {!done && !loading && (
+                  <span className="mp-bar" aria-hidden>
+                    <i style={{ width: `${pct}%` }} />
+                  </span>
+                )}
                 {[progress, cut].filter(Boolean).join(" ")}
                 {done && failed > 0 && (
                   <button onClick={() => setAttempt((n) => n + 1)} className="ml-2 inline-flex items-center gap-1 text-white hover:underline">
@@ -321,11 +390,21 @@ export function MatchedPlaylistView({ spotifyId, importId = "" }: { spotifyId: s
           <div className="relative" onMouseLeave={rowLight.leave}>
             {rowLight.light}
             {songs.map((song, i) => (
-              <div key={`${song.spotifyId ?? song.title}-${i}`}>
-                <MatchRow song={song} state={states[i]} index={i} onPlay={() => usePlayer.getState().playQueue(matched, position[i])} onHover={rowLight.hover} />
+              <Collapse key={`${song.spotifyId ?? song.title}-${i}`} open={states[i]?.state !== "missing"}>
+                <MatchRow
+                  song={song}
+                  state={states[i]}
+                  index={shownIndex[i]}
+                  onPlay={() => usePlayer.getState().playQueue(matched, position[i])}
+                  onRetry={() => setAttempt((n) => n + 1)}
+                  onHover={rowLight.hover}
+                />
                 {i < songs.length - 1 && <div className="h-px bg-ink-hi/[0.05] ml-[112px] mr-3" />}
-              </div>
+              </Collapse>
             ))}
+            {done && shownCount === 0 && (
+              <p className="px-3 py-6 text-[14px] text-ink-dim">None of these songs could be found on YouTube.</p>
+            )}
           </div>
         ) : (
           <p className="px-3 text-[14px] text-ink-dim">This playlist has no songs yet.</p>

@@ -134,3 +134,70 @@ export function searchQueries(target: MatchTarget): string[] {
   const first = target.artist.split(/\s*(?:,|&|\sx\s|\s(?:feat|ft)\.?\s)\s*/iu)[0]?.trim() ?? "";
   return [...new Set([first ? `${name} ${first}` : name, name])].filter(Boolean);
 }
+
+/* ---------------- the YouTube fallback ---------------- */
+
+/** Uploads that talk about a song rather than being it. */
+const NOT_THE_SONG = /\b(reaction|reacts|tutorial|lesson|how to play|ringtone|whatsapp status|shorts|trailer|teaser|interview|review)\b/u;
+/** A video has intros and outros the album track does not; this is how far the two lengths may differ. */
+const MAX_VIDEO_LENGTH_GAP = 25;
+
+/**
+ * How sure a YouTube video is the target song, or null. Videos are titled by whoever uploaded them ("Artist - Title
+ * (Official Audio)", "Title | Artist | Label"), so this is looser than matchScore about the title: the song's own words
+ * may sit inside a longer title. It is as strict as matchScore about everything that makes a different recording: version
+ * words (live, remix, karaoke…) must agree, a credited artist must appear in the title or the channel, and the length
+ * must be close.
+ */
+export function videoMatchScore(target: MatchTarget, video: Track, prefer = ""): number | null {
+  if (!video?.id || !video.title) return null;
+  if (versionMarks(target.title) !== versionMarks(video.title)) return null;
+  const haveFull = normalizeTitle(video.title);
+  if (NOT_THE_SONG.test(video.title.normalize("NFKC").toLocaleLowerCase())) return null;
+  const want = titleWords(target.title);
+  if (!want) return null;
+  const sim = similarity(want, titleWords(video.title));
+  const inside = want.length >= 3 && ` ${haveFull} `.includes(` ${want} `);
+  if (!inside && sim < MIN_TITLE_SIMILARITY) return null;
+
+  const gap = target.duration && video.duration ? Math.abs(target.duration - video.duration) : null;
+  if (gap !== null && gap > MAX_VIDEO_LENGTH_GAP) return null;
+
+  const wanted = artistNames(target.artist);
+  const haystack = normalizeTitle(`${video.title} ${video.artist ?? ""}`).replace(/\s+/g, "");
+  const shared = wanted.filter((w) => w.length >= 2 && haystack.includes(w)).length;
+  if (wanted.length && !shared) return null;
+
+  let score = (inside ? Math.max(sim, 0.9) : sim) * 100 + (shared ? 30 + 10 * (shared / Math.max(1, wanted.length)) : 0);
+  if (gap !== null) score += gap <= 3 ? 20 : gap <= 10 ? 10 : 0;
+  // A channel named for the artist ("Mehdi Hassan - Topic") is the source's own upload.
+  if (artistNames(video.artist ?? "").some((c) => wanted.includes(c))) score += 8;
+  const lang = languageOf(`${target.title} ${target.album ?? ""}`) || prefer;
+  if (lang) {
+    const got = languageOf(video.title);
+    if (got === lang) score += 10;
+    else if (got) score -= 40;
+  }
+  return score;
+}
+
+/** The best video that is the target, or null. */
+export function bestVideoMatch(target: MatchTarget, candidates: readonly Track[], prefer = ""): Track | null {
+  let best: Track | null = null;
+  let bestScore = -Infinity;
+  for (const video of candidates) {
+    const score = videoMatchScore(target, video, prefer);
+    if (score !== null && score > bestScore) {
+      best = video;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
+/** What to ask YouTube for a song YouTube Music's catalogue lacks: the song's name with its artist, then with its album. */
+export function videoSearchQueries(target: MatchTarget): string[] {
+  const [byArtist, plain] = searchQueries(target);
+  const album = target.album?.trim();
+  return [...new Set([byArtist, album && plain ? `${plain} ${album}` : "", `${byArtist} audio`])].filter((q): q is string => !!q);
+}

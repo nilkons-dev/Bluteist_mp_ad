@@ -20,7 +20,7 @@ import * as music from "./music-service";
 import * as persist from "./persist";
 import { openSecret, sealSecret } from "./secrets";
 import * as web from "./spotify-web";
-import { MATCH_LANGUAGES, bestMatch, searchQueries } from "./track-match";
+import { MATCH_LANGUAGES, bestMatch, bestVideoMatch, searchQueries, videoSearchQueries } from "./track-match";
 import type { ImportedPlaylist, ImportSong, SpotifyPlaylistInfo, SpotifyStatus, Track } from "../src/types";
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
@@ -494,7 +494,8 @@ async function slot<T>(run: () => Promise<T>): Promise<T> {
 /** The YouTube Music song a song from elsewhere is, or null; remembered for a month (a miss for a day). */
 export async function matchSong(song: ImportSong, prefer: string): Promise<Track | null> {
   const lang = (MATCH_LANGUAGES as readonly string[]).includes(prefer) ? prefer : "";
-  const key = `${song.spotifyId ? `sp:${song.spotifyId}` : `t:${song.title}|${song.artist}|${song.duration}`.toLowerCase()}|${lang}`;
+  // "|yt": answers remembered before the YouTube fallback existed called a song missing that is now found.
+  const key = `${song.spotifyId ? `sp:${song.spotifyId}` : `t:${song.title}|${song.artist}|${song.duration}`.toLowerCase()}|${lang}|yt`;
   matches ??= (persist.readData(MATCHES) as Record<string, Remembered> | null) ?? {};
   const hit = matches[key];
   if (hit && Date.now() - hit.at < (hit.t ? FOUND_MS : MISSED_MS)) return hit.t;
@@ -507,6 +508,15 @@ export async function matchSong(song: ImportSong, prefer: string): Promise<Track
       const { rows } = await music.searchPage(q, "songs");
       found = bestMatch(song, rows.flatMap((r) => (r.kind === "track" || r.kind === "top" ? [r.song] : [])), lang);
       if (found) break;
+    }
+    // Not in YouTube Music's song catalogue: look for it on YouTube itself (a lyric video, an upload by the label).
+    // A failed search throws (the page shows "Couldn't check" and retries); it is never remembered as a miss.
+    if (!found) {
+      for (const q of videoSearchQueries(song)) {
+        const { rows } = await music.searchPage(q, "videos");
+        found = bestVideoMatch(song, rows.flatMap((r) => (r.kind === "track" ? [r.song] : [])), lang);
+        if (found) break;
+      }
     }
     remember(key, found);
     return found;

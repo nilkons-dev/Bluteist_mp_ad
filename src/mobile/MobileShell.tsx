@@ -20,7 +20,7 @@ import { FloatingWindows } from "../components/FloatingWindows";
 import { PlaylistPicker } from "../components/PlaylistPicker";
 import { ContextMenu } from "../components/ContextMenu";
 import { Toasts } from "../components/Toasts";
-import { SpCoverNote } from "../components/SpotifyIcons";
+import { CoverPlaceholder } from "../components/CoverPlaceholder";
 import { FitText } from "../components/FitText";
 import { usePlayer, shownTrack } from "../stores/player";
 import { useUI } from "../stores/ui";
@@ -163,9 +163,7 @@ function MiniPlayer() {
             {track.thumb ? (
               <SmoothImg key={track.id} src={upgradeArtwork(track.thumb, 200)} className="h-full w-full object-cover" />
             ) : (
-              <span className="grid h-full w-full place-items-center">
-                <SpCoverNote />
-              </span>
+              <CoverPlaceholder />
             )}
           </span>
           <span className="m-mini-meta animate-meta-in" key={`meta-${track.id}`}>

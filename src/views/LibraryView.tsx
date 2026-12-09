@@ -87,8 +87,8 @@ function FolderStack({ folder, playlists }: { folder: LibraryFolder; playlists: 
 
 function Shelf({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <section aria-label={label} className="mt-11 first-of-type:mt-8">
-      <h2 className="section-title text-[19px] mb-4">{label}</h2>
+    <section aria-label={label} className="lib-shelf mt-11 first-of-type:mt-8">
+      <h2 className="lib-shelf-title section-title text-[19px] mb-4">{label}</h2>
       {children}
     </section>
   );
