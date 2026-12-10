@@ -24,18 +24,29 @@ function must(src, needle, label) {
 
 const MARK2 = "// BLUTHEIST-NATIVE-TRANSPORT";
 
+/**
+ * The plugin is its own Gradle module, so it cannot import the app's BlutheistAudio at compile
+ * time. The call goes through reflection instead: no compile-time dependency, and it silently
+ * does nothing if the class is missing.
+ */
+function transportCall(play) {
+  return `try { Class.forName("com.blutheist.music.BlutheistAudio").getMethod("nativeTransport", boolean.class).invoke(null, ${play}); } catch (Throwable ignored) {}`;
+}
+
 /** Lock-screen play / pause go to the native player first, so they work while the page is asleep. */
 function patchCallback(rootDir) {
   const file = join(rootDir, "node_modules", "@jofr", "capacitor-media-session", "android", "src", "main", "java", "io", "github", "jofr", "capacitor", "mediasessionplugin", "MediaSessionCallback.java");
   if (!existsSync(file)) return false;
   let s = readFileSync(file, "utf8");
-  if (s.includes(MARK2)) return true;
+  // Drop an earlier (direct-reference) version of this patch so it is never applied twice.
+  s = s.replace(/[ \t]*\/\/ BLUTHEIST-NATIVE-TRANSPORT\r?\n/g, "");
+  s = s.replace(/^[ \t]*try \{[^\n]*com\.blutheist\.music\.BlutheistAudio[^\n]*\r?\n/gm, "");
   const play = '    public void onPlay() {\n        plugin.actionCallback("play");';
   const pause = '    public void onPause() {\n        plugin.actionCallback("pause");';
   must(s, play, "onPlay");
   must(s, pause, "onPause");
-  s = s.replace(play, `    public void onPlay() {\n        ${MARK2}\n        try { com.blutheist.music.BlutheistAudio.nativeTransport(true); } catch (Throwable ignored) {}\n        plugin.actionCallback("play");`);
-  s = s.replace(pause, `    public void onPause() {\n        try { com.blutheist.music.BlutheistAudio.nativeTransport(false); } catch (Throwable ignored) {}\n        plugin.actionCallback("pause");`);
+  s = s.replace(play, `    public void onPlay() {\n        ${MARK2}\n        ${transportCall(true)}\n        plugin.actionCallback("play");`);
+  s = s.replace(pause, `    public void onPause() {\n        ${transportCall(false)}\n        plugin.actionCallback("pause");`);
   writeFileSync(file, s);
   console.log("[patch-media-session] lock-screen play/pause now reach the native player directly");
   return true;
