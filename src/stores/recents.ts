@@ -13,7 +13,7 @@ interface RecentsState {
   clearSearches(): void;
 }
 
-const MAX = 8;
+const MAX = 20;
 type SearchAction = { kind: "add" | "delete" | "clear"; query?: string };
 let hydrationSearches: SearchAction[] | null = null;
 

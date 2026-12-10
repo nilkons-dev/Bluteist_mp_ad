@@ -141,9 +141,14 @@ public class MainActivity extends BridgeActivity {
         /** Light theme: dark status / navigation bar icons; dark theme: light ones. */
         @JavascriptInterface
         public void setLight(final boolean light) {
-            if (!edgeToEdge) return; // classic window: the bars stay black with light icons
             runOnUiThread(() -> {
                 try {
+                    if (!edgeToEdge) {
+                        // Classic window (below Android 11): the bars carry the theme's own colour.
+                        int bar = light ? Color.parseColor("#FAF7F0") : Color.BLACK;
+                        getWindow().setStatusBarColor(bar);
+                        getWindow().setNavigationBarColor(bar);
+                    }
                     WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
                     if (c != null) {
                         c.setAppearanceLightStatusBars(light);
@@ -170,6 +175,28 @@ public class MainActivity extends BridgeActivity {
         }
     }
     private final BarsBridge bars = new BarsBridge();
+
+    /** The page keeps running with the screen off, so the queue moves on and the lock screen answers. */
+    private void keepPageRunning() {
+        try {
+            final Bridge b = getBridge();
+            if (b != null && b.getWebView() != null) b.getWebView().resumeTimers();
+        } catch (Exception ignored) {
+            // nothing to resume
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        keepPageRunning();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        keepPageRunning();
+    }
 
     @Override
     protected void onNewIntent(Intent intent) {

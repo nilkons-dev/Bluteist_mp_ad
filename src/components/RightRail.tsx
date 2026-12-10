@@ -104,7 +104,7 @@ function TrackRow({
         e.preventDefault();
         useUI.getState().openContextMenu(e.clientX, e.clientY, menu());
       }}
-      className={`fit-host group relative flex items-center gap-3 h-12 px-2 rounded-lg cursor-pointer select-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
+      className={`fit-host group relative flex items-center gap-3 h-12 px-2 rounded-lg cursor-pointer select-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-hi/40 ${
         isCurrent ? "bg-ink-hi/[0.14]" : "hover:bg-ink-hi/[0.05]"
       } ${drag.dragging ? "opacity-40" : ""} ${
         // Long queues: off-screen rows skip layout and paint. 3rem is the row's own height (h-12),
@@ -566,7 +566,7 @@ function AboutArtistCard({
       title={`Open ${about.name} — or drag into Your Library`}
       aria-label={`About the artist — open ${about.name}`}
       {...drag.props}
-      className={`fit-host group block w-full rounded-xl bg-ink-hi/[0.04] overflow-hidden text-left cursor-pointer hover:bg-ink-hi/[0.06] transition-colors animate-fade-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
+      className={`fit-host group block w-full rounded-xl bg-ink-hi/[0.04] overflow-hidden text-left cursor-pointer hover:bg-ink-hi/[0.06] transition-colors animate-fade-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-hi/40 ${
         drag.dragging ? "opacity-40" : ""
       }`}
     >

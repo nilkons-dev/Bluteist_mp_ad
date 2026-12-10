@@ -39,7 +39,7 @@ function PlayerBody({ track, onClose }: { track: Track; onClose: () => void }) {
   const pct = Math.max(0, Math.min(100, Math.round(dlProgress <= 1 ? dlProgress * 100 : dlProgress)));
   const downloading = !!dl && dl !== "done" && dl !== "failed";
   const openContextMenu = useUI((s) => s.openContextMenu);
-  const palette = useArtworkPalette(track.thumb, true);
+  const palette = useArtworkPalette(track.thumb);
   // Warm the next two covers' colours so the page is already tinted when a skip lands.
   const upcoming = usePlayer((s) => s.queue[s.index + 1]?.thumb);
   const upcoming2 = usePlayer((s) => s.queue[s.index + 2]?.thumb);

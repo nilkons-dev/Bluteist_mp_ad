@@ -70,6 +70,31 @@ public class BlutheistAudio extends Plugin {
     private static BlutheistAudio instance;
 
     /**
+     * Lock-screen / notification play and pause, applied right here on the player. These buttons used to wait for the
+     * page to be awake and answer; while the phone is locked the page can be asleep, and the button seemed dead. The
+     * page is still told (the deck's own "playing" / "pause" events, and the media session's action), and it agrees.
+     * Only acts on the song deck that is current; does nothing when no song is loaded.
+     */
+    public static void nativeTransport(final boolean play) {
+        final BlutheistAudio a = instance;
+        if (a == null) return;
+        a.main.post(() -> {
+            try {
+                final int id = a.mainDeck;
+                final ExoPlayer p = a.players[id];
+                if (p == null || p.getMediaItemCount() == 0) return;
+                if (play) {
+                    if (!a.wantPlay[id] && p.getPlaybackState() != Player.STATE_ENDED) a.doPlay(id, 0); // an ended song is the page's to move past
+                } else if (a.wantPlay[id] || p.isPlaying()) {
+                    a.doPause(id, 0);
+                }
+            } catch (Throwable ignored) {
+                // the page's own handler still runs
+            }
+        });
+    }
+
+    /**
      * One audio session shared by both decks, created up front. The live spectrum (BlutheistNative.spectrumStart) attaches
      * Android's Visualizer to it, so it hears exactly what is playing from either deck, through a crossfade, from the
      * first note. It used to ask a player for its session id: that call is only legal on the player's own (main) thread,
@@ -84,6 +109,26 @@ public class BlutheistAudio extends Plugin {
     }
 
     /* ------------------------------------------------------------------ players */
+
+    /**
+     * The page moves the queue on when a deck says "ended". With the screen off the page can be busy, throttled or
+     * not yet awake when that single event arrives, and the music then stopped for good at the end of a song. So the
+     * event is repeated, every 1.5 s for up to 20 s, for as long as that deck still sits at its end with the same
+     * source (loading the next song, clearing the deck or repeating it moves the deck out of the ended state, which
+     * stops the repeats). The page ignores an "ended" for a song it has already moved past.
+     */
+    private void nudgeEnded(final int id, final int forGen, final int attempt) {
+        if (attempt > 13) return;
+        main.postDelayed(
+            () -> {
+                final ExoPlayer p = players[id];
+                if (p == null || gen[id] != forGen || p.getMediaItemCount() == 0 || p.getPlaybackState() != Player.STATE_ENDED) return;
+                emit(id, "ended");
+                nudgeEnded(id, forGen, attempt + 1);
+            },
+            1500
+        );
+    }
 
     private ExoPlayer player(final int id) {
         ExoPlayer p = players[id];
@@ -116,6 +161,7 @@ public class BlutheistAudio extends Plugin {
                     } else if (state == Player.STATE_ENDED) {
                         wantPlay[id] = false;
                         emit(id, "ended");
+                        nudgeEnded(id, gen[id], 1);
                         updateTicker();
                     }
                 }

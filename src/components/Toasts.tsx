@@ -137,7 +137,7 @@ function ToastCard({ toast, onDone }: { toast: Toast; onDone: () => void }) {
           <p className="text-[13px] font-medium text-ink-hi leading-snug pr-0.5 select-none">{toast.message}</p>
           <button
             onClick={close}
-            className="relative shrink-0 ml-auto w-6 h-6 rounded-full grid place-items-center text-ink-faint hover:text-ink-hi hover:bg-white/10 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-all duration-200"
+            className="relative shrink-0 ml-auto w-6 h-6 rounded-full grid place-items-center text-ink-faint hover:text-ink-hi hover:bg-ink-hi/10 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-all duration-200"
             title="Dismiss"
             aria-label="Dismiss notification"
           >

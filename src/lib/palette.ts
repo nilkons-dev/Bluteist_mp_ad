@@ -7,7 +7,7 @@
  */
 import { useEffect, useState } from "react";
 import { loadArtworkImage } from "./ambient";
-import { coverPalette, readCover, type CoverRead, type Rgb } from "./coverColor";
+import { coverPalette, lchToRgb, readCover, type CoverRead, type Rgb } from "./coverColor";
 import { useTheme } from "./theme";
 
 export interface ArtworkPalette {
@@ -20,6 +20,10 @@ export interface ArtworkPalette {
   onBackground: string;
   onBackgroundVariant: string;
   divider: string;
+  /** The full-screen player's glow: the cover's own colour, bright enough to be seen on the page. */
+  glow?: string;
+  /** Where the player's gradient ends (dark: the cover colour pulled toward black; light: toward cream). */
+  end?: string;
 }
 
 /* LRU cache: a hit moves to the newest end, the oldest goes first. */
@@ -104,20 +108,31 @@ const mix = (a: Rgb, b: Rgb, t: number): Rgb => [
   Math.round(a[2] + (b[2] - a[2]) * t),
 ];
 
+const CREAM: Rgb = [250, 247, 240];
+const BLACK: Rgb = [0, 0, 0];
+
 function toPalette(read: CoverRead, light = false): ArtworkPalette {
   const p = coverPalette(read);
+  // The cover's most vivid colour, at a lightness that reads as a glow on this theme's page.
+  const v = read.vivid ?? read.main;
+  const glow: Rgb = v
+    ? lchToRgb({ l: light ? 0.8 : 0.5, c: Math.min(0.2, Math.max(0.05, v.c * 1.1)), h: v.h })
+    : light
+      ? [226, 222, 212]
+      : [60, 60, 66];
   if (light) {
-    // The cover's colour as a pale wash on a light page, with dark ink and an accent deep enough to read on it.
-    const white: Rgb = [255, 255, 255];
-    const black: Rgb = [0, 0, 0];
+    // The cover's colour as a pale wash on a cream page, with dark ink and an accent deep enough to read on it.
+    const bg = mix(mix(p.background, glow, 0.35), CREAM, 0.8);
     return {
-      background: triplet(mix(p.background, white, 0.86)),
-      wash: triplet(mix(p.wash, white, 0.8)),
-      elevated: triplet(mix(p.elevated, white, 0.9)),
-      accent: triplet(mix(p.accent, black, 0.55)),
-      onBackground: "12 12 14",
-      onBackgroundVariant: "99 99 106",
+      background: triplet(bg),
+      wash: triplet(mix(mix(p.wash, glow, 0.4), CREAM, 0.7)),
+      elevated: triplet(mix(p.elevated, CREAM, 0.88)),
+      accent: triplet(mix(p.accent, BLACK, 0.55)),
+      onBackground: "17 17 19",
+      onBackgroundVariant: "92 92 98",
       divider: "0 0 0",
+      glow: triplet(glow),
+      end: triplet(mix(bg, CREAM, 0.55)),
     };
   }
   return {
@@ -128,18 +143,22 @@ function toPalette(read: CoverRead, light = false): ArtworkPalette {
     onBackground: "255 255 255",
     onBackgroundVariant: "204 204 204", // White @ 0.80
     divider: "31 31 31", // White @ 0.12
+    glow: triplet(glow),
+    end: triplet(mix(p.background, BLACK, 0.55)),
   };
 }
 
 /** No cover (or one that can't be read): near-black, so the surface looks plain rather than tinted. */
 const NEUTRAL_LIGHT: ArtworkPalette = {
-  background: "242 242 247",
-  wash: "242 242 247",
-  elevated: "255 255 255",
-  accent: "12 12 14",
-  onBackground: "12 12 14",
-  onBackgroundVariant: "99 99 106",
+  background: "250 247 240",
+  wash: "250 247 240",
+  elevated: "255 253 248",
+  accent: "17 17 19",
+  onBackground: "17 17 19",
+  onBackgroundVariant: "92 92 98",
   divider: "0 0 0",
+  glow: "226 222 212",
+  end: "246 242 233",
 };
 
 const NEUTRAL_DARK: ArtworkPalette = {
@@ -150,6 +169,8 @@ const NEUTRAL_DARK: ArtworkPalette = {
   onBackground: "255 255 255",
   onBackgroundVariant: "142 142 147",
   divider: "31 31 31",
+  glow: "60 60 66",
+  end: "5 5 6",
 };
 
 /**
@@ -165,6 +186,8 @@ export function pageColors(p: ArtworkPalette): React.CSSProperties {
     "--page-on": p.onBackground,
     "--page-on-variant": p.onBackgroundVariant,
     "--page-divider": p.divider,
+    "--page-glow": p.glow ?? p.accent,
+    "--page-end": p.end ?? p.background,
   } as React.CSSProperties;
 }
 

@@ -22,7 +22,27 @@ function must(src, needle, label) {
   if (!src.includes(needle)) throw new Error(`[patch-media-session] expected code not found (${label}); the plugin version changed - update this patch`);
 }
 
+const MARK2 = "// BLUTHEIST-NATIVE-TRANSPORT";
+
+/** Lock-screen play / pause go to the native player first, so they work while the page is asleep. */
+function patchCallback(rootDir) {
+  const file = join(rootDir, "node_modules", "@jofr", "capacitor-media-session", "android", "src", "main", "java", "io", "github", "jofr", "capacitor", "mediasessionplugin", "MediaSessionCallback.java");
+  if (!existsSync(file)) return false;
+  let s = readFileSync(file, "utf8");
+  if (s.includes(MARK2)) return true;
+  const play = '    public void onPlay() {\n        plugin.actionCallback("play");';
+  const pause = '    public void onPause() {\n        plugin.actionCallback("pause");';
+  must(s, play, "onPlay");
+  must(s, pause, "onPause");
+  s = s.replace(play, `    public void onPlay() {\n        ${MARK2}\n        try { com.blutheist.music.BlutheistAudio.nativeTransport(true); } catch (Throwable ignored) {}\n        plugin.actionCallback("play");`);
+  s = s.replace(pause, `    public void onPause() {\n        try { com.blutheist.music.BlutheistAudio.nativeTransport(false); } catch (Throwable ignored) {}\n        plugin.actionCallback("pause");`);
+  writeFileSync(file, s);
+  console.log("[patch-media-session] lock-screen play/pause now reach the native player directly");
+  return true;
+}
+
 export function patchMediaSession(rootDir = root) {
+  patchCallback(rootDir);
   const file = join(rootDir, "node_modules", "@jofr", "capacitor-media-session", "android", "src", "main", "java", "io", "github", "jofr", "capacitor", "mediasessionplugin", "MediaSessionPlugin.java");
   if (!existsSync(file)) {
     console.warn("[patch-media-session] plugin source not found; skipped");

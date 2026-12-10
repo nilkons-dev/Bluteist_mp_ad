@@ -40,7 +40,7 @@ function apply(mode: ThemeMode, save: boolean): void {
       /* private mode: the app still themes itself once it has loaded */
     }
   }
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "light" ? "#f2f2f7" : "#000000");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "light" ? "#faf7f0" : "#000000");
   try {
     (window as unknown as { BlutheistBars?: Bars }).BlutheistBars?.setLight?.(theme === "light");
   } catch {

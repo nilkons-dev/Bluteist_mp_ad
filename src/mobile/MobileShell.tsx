@@ -360,7 +360,7 @@ function Drawer() {
       <div ref={panel} className="m-drawer-panel" role="dialog" aria-label="Menu" {...swipe}>
         <div className="m-drawer-head">
           <span className="text-[13px] font-semibold uppercase tracking-[0.14em] text-ink-faint">Menu</span>
-          <button className="m-tap grid h-10 w-10 place-items-center rounded-full bg-white/[0.07]" onClick={() => setDrawer(false)} aria-label="Close menu">
+          <button className="m-tap grid h-10 w-10 place-items-center rounded-full bg-ink-hi/[0.07]" onClick={() => setDrawer(false)} aria-label="Close menu">
             <X className="h-5 w-5" />
           </button>
         </div>

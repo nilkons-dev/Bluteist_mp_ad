@@ -9,7 +9,7 @@ import { LYRICS_NUDGE_STEP, describeLyricsShift, useLyricsNudge } from "../lib/l
 export function LyricsTiming({ trackId, className = "" }: { trackId: string; className?: string }) {
   const nudge = useLyricsNudge((s) => s.nudges[trackId] ?? 0);
   const store = useLyricsNudge.getState;
-  const step = "grid h-7 w-7 place-items-center rounded-full hover:bg-white/10 transition-colors";
+  const step = "grid h-7 w-7 place-items-center rounded-full hover:bg-ink-hi/10 transition-colors";
   return (
     <div
       role="group"

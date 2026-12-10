@@ -12,7 +12,7 @@ export type RecentItem =
   | { kind: "song"; id: string; title: string; subtitle: string; thumb: string; track: Track }
   | { kind: "artist" | "album" | "playlist"; id: string; title: string; subtitle: string; thumb: string };
 
-const KEEP = 12;
+const KEEP = 30;
 const same = (a: RecentItem, kind: RecentItem["kind"], id: string): boolean => a.kind === kind && a.id === id;
 
 interface RecentItemsState {

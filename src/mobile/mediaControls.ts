@@ -39,14 +39,16 @@ export function installMediaControls(): void {
   const quiet = (p: Promise<unknown> | undefined): void => void p?.catch(() => undefined);
 
   const handlers: Array<[Action, (d: { seekTime?: number; seekOffset?: number }) => void]> = [
-    ["play", () => !usePlayer.getState().playing && usePlayer.getState().toggle()],
-    ["pause", () => usePlayer.getState().playing && usePlayer.getState().toggle()],
+    // Absolute commands: the lock screen's play and pause buttons must do exactly what they say whatever the store
+    // currently believes (a toggle guarded by that belief could do nothing when it was a moment out of date).
+    ["play", () => usePlayer.getState().setPlaying(true)],
+    ["pause", () => usePlayer.getState().setPlaying(false)],
     ["previoustrack", () => usePlayer.getState().prev()],
     ["nexttrack", () => usePlayer.getState().next(true)],
     ["seekto", (d) => typeof d.seekTime === "number" && usePlayer.getState().seek(d.seekTime)],
     ["seekbackward", (d) => usePlayer.getState().seek(Math.max(0, usePlayer.getState().position - (d.seekOffset ?? 10)))],
     ["seekforward", (d) => usePlayer.getState().seek(Math.min(usePlayer.getState().duration, usePlayer.getState().position + (d.seekOffset ?? 10)))],
-    ["stop", () => usePlayer.getState().playing && usePlayer.getState().toggle()],
+    ["stop", () => usePlayer.getState().setPlaying(false)],
   ];
   for (const [action, fn] of handlers) quiet(ms.setActionHandler({ action }, fn));
 

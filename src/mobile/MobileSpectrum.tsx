@@ -11,6 +11,18 @@ import { liveLevels, startLiveSpectrum, stopLiveSpectrum } from "./liveSpectrum"
 const BARS = 30;
 const BASE = 0.045;
 
+/** The bars wear the theme's ink: white on dark, near-black on light (read once per theme, not per frame). */
+let inkTheme = "";
+let inkRgb = "#fff";
+function barColor(): string {
+  const t = document.documentElement.dataset.theme === "light" ? "light" : "dark";
+  if (t !== inkTheme) {
+    inkTheme = t;
+    inkRgb = t === "light" ? "rgb(17,17,19)" : "#fff";
+  }
+  return inkRgb;
+}
+
 export function MobileSpectrum({ className = "" }: { className?: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const playing = usePlayer((s) => s.playing);
@@ -115,7 +127,7 @@ export function MobileSpectrum({ className = "" }: { className?: string }) {
         const h = Math.max(3, v[i] * (H - 6));
         const x = i * (w + gap);
         const c = Math.min(4, h);
-        ctx.fillStyle = "#fff";
+        ctx.fillStyle = barColor();
         ctx.beginPath();
         ctx.moveTo(x, H);
         ctx.lineTo(x, H - h + c);

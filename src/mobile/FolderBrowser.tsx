@@ -89,7 +89,7 @@ function Browser({ onDone }: { onDone: (dir: string | null) => void }) {
             <div className="text-[17px] font-bold text-ink-hi">Choose a folder</div>
             <div className="truncate text-[12px] text-ink-faint">{listing ? listing.path : "Pick a storage"}</div>
           </div>
-          <button onClick={back} aria-label="Close" className="m-tap grid h-10 w-10 place-items-center rounded-full bg-white/[0.06] active:bg-white/[0.12]">
+          <button onClick={back} aria-label="Close" className="m-tap grid h-10 w-10 place-items-center rounded-full bg-ink-hi/[0.06] active:bg-ink-hi/[0.12]">
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -99,13 +99,13 @@ function Browser({ onDone }: { onDone: (dir: string | null) => void }) {
             <button
               key={r.path}
               onClick={() => void open(r.path)}
-              className="m-tap inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/[0.07] px-3 py-2 text-[13px] font-semibold active:bg-white/[0.14]"
+              className="m-tap inline-flex shrink-0 items-center gap-1.5 rounded-full bg-ink-hi/[0.07] px-3 py-2 text-[13px] font-semibold active:bg-ink-hi/[0.14]"
             >
               <HardDrive className="h-4 w-4" /> {r.label}
             </button>
           ))}
           {listing?.parent && (
-            <button onClick={() => void open(listing.parent)} className="m-tap inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/[0.07] px-3 py-2 text-[13px] font-semibold active:bg-white/[0.14]">
+            <button onClick={() => void open(listing.parent)} className="m-tap inline-flex shrink-0 items-center gap-1.5 rounded-full bg-ink-hi/[0.07] px-3 py-2 text-[13px] font-semibold active:bg-ink-hi/[0.14]">
               <ArrowUp className="h-4 w-4" /> Up
             </button>
           )}
@@ -119,7 +119,7 @@ function Browser({ onDone }: { onDone: (dir: string | null) => void }) {
           )}
           {!busy &&
             listing?.dirs.map((d) => (
-              <button key={d.path} onClick={() => void open(d.path)} className="m-tap flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left active:bg-white/[0.08]">
+              <button key={d.path} onClick={() => void open(d.path)} className="m-tap flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left active:bg-ink-hi/[0.08]">
                 <Folder className="h-5 w-5 shrink-0 text-ink-dim" />
                 <span className="min-w-0 flex-1 truncate text-[15px]">{d.name}</span>
                 {d.audio > 0 && (
@@ -136,7 +136,7 @@ function Browser({ onDone }: { onDone: (dir: string | null) => void }) {
           )}
         </div>
 
-        <div className="m-safe-bottom flex items-center gap-3 border-t border-white/10 px-4 py-3">
+        <div className="m-safe-bottom flex items-center gap-3 border-t border-ink-hi/10 px-4 py-3">
           <div className="min-w-0 flex-1 text-[13px] text-ink-dim">{listing ? `${listing.audioCount} song${listing.audioCount === 1 ? "" : "s"} in this folder` : ""}</div>
           <button
             disabled={!listing}

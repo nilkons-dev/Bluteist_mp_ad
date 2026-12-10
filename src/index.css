@@ -50,6 +50,11 @@
   --selected-tint-alpha: 0.14;
   /* "tint ink": the colour of faint overlays (hairlines, pressed states, chip fills) — white on dark, black on light. */
   --tw: 255 255 255;
+  /* Phone shell surfaces (mobile.css): the dark values; the light theme below swaps them for cream. */
+  --shell: 0 0 0;
+  --drawer: 14 14 16;
+  --sheet: 18 18 20;
+  --mini: 30 30 33;
 }
 
 /* ============================================================
@@ -59,34 +64,38 @@
 :root[data-theme="light"] {
   color-scheme: light;
   --accent: 17 17 19;
-  --base: 242 242 247;
-  --surface: 250 250 252;
-  --panel: 255 255 255;
-  --elevated: 255 255 255;
+  --base: 250 247 240;
+  --surface: 246 242 234;
+  --panel: 255 253 248;
+  --elevated: 255 254 250;
   --primary: 17 17 19;
-  --on-primary: 255 255 255;
-  --ink-hi: 12 12 14;
-  --ink: 28 28 30;
-  --ink-dim: 99 99 106;
-  --ink-faint: 60 60 67;
-  --ink-ghost: 60 60 67;
-  --ambient-0: 200 200 210;
-  --ambient-1: 225 225 232;
-  --surface-base: #f2f2f7;
-  --page-bg: 242 242 247;
-  --page-wash: 242 242 247;
-  --page-elevated: 255 255 255;
-  --page-accent: 12 12 14;
-  --page-on: 12 12 14;
-  --page-on-variant: 99 99 106;
+  --on-primary: 255 253 248;
+  --ink-hi: 17 17 19;
+  --ink: 32 32 34;
+  --ink-dim: 99 96 90;
+  --ink-faint: 70 68 63;
+  --ink-ghost: 70 68 63;
+  --ambient-0: 232 226 212;
+  --ambient-1: 244 240 230;
+  --surface-base: #faf7f0;
+  --page-bg: 250 247 240;
+  --page-wash: 250 247 240;
+  --page-elevated: 255 253 248;
+  --page-accent: 17 17 19;
+  --page-on: 17 17 19;
+  --page-on-variant: 92 92 98;
   --page-divider: 0 0 0;
   --hairline: 0 0 0;
   --hairline-alpha: 0.1;
   --hairline-strong-alpha: 0.16;
   --tw: 0 0 0;
+  --shell: 250 247 240;
+  --drawer: 250 247 240;
+  --sheet: 255 253 248;
+  --mini: 255 253 248;
 }
 /* Surfaces that stay dark in every theme (the full-screen player wears the cover's colours): the dark values again. */
-:root[data-theme="light"] :is(.m-player, .ob-hero, .rp-hero) {
+:root[data-theme="light"] :is(.ob-hero, .rp-hero) {
   color-scheme: dark;
   --base: 0 0 0;
   --panel: 28 28 30;
