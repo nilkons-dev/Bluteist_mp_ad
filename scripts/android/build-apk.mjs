@@ -6,7 +6,7 @@
  * Steps: vite build → bundle the Node backend → `cap add android` (first time) → patch → `cap sync` → Gradle.
  */
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -38,6 +38,22 @@ run(process.execPath, [join(root, "scripts/android/patch-android.mjs")]);
 if (noGradle) {
   console.log("\nandroid/ is ready. Build with Android Studio (npm run android:open) or `cd android && ./gradlew assembleRelease`.");
   process.exit(0);
+}
+
+// Gradle's default heap (512 MB) runs out while packaging the release APK ("OutOfMemoryError: Java heap space"
+// in :app:packageRelease). Give the build a proper heap; replaces any earlier values so it is safe to re-run.
+{
+  const gp = join(root, "android", "gradle.properties");
+  const keep = (existsSync(gp) ? readFileSync(gp, "utf8") : "")
+    .split(/\r?\n/)
+    .filter((l) => !/^\s*(org\.gradle\.jvmargs|kotlin\.daemon\.jvmargs|org\.gradle\.workers\.max)\s*=/.test(l));
+  keep.push(
+    "org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8",
+    "kotlin.daemon.jvmargs=-Xmx2g",
+    "org.gradle.workers.max=2",
+    ""
+  );
+  writeFileSync(gp, keep.filter((l, i) => l !== "" || i === keep.length - 1).join("\n"));
 }
 
 const gradlew = join(root, "android", win ? "gradlew.bat" : "gradlew");
