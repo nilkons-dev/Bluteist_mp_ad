@@ -1,6 +1,5 @@
 /**
- * The desktop player's live spectrum — 30 log-spaced bands from 40 Hz to 16 kHz, rounded white bars with a falling
- * peak cap — on the phone's player screen. It reads the same analyser (lib/audio.getSpectrumAnalyser) and runs its
+ * The desktop player's live spectrum — 30 log-spaced bands from 40 Hz to 16 kHz, rounded white bars — on the phone's player screen. It reads the same analyser (lib/audio.getSpectrumAnalyser) and runs its
  * animation loop only while a song plays, the page is visible and the screen is showing it.
  */
 import { useEffect, useRef } from "react";
@@ -30,7 +29,6 @@ export function MobileSpectrum({ className = "" }: { className?: string }) {
     let analyser: AnalyserNode | null = null;
     let data = new Float32Array(0);
     const v = new Array<number>(BARS).fill(BASE);
-    const pk = new Array<number>(BARS).fill(BASE);
 
     const size = (): void => {
       const r = cv.getBoundingClientRect();
@@ -68,7 +66,8 @@ export function MobileSpectrum({ className = "" }: { className?: string }) {
         const live = liveLevels();
         if (live) {
           ref = Math.max(0.35, Math.max(...live), ref * 0.995);
-          return live.map((x) => Math.min(1, (x / ref) * 0.98));
+          // a gentle expansion: the loud bands stand out from the quiet ones instead of all riding together
+          return live.map((x) => Math.pow(Math.min(1, x / ref), 1.35) * 0.98);
         }
         return synth(performance.now() / 1000);
       }
@@ -109,9 +108,10 @@ export function MobileSpectrum({ className = "" }: { className?: string }) {
       for (let i = 0; i < BARS; i++) {
         const tg = playingRef.current && live ? Math.max(BASE, live[i]) : BASE;
         const before = v[i];
-        v[i] += (tg - v[i]) * (tg > v[i] ? 0.5 : 0.13);
-        pk[i] = Math.max(v[i], pk[i] - dt * 0.4);
-        if (Math.abs(v[i] - before) > 0.0005 || Math.abs(v[i] - tg) > 0.003 || pk[i] - v[i] > 0.003) moving = true;
+        // Frame-rate independent: a bar jumps up within ~40 ms (a drum hit lands on the beat) and falls back over
+        // ~150 ms, whether the phone draws 30 or 60 frames a second.
+        v[i] += (tg - v[i]) * (1 - Math.exp(-dt / (tg > v[i] ? 0.04 : 0.15)));
+        if (Math.abs(v[i] - before) > 0.0005 || Math.abs(v[i] - tg) > 0.003) moving = true;
         const h = Math.max(3, v[i] * (H - 6));
         const x = i * (w + gap);
         const c = Math.min(4, h);
@@ -123,8 +123,6 @@ export function MobileSpectrum({ className = "" }: { className?: string }) {
         ctx.quadraticCurveTo(x + w, H - h, x + w, H - h + c);
         ctx.lineTo(x + w, H);
         ctx.fill();
-        ctx.fillStyle = "rgba(255,255,255,.4)";
-        ctx.fillRect(x, Math.max(0, H - pk[i] * (H - 6) - 5), w, 2);
       }
       return moving;
     };

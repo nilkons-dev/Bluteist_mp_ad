@@ -236,8 +236,8 @@ export function AlbumView({ albumId }: { albumId: string }) {
           <div>
             {tracks.map((song, i) => (
               <div key={`${song.id}-${i}`}>
-                <AlbumTrackRow song={song} index={i} tracks={tracks} />
-                {i < tracks.length - 1 && <div className="h-px bg-ink-hi/[0.05] ml-[112px] mr-3" />}
+                <AlbumTrackRow song={song} index={i} tracks={tracks} cover={album.thumb} />
+                {i < tracks.length - 1 && <div className="tl-div h-px bg-ink-hi/[0.05] ml-[112px] mr-3" />}
               </div>
             ))}
           </div>
@@ -247,7 +247,7 @@ export function AlbumView({ albumId }: { albumId: string }) {
   );
 }
 
-function AlbumTrackRow({ song, index, tracks }: { song: Track; index: number; tracks: Track[] }) {
+function AlbumTrackRow({ song, index, tracks, cover }: { song: Track; index: number; tracks: Track[]; cover?: string }) {
   const playQueue = usePlayer((s) => s.playQueue);
   const openContextMenu = useUI((s) => s.openContextMenu);
   const currentId = usePlayer((s) => s.queue[s.index]?.id ?? null);
@@ -289,6 +289,8 @@ function AlbumTrackRow({ song, index, tracks }: { song: Track; index: number; tr
           </>
         )}
       </div>
+      {/* On the phone an album's rows carry the sleeve, like every other song list (the track number hides there). */}
+      <Artwork src={song.thumb || cover || ""} className="tl-cover w-[52px] h-[52px] rounded-lg shrink-0" alt="" />
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1.5 text-[16px] font-semibold tracking-[-0.2px] text-ink-hi">
           {song.explicit && <ExplicitBadge />}

@@ -36,6 +36,8 @@ const SPOTIFY_RENDITIONS: Record<string, string> = {
 /** Playlist pictures the listener uploaded: the larger rendition is not guaranteed for every one, so callers that use it also keep the original as a fallback. */
 const SPOTIFY_PLAYLIST_RENDITIONS: Record<string, string> = {
   ab67706c0000da84: "ab67706c0000bebb",
+  ab67706c00001e02: "ab67706c0000bebb",
+  ab67706c00004851: "ab67706c0000bebb",
 };
 
 export function spotifyHiRes(url: string | null | undefined, includePlaylists = false): string {

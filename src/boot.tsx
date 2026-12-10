@@ -4,8 +4,10 @@ import App from "./App";
 import { PipApp } from "./pip/PipApp";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { installButtonFx } from "./lib/buttonFx";
+import { startTheme } from "./lib/theme";
 
 installButtonFx();
+startTheme();
 
 /**
  * One bundle, two windows: the main app shell, and — when this renderer was

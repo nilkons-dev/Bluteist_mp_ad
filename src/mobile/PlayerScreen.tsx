@@ -20,7 +20,7 @@ import { CoverPlaceholder } from "../components/CoverPlaceholder";
 import { startDownload } from "../lib/downloads";
 import { shortTitle } from "../lib/format";
 import { upgradeArtwork } from "../lib/artwork";
-import { pageColors, useArtworkPalette } from "../lib/palette";
+import { pageColors, prewarmCover, useArtworkPalette } from "../lib/palette";
 import { trackMenuItems } from "../lib/trackActions";
 import { useLibrary } from "../stores/library";
 import { usePlayer, shownTrack } from "../stores/player";
@@ -39,7 +39,14 @@ function PlayerBody({ track, onClose }: { track: Track; onClose: () => void }) {
   const pct = Math.max(0, Math.min(100, Math.round(dlProgress <= 1 ? dlProgress * 100 : dlProgress)));
   const downloading = !!dl && dl !== "done" && dl !== "failed";
   const openContextMenu = useUI((s) => s.openContextMenu);
-  const palette = useArtworkPalette(track.thumb);
+  const palette = useArtworkPalette(track.thumb, true);
+  // Warm the next two covers' colours so the page is already tinted when a skip lands.
+  const upcoming = usePlayer((s) => s.queue[s.index + 1]?.thumb);
+  const upcoming2 = usePlayer((s) => s.queue[s.index + 2]?.thumb);
+  useEffect(() => {
+    prewarmCover(upcoming);
+    prewarmCover(upcoming2);
+  }, [upcoming, upcoming2]);
 
   // The sheet is moved with direct style writes (one per frame, transform + radius only), never through React state:
   // dragging it down is as light as the finger. It rises with a springy ease, follows the finger while pulled
@@ -86,7 +93,7 @@ function PlayerBody({ track, onClose }: { track: Track; onClose: () => void }) {
   };
 
   const onDown = (e: React.PointerEvent): void => {
-    if (closing.current || (e.target as HTMLElement).closest("button")) return;
+    if (closing.current || (e.target as HTMLElement).closest("button, .et-bar, [role=slider]")) return;
     start.current = { x: e.clientX, y: e.clientY, t: performance.now(), mode: "" };
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
   };

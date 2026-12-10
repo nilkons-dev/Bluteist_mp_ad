@@ -66,7 +66,7 @@ import {
   Wifi,
   X,
 } from "lucide-react";
-import { DOWNLOAD_QUALITY_LABEL, LOUDNESS_LABEL, STREAM_QUALITY_LABEL, useSettings } from "../stores/settings";
+import { DOWNLOAD_QUALITY_LABEL, LOUDNESS_LABEL, STREAM_QUALITY_LABEL, useSettings, type ThemeMode } from "../stores/settings";
 import { isAndroid, isWindows } from "../lib/platform";
 import { applyPerf, detectTier, getPerfPref, setPerfPref, type PerfPref } from "../mobile/env";
 import { useLibrary } from "../stores/library";
@@ -1156,10 +1156,30 @@ function PerformanceGroup() {
 
 /* ============================================================ display */
 
+const THEME_LABEL: Record<ThemeMode, string> = { system: "System default", light: "Light", dark: "Dark" };
+
+function ThemeGroup() {
+  const mode = useSettings((s) => s.themeMode);
+  const setMode = useSettings((s) => s.setThemeMode);
+  return (
+    <Group title="Appearance" note="System default follows your phone: dark when it is in dark mode, light when it is in light mode.">
+      <Row
+        icon={Sparkles}
+        title="Theme"
+        note={mode === "system" ? "Following your phone" : "Chosen by you"}
+        control={<Pick>{THEME_LABEL[mode]}</Pick>}
+        onPointerDown={keepMenu}
+        onClick={(row) => toggleMenuAt(row, choiceMenu(["system", "light", "dark"] as ThemeMode[], THEME_LABEL, mode, setMode))}
+      />
+    </Group>
+  );
+}
+
 function DisplayPane() {
   const s = useSettings();
   return (
     <>
+      {isAndroid && <ThemeGroup />}
       {isAndroid && <PerformanceGroup />}
       <Group title="Motion and glass">
         <Row

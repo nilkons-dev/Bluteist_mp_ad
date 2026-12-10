@@ -77,7 +77,7 @@ export function LyricsCenter() {
   // The listener's own timing: this song's nudge and this device's setting.
   const offset = useLyricsOffset(track?.id);
 
-  const palette = useArtworkPalette(track?.thumb ?? null);
+  const palette = useArtworkPalette(track?.thumb ?? null, true);
 
   return (
     <div

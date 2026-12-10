@@ -170,21 +170,40 @@ public class BlutheistNative extends Plugin {
                         final double f1 = Math.min(16000.0, sr * 0.47);
                         JSArray bands = new JSArray();
                         for (int i = 0; i < SPEC_BANDS; i++) {
-                            double lo = f0 * Math.pow(f1 / f0, i / (double) SPEC_BANDS);
-                            double hi = f0 * Math.pow(f1 / f0, (i + 1) / (double) SPEC_BANDS);
-                            int a = Math.max(1, (int) Math.floor(lo / perBin));
-                            int b = Math.max(a, Math.min(bins - 1, (int) Math.ceil(hi / perBin) - 1));
-                            double peak = 0;
-                            for (int k = a; k <= b; k++) {
-                                double re = fft[2 * k];
-                                double im = fft[2 * k + 1];
-                                double m = Math.sqrt(re * re + im * im);
-                                if (m > peak) peak = m;
+                            final double lo = f0 * Math.pow(f1 / f0, i / (double) SPEC_BANDS);
+                            final double hi = f0 * Math.pow(f1 / f0, (i + 1) / (double) SPEC_BANDS);
+                            final double centre = Math.sqrt(lo * hi);
+                            final double pa = lo / perBin;
+                            final double pb = hi / perBin;
+                            double level;
+                            if (pb - pa < 1.5) {
+                                // narrower than a bin (the bass): read between the two bins either side of the centre
+                                final double pos = Math.max(1.0, centre / perBin);
+                                final int k0 = Math.min(bins - 2, (int) Math.floor(pos));
+                                final double t = Math.min(1.0, pos - k0);
+                                level = fftMag(fft, k0) * (1 - t) + fftMag(fft, k0 + 1) * t;
+                            } else {
+                                // wider: the band's loudest bin and its RMS, so a single tone shows and a noisy band is not spiky
+                                final int a = Math.max(1, (int) Math.floor(pa));
+                                final int b = Math.max(a, Math.min(bins - 1, (int) Math.ceil(pb) - 1));
+                                double peak = 0;
+                                double sq = 0;
+                                for (int k = a; k <= b; k++) {
+                                    final double m = fftMag(fft, k);
+                                    if (m > peak) peak = m;
+                                    sq += m * m;
+                                }
+                                level = 0.5 * peak + 0.5 * Math.sqrt(sq / (b - a + 1));
                             }
-                            // 0 dB .. ~42 dB of 8-bit FFT magnitude -> 0..100, tilted up a little toward the treble
-                            double db = 20.0 * Math.log10(peak + 1.0) + 2.5 * Math.log(Math.sqrt(lo * hi) / 100.0) / Math.log(2.0);
-                            int val = (int) Math.round(Math.max(0, Math.min(1, (db - 6.0) / 38.0)) * 100.0);
-                            bands.put(val);
+                            // dB of the 8-bit FFT magnitude, tilted 3 dB an octave from 1 kHz (music falls away toward the treble),
+                            // 0..100 with a decimal
+                            final double db = 20.0 * Math.log10(level + 1.0) + 3.0 * Math.log(centre / 1000.0) / Math.log(2.0);
+                            final double val = Math.max(0, Math.min(1, (db - 4.0) / 40.0)) * 100.0;
+                            try {
+                                bands.put(Math.round(val * 10.0) / 10.0);
+                            } catch (Throwable ignored) {
+                                bands.put(0);
+                            }
                         }
                         JSObject o = new JSObject();
                         o.put("bands", bands);
@@ -203,6 +222,13 @@ public class BlutheistNative extends Plugin {
             stopVisualizer();
             respond(call, false);
         }
+    }
+
+    /** Magnitude of FFT bin k in Visualizer's layout: bin 0's real part and Nyquist share the first pair, then re/im pairs. */
+    private static double fftMag(byte[] fft, int k) {
+        final double re = fft[2 * k];
+        final double im = fft[2 * k + 1];
+        return Math.sqrt(re * re + im * im);
     }
 
     @PluginMethod

@@ -4,6 +4,7 @@ import android.content.Context;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
+import android.media.audiofx.Equalizer;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -13,6 +14,7 @@ import androidx.media3.common.PlaybackException;
 import androidx.media3.common.PlaybackParameters;
 import androidx.media3.common.Player;
 import androidx.media3.exoplayer.ExoPlayer;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -329,6 +331,66 @@ public class BlutheistAudio extends Plugin {
     private int deck(PluginCall call) {
         Integer id = call.getInt("id", 0);
         return id != null && id == 1 ? 1 : 0;
+    }
+
+    /* ---------------- equalizer ---------------- */
+
+    private Equalizer eq;
+
+    /**
+     * The equalizer, applied to the shared audio session by Android's own Equalizer effect: it works on the native
+     * player, so turning it on or off needs no restart and playback never stops. The page's ten bands
+     * ("freqs" Hz, "gains" dB) are interpolated onto the bands this phone's equalizer has (usually five).
+     * Resolves { bands } or rejects when this phone has no usable equalizer (the page then uses its own audio graph).
+     */
+    @PluginMethod
+    public void eqSet(final PluginCall call) {
+        try {
+            final boolean on = Boolean.TRUE.equals(call.getBoolean("enabled", false));
+            final JSArray gains = call.getArray("gains");
+            final JSArray freqs = call.getArray("freqs");
+            synchronized (this) {
+                if (eq == null) {
+                    if (sharedSession <= 0) {
+                        call.reject("no audio session");
+                        return;
+                    }
+                    eq = new Equalizer(0, sharedSession);
+                }
+                final short n = eq.getNumberOfBands();
+                final short[] range = eq.getBandLevelRange();
+                for (short b = 0; b < n; b++) {
+                    double level = 0;
+                    if (on && gains != null && freqs != null && gains.length() > 0 && gains.length() == freqs.length()) {
+                        level = bandGain(eq.getCenterFreq(b) / 1000.0, freqs, gains);
+                    }
+                    final int mb = (int) Math.round(level * 100.0);
+                    eq.setBandLevel(b, (short) Math.max(range[0], Math.min(range[1], mb)));
+                }
+                eq.setEnabled(on);
+                final JSObject out = new JSObject();
+                out.put("bands", (int) n);
+                call.resolve(out);
+            }
+        } catch (Throwable t) {
+            call.reject("equalizer unavailable: " + t.getMessage());
+        }
+    }
+
+    /** dB at hz: linear in log-frequency between the page's bands, held flat beyond the outer ones. */
+    private static double bandGain(double hz, JSArray freqs, JSArray gains) throws Exception {
+        final int n = freqs.length();
+        final double lf = Math.log(Math.max(hz, 1.0));
+        if (lf <= Math.log(freqs.getDouble(0))) return gains.getDouble(0);
+        for (int i = 1; i < n; i++) {
+            final double f1 = Math.log(freqs.getDouble(i));
+            if (lf <= f1) {
+                final double f0 = Math.log(freqs.getDouble(i - 1));
+                final double t = (lf - f0) / (f1 - f0);
+                return gains.getDouble(i - 1) + (gains.getDouble(i) - gains.getDouble(i - 1)) * t;
+            }
+        }
+        return gains.getDouble(n - 1);
     }
 
     @PluginMethod

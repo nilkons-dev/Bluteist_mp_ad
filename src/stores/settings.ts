@@ -1,8 +1,11 @@
-/** User settings (persisted). Dark theme only — no theme switching. */
+/** User settings (persisted). */
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { storage } from "../lib/persist";
 import type { MatchLanguage } from "../../electron/track-match";
+
+/** The app's look: follow the phone, or always light / dark. */
+export type ThemeMode = "system" | "light" | "dark";
 
 export type StreamQuality = "low" | "medium" | "high" | "lossless";
 export type DownloadQuality = "standard" | "high" | "lossless";
@@ -75,6 +78,8 @@ interface SettingsState {
 
   /* Appearance */
   reduceAnimation: boolean;
+  /** "system" follows the phone's light / dark mode (the default) */
+  themeMode: ThemeMode;
   /** the sound under the launch animation */
   introSound: boolean;
   reduceDynamicBlur: boolean;
@@ -121,6 +126,7 @@ interface SettingsState {
   setLoudnessLevel(level: LoudnessLevel): void;
   setMatchLanguage(language: MatchLanguage | ""): void;
   setReduceAnimation(v: boolean): void;
+  setThemeMode(mode: ThemeMode): void;
   setIntroSound(v: boolean): void;
   setReduceDynamicBlur(v: boolean): void;
   setLiquidGlass(v: boolean): void;
@@ -164,6 +170,7 @@ export const useSettings = create<SettingsState>()(
       matchLanguage: "",
 
       reduceAnimation: false,
+      themeMode: "system",
       introSound: true,
       reduceDynamicBlur: false,
       liquidGlass: true,
@@ -210,6 +217,7 @@ export const useSettings = create<SettingsState>()(
       setLoudnessLevel: (loudnessLevel) => set({ loudnessLevel }),
       setMatchLanguage: (matchLanguage) => set({ matchLanguage }),
       setReduceAnimation: (reduceAnimation) => set({ reduceAnimation }),
+      setThemeMode: (themeMode) => set({ themeMode }),
       setIntroSound: (introSound) => {
         // The launch animation runs before the app is up, so it reads this from localStorage (public/intro.js).
         try {

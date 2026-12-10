@@ -71,7 +71,7 @@ function FsBackdropLayer({
   legacy: boolean;
   enter: boolean;
 }) {
-  const palette = useArtworkPalette(artwork);
+  const palette = useArtworkPalette(artwork, true);
   return (
     <div className={`absolute inset-0 ${enter ? "fs-bg-in" : ""}`}>
       <div
@@ -376,7 +376,7 @@ export function NowPlaying() {
     else v.pause();
   }, [playing, canvasUrl]);
 
-  const palette: ArtworkPalette = useArtworkPalette(shown?.thumb ?? null);
+  const palette: ArtworkPalette = useArtworkPalette(shown?.thumb ?? null, true);
 
   // Lyrics — the same cached lookup the centre-pane lyrics view uses (warmed
   // by prefetchLyrics the moment a track starts). No second lyrics pipeline.

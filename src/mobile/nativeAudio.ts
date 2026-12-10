@@ -4,8 +4,9 @@
  * currentTime, volume, the usual events), so the engine's logic (queue, crossfade, gapless, loudness) is unchanged;
  * only the sound itself is produced natively, where the page's load cannot make it stutter.
  *
- * The native player is used while the equalizer and 8D are off (those need the page's Web Audio graph, which only
- * exists for <audio> elements); switching them on makes the app restart into the element engine, and back.
+ * The native player is always used, equalizer on or off: the equalizer is Android's own effect on the players' shared
+ * audio session (nativeEqSet), so switching it needs no restart. Only a phone with no usable equalizer effect falls
+ * back to the page's Web Audio graph (the app restarts into the <audio>-element engine once, and remembers).
  */
 import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
 import { isAndroid } from "./env";
@@ -21,11 +22,13 @@ interface AudioPlugin {
   setVolume(o: { id: number; v: number }): Promise<void>;
   setSpeed(o: { rate: number }): Promise<void>;
   setMain(o: { id: number }): Promise<void>;
+  eqSet(o: { enabled: boolean; gains: number[]; freqs: number[] }): Promise<{ bands: number }>;
   addListener(name: "audio", fn: (e: NativeEvent) => void): Promise<PluginListenerHandle>;
 }
 
 const Plugin = registerPlugin<AudioPlugin>("BlutheistAudio");
 const PREF_KEY = "blutheist.audioEngine";
+const EQ_FLAG = "blutheist.nativeEq";
 const GLIDE_MS = 150;
 
 /** True when this build can play through the native player and the user has not forced the element engine. */
@@ -283,5 +286,32 @@ export class NativeDeck extends EventTarget {
         this.dispatchEvent(new Event("error"));
         break;
     }
+  }
+}
+
+/** False once this phone has refused the native equalizer: the page's own audio graph carries it instead. */
+export function nativeEqUsable(): boolean {
+  try {
+    return localStorage.getItem(EQ_FLAG) !== "no";
+  } catch {
+    return true;
+  }
+}
+
+/** Applies the equalizer natively. Resolves false (and remembers it) when this phone cannot. */
+export async function nativeEqSet(enabled: boolean, gains: number[], freqs: number[]): Promise<boolean> {
+  try {
+    await Plugin.eqSet({ enabled, gains, freqs });
+    return true;
+  } catch {
+    // Turning it off needs nothing; only a refused "on" proves the phone has no equalizer effect.
+    if (enabled) {
+      try {
+        localStorage.setItem(EQ_FLAG, "no");
+      } catch {
+        /* ignore */
+      }
+    }
+    return !enabled;
   }
 }

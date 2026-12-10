@@ -5,8 +5,8 @@ import { useUI, type Toast } from "../stores/ui";
 const KIND_STYLES = {
   info: {
     icon: Info,
-    tint: "text-white",
-    badge: "bg-white/[0.14]",
+    tint: "text-ink-hi",
+    badge: "bg-ink-hi/[0.12]",
     ring: "rgba(255,255,255,0.75)",
     glow: "255 255 255",
   },

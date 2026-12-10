@@ -47,7 +47,8 @@ function largest(sources: unknown): string | undefined {
   for (const s of arr(sources)) {
     const url = str(at(s, "url"));
     const width = num(at(s, "width")) ?? 0;
-    if (url?.startsWith("https://") && (!best || width > best.width)) best = { url, width };
+    // Widths are often missing in library answers; Spotify lists renditions smallest-first, so on a tie the later (larger) one wins.
+    if (url?.startsWith("https://") && (!best || width >= best.width)) best = { url, width };
   }
   return best?.url;
 }

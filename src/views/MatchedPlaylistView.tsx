@@ -178,9 +178,8 @@ function MatchRow({
       ) : (
         <div className="shrink-0 flex items-center">
           {finding ? (
-            <span className="mp-chip" role="status" aria-label="Finding this song on YouTube">
+            <span className="mp-chip" role="status" aria-label="Searching">
               <span className="mp-spin" aria-hidden />
-              YouTube
             </span>
           ) : (
             <button
@@ -318,8 +317,8 @@ export function MatchedPlaylistView({ spotifyId, importId = "" }: { spotifyId: s
     loading || !songs.length
       ? null
       : !done
-        ? `Matching songs on YouTube · ${songs.length - finding} of ${songs.length}`
-        : `${missing ? `${missing === 1 ? "1 song wasn't" : `${missing} songs weren't`} found on YouTube and ${missing === 1 ? "was" : "were"} left out` : "Every song was found"}${
+        ? `Matching songs · ${songs.length - finding} of ${songs.length}`
+        : `${missing ? `${missing === 1 ? "1 song wasn't" : `${missing} songs weren't`} available and ${missing === 1 ? "was" : "were"} left out` : "Every song was found"}${
             failed ? `. ${failed} couldn't be checked` : ""
           }.`;
   const pct = songs.length ? Math.round(((songs.length - finding) / songs.length) * 100) : 0;
@@ -403,7 +402,7 @@ export function MatchedPlaylistView({ spotifyId, importId = "" }: { spotifyId: s
               </Collapse>
             ))}
             {done && shownCount === 0 && (
-              <p className="px-3 py-6 text-[14px] text-ink-dim">None of these songs could be found on YouTube.</p>
+              <p className="px-3 py-6 text-[14px] text-ink-dim">None of these songs are available.</p>
             )}
           </div>
         ) : (

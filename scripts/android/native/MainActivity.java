@@ -138,6 +138,23 @@ public class MainActivity extends BridgeActivity {
 
     /** Called by the page (preboot) to colour the bars on phones that are not edge-to-edge. */
     public final class BarsBridge {
+        /** Light theme: dark status / navigation bar icons; dark theme: light ones. */
+        @JavascriptInterface
+        public void setLight(final boolean light) {
+            if (!edgeToEdge) return; // classic window: the bars stay black with light icons
+            runOnUiThread(() -> {
+                try {
+                    WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+                    if (c != null) {
+                        c.setAppearanceLightStatusBars(light);
+                        c.setAppearanceLightNavigationBars(light);
+                    }
+                } catch (Exception ignored) {
+                    // the icons keep their colour
+                }
+            });
+        }
+
         @JavascriptInterface
         public void setColor(final String hex) {
             if (edgeToEdge) return; // the page itself is under the bars

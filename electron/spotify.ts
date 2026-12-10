@@ -491,6 +491,20 @@ async function slot<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
+/** One search, tried again (after a short wait) when it fails: a dropped connection or a busy moment must not read as "no such song". */
+async function searchRetrying(q: string, filter: "songs" | "videos" | "all") {
+  let last: unknown;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await music.searchPage(q, filter);
+    } catch (e) {
+      last = e;
+      await new Promise((r) => setTimeout(r, 350 * (attempt + 1) ** 2));
+    }
+  }
+  throw last;
+}
+
 /** The YouTube Music song a song from elsewhere is, or null; remembered for a month (a miss for a day). */
 export async function matchSong(song: ImportSong, prefer: string): Promise<Track | null> {
   const lang = (MATCH_LANGUAGES as readonly string[]).includes(prefer) ? prefer : "";
@@ -505,7 +519,7 @@ export async function matchSong(song: ImportSong, prefer: string): Promise<Track
   const search = slot(async () => {
     let found: Track | null = null;
     for (const q of searchQueries(song)) {
-      const { rows } = await music.searchPage(q, "songs");
+      const { rows } = await searchRetrying(q, "songs");
       found = bestMatch(song, rows.flatMap((r) => (r.kind === "track" || r.kind === "top" ? [r.song] : [])), lang);
       if (found) break;
     }
@@ -513,9 +527,17 @@ export async function matchSong(song: ImportSong, prefer: string): Promise<Track
     // A failed search throws (the page shows "Couldn't check" and retries); it is never remembered as a miss.
     if (!found) {
       for (const q of videoSearchQueries(song)) {
-        const { rows } = await music.searchPage(q, "videos");
+        const { rows } = await searchRetrying(q, "videos");
         found = bestVideoMatch(song, rows.flatMap((r) => (r.kind === "track" ? [r.song] : [])), lang);
         if (found) break;
+      }
+    }
+    // Last look: the unfiltered results, judged as strictly as the song catalogue (a song filed under an unusual type).
+    if (!found) {
+      const [first] = searchQueries(song);
+      if (first) {
+        const { rows } = await searchRetrying(first, "all");
+        found = bestMatch(song, rows.flatMap((r) => (r.kind === "track" || r.kind === "top" ? [r.song] : [])), lang);
       }
     }
     remember(key, found);

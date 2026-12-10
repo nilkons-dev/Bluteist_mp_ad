@@ -4,14 +4,17 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#000000" />
     <!-- file: documents don't match CSP 'self', hence the explicit file: sources -->
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self' file:; style-src 'self' 'unsafe-inline' file:; img-src 'self' data: blob: https: localart: http://127.0.0.1:*; media-src 'self' blob: https: http://127.0.0.1:* file:; connect-src 'self' https: http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*; font-src 'self' data: file:; object-src 'none'; base-uri 'self'"
     />
     <title>Blutheist</title>
+    <style>html[data-theme="light"] body{background:#f2f2f7 !important}</style>
     <!-- The launch intro: public/intro.js plays it (not in the miniplayer's window) before the app loads,
          src/intro.css draws it, src/intro.ts hands over to the app once it has played in full. -->
+    <script src="./theme-boot.js"></script>
     <script src="./intro-sound.js"></script>
     <script src="./intro.js"></script>
     <link rel="stylesheet" href="/src/intro.css" />

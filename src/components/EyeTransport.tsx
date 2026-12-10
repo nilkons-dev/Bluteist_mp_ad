@@ -77,6 +77,7 @@ export function EyeTransport() {
       if (Math.abs(tx - gx) > 0.02 || Math.abs(ty - gy) > 0.02) raf = requestAnimationFrame(frame);
     };
     const onMove = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse") return; // a finger has no pointer to follow, and a swipe must not cost frames
       const b = playRef.current;
       if (!b) return;
       const r = b.getBoundingClientRect();
@@ -110,24 +111,50 @@ export function EyeTransport() {
     }
   }, [track?.id]);
 
-  // Seek bar. Dragging is visual; the song is sought once, on release.
-  const [drag, setDrag] = useState<number | null>(null);
+  // Seek bar. Dragging is visual and never goes through React: the fill, knob and elapsed time are written
+  // straight to the DOM (transform only, one write per frame); the song is sought once, on release.
+  const [dragging, setDragging] = useState(false);
   const dragRef = useRef<number | null>(null);
+  const fillRef = useRef<HTMLDivElement>(null);
+  const knobRef = useRef<HTMLDivElement>(null);
+  const dragRaf = useRef(0);
   const known = duration > 0;
-  const shown = drag ?? (known ? Math.min(position, duration) : position);
-  const pct = known ? Math.min(100, Math.max(0, (shown / duration) * 100)) : 0;
+  const shown = known ? Math.min(position, duration) : position;
+  const ratio = known ? Math.min(1, Math.max(0, shown / duration)) : 0;
+  const paint = (r: number, t: number): void => {
+    const w = barRef.current?.clientWidth ?? 0;
+    if (fillRef.current) fillRef.current.style.transform = `scaleX(${r})`;
+    if (knobRef.current) knobRef.current.style.transform = `translate3d(${r * w}px,0,0)${dragRef.current !== null ? " scale(1.5)" : ""}`;
+    if (tcRef.current) tcRef.current.textContent = fmtTime(t);
+  };
+  // Playback ticks repaint the bar, except while a finger holds it.
+  useEffect(() => {
+    if (dragRef.current === null) paint(ratio, shown);
+  });
   const fromPointer = (e: ReactPointerEvent): number => {
     const r = barRef.current!.getBoundingClientRect();
-    return Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width))) * duration;
+    return Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)));
   };
-  const setDragValue = (v: number | null) => {
-    dragRef.current = v;
-    setDrag(v);
+  const dragTo = (e: ReactPointerEvent): void => {
+    const rr = fromPointer(e);
+    dragRef.current = rr * duration;
+    if (!dragRaf.current) {
+      dragRaf.current = requestAnimationFrame(() => {
+        dragRaf.current = 0;
+        if (dragRef.current !== null) paint(dragRef.current / duration, dragRef.current);
+      });
+    }
   };
-  const commit = () => {
+  const endDrag = (commitSeek: boolean): void => {
     const v = dragRef.current;
-    setDragValue(null);
-    if (v !== null) seek(Math.min(v, duration));
+    dragRef.current = null;
+    if (dragRaf.current) {
+      cancelAnimationFrame(dragRaf.current);
+      dragRaf.current = 0;
+    }
+    setDragging(false);
+    if (commitSeek && v !== null) seek(Math.min(v, duration));
+    else paint(ratio, shown);
   };
 
   const onPlay = () => {
@@ -245,10 +272,10 @@ export function EyeTransport() {
       </div>
 
       <div className="et-prog">
-        <span ref={tcRef}>{fmtTime(shown)}</span>
+        <span ref={tcRef}>{fmtTime(0)}</span>
         <div
           ref={barRef}
-          className={`et-bar${drag !== null ? " drag" : ""}`}
+          className={`et-bar${dragging ? " drag" : ""}`}
           role="slider"
           aria-label="Seek"
           aria-valuemin={0}
@@ -257,17 +284,19 @@ export function EyeTransport() {
           aria-valuetext={`${fmtTime(shown)} of ${fmtTime(duration)}`}
           onPointerDown={(e) => {
             if (!known) return;
+            e.stopPropagation();
             e.currentTarget.setPointerCapture(e.pointerId);
-            setDragValue(fromPointer(e));
+            setDragging(true);
+            dragTo(e);
           }}
           onPointerMove={(e) => {
-            if (dragRef.current !== null) setDragValue(fromPointer(e));
+            if (dragRef.current !== null) dragTo(e);
           }}
-          onPointerUp={commit}
-          onPointerCancel={() => setDragValue(null)}
+          onPointerUp={() => endDrag(true)}
+          onPointerCancel={() => endDrag(false)}
         >
-          <div className="et-rail"><div className="et-fill" style={{ width: `${pct}%` }} /></div>
-          <div className="et-knob" style={{ left: `${pct}%` }}>
+          <div className="et-rail"><div ref={fillRef} className="et-fill" /></div>
+          <div ref={knobRef} className="et-knob">
             <svg viewBox="0 0 48 48"><path fill="#fff" d="M24 2C24 15 33 24 46 24C33 24 24 33 24 46C24 33 15 24 2 24C15 24 24 15 24 2Z" /></svg>
           </div>
         </div>

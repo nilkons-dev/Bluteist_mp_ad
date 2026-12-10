@@ -55,7 +55,7 @@ import { createMediaKeyTap } from "./media-key-tap";
 import { useSleepTimer } from "./sleepTimer";
 import { isBackground } from "./background";
 import { isAndroid } from "../mobile/env";
-import { NativeDeck, abandonNativeAudio, nativeAudioAvailable, nativeSetMain } from "../mobile/nativeAudio";
+import { NativeDeck, abandonNativeAudio, nativeAudioAvailable, nativeEqSet, nativeEqUsable, nativeSetMain } from "../mobile/nativeAudio";
 import { inRoom, stopHere, useRoom } from "../stores/room";
 import {
   deviceChoices,
@@ -641,6 +641,16 @@ function applyHeadroom(level: number): void {
  * node again, so turning the EQ off afterwards just flattens the bands
  * (0 dB biquads are transparent).
  */
+/** The equalizer on the native player: Android's effect on the shared audio session, applied live. */
+function applyNativeEq(): void {
+  if (!nativeMode) return;
+  const { eqEnabled, eqGains } = useSettings.getState();
+  void nativeEqSet(eqEnabled, eqGains, EQ_BANDS).then((ok) => {
+    // No equalizer effect on this phone: the settings subscription above restarts into the page's audio graph.
+    if (!ok) useSettings.setState({ eqEnabled: useSettings.getState().eqEnabled });
+  });
+}
+
 function applyEq(): void {
   if (nativeMode) return; // the native player has no page audio graph (EQ / 8D switch the engine instead)
   if (!elements) return;
@@ -1263,7 +1273,7 @@ function armStallRecovery(e: HTMLAudioElement): void {
 export function initAudioEngine(): void {
   if (elements) return;
   const fx = useSettings.getState();
-  nativeMode = nativeAudioAvailable() && !fx.eqEnabled;
+  nativeMode = nativeAudioAvailable() && (nativeEqUsable() || !fx.eqEnabled);
   const mk = (i: number): HTMLAudioElement => {
     // The phone plays through Android's own media stack (smooth, and it keeps working with the screen off);
     // the equalizer / 8D need the page's audio graph, so with those on it uses the <audio> elements instead.
@@ -1277,7 +1287,10 @@ export function initAudioEngine(): void {
     return a;
   };
   elements = [mk(0), mk(1)];
-  if (nativeMode) nativeSetMain(0);
+  if (nativeMode) {
+    nativeSetMain(0);
+    applyNativeEq();
+  }
   applyElementVolumes(1, 0);
   applySpeed();
   applySink();
@@ -1500,13 +1513,16 @@ export function initAudioEngine(): void {
   useSettings.subscribe(() => applySink());
   applyEq();
   useSettings.subscribe((st, prev) => {
-    if (st.eqEnabled !== prev.eqEnabled || st.eqGains !== prev.eqGains || st.eqAutoHeadroom !== prev.eqAutoHeadroom) applyEq();
+    if (st.eqEnabled !== prev.eqEnabled || st.eqGains !== prev.eqGains || st.eqAutoHeadroom !== prev.eqAutoHeadroom) {
+      applyEq();
+      applyNativeEq();
+    }
   });
-  // The equalizer lives in the page's audio graph: turning it on (or off) restarts the app into the engine that
-  // suits it, the song resumes from the saved session.
+  // On a phone the equalizer is Android's own effect on the native player (applyNativeEq): no restart. Only a phone
+  // with no usable equalizer effect restarts the app, once, into the engine that has the page's audio graph.
   useSettings.subscribe((st) => {
-    if (!isAndroid || !nativeAudioAvailable() && !nativeMode) return;
-    const wantNative = nativeAudioAvailable() && !st.eqEnabled;
+    if (!isAndroid || (!nativeAudioAvailable() && !nativeMode)) return;
+    const wantNative = nativeAudioAvailable() && (nativeEqUsable() || !st.eqEnabled);
     if (wantNative !== nativeMode) {
       useUI.getState().toast(wantNative ? "Switching to the smooth native player…" : "Switching to the effects player…");
       window.setTimeout(() => window.location.reload(), 900);

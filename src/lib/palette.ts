@@ -8,6 +8,7 @@
 import { useEffect, useState } from "react";
 import { loadArtworkImage } from "./ambient";
 import { coverPalette, readCover, type CoverRead, type Rgb } from "./coverColor";
+import { useTheme } from "./theme";
 
 export interface ArtworkPalette {
   /** CSS `R G B` triplet strings — consumed as `rgb(var(--page-bg) / <a>)`. */
@@ -97,8 +98,28 @@ export async function coverRead(url: string): Promise<CoverRead | null> {
 
 const triplet = (rgb: Rgb): string => `${rgb[0]} ${rgb[1]} ${rgb[2]}`;
 
-function toPalette(read: CoverRead): ArtworkPalette {
+const mix = (a: Rgb, b: Rgb, t: number): Rgb => [
+  Math.round(a[0] + (b[0] - a[0]) * t),
+  Math.round(a[1] + (b[1] - a[1]) * t),
+  Math.round(a[2] + (b[2] - a[2]) * t),
+];
+
+function toPalette(read: CoverRead, light = false): ArtworkPalette {
   const p = coverPalette(read);
+  if (light) {
+    // The cover's colour as a pale wash on a light page, with dark ink and an accent deep enough to read on it.
+    const white: Rgb = [255, 255, 255];
+    const black: Rgb = [0, 0, 0];
+    return {
+      background: triplet(mix(p.background, white, 0.86)),
+      wash: triplet(mix(p.wash, white, 0.8)),
+      elevated: triplet(mix(p.elevated, white, 0.9)),
+      accent: triplet(mix(p.accent, black, 0.55)),
+      onBackground: "12 12 14",
+      onBackgroundVariant: "99 99 106",
+      divider: "0 0 0",
+    };
+  }
   return {
     background: triplet(p.background),
     wash: triplet(p.wash),
@@ -111,6 +132,16 @@ function toPalette(read: CoverRead): ArtworkPalette {
 }
 
 /** No cover (or one that can't be read): near-black, so the surface looks plain rather than tinted. */
+const NEUTRAL_LIGHT: ArtworkPalette = {
+  background: "242 242 247",
+  wash: "242 242 247",
+  elevated: "255 255 255",
+  accent: "12 12 14",
+  onBackground: "12 12 14",
+  onBackgroundVariant: "99 99 106",
+  divider: "0 0 0",
+};
+
 const NEUTRAL_DARK: ArtworkPalette = {
   background: "13 13 15",
   wash: "13 13 15",
@@ -137,6 +168,8 @@ export function pageColors(p: ArtworkPalette): React.CSSProperties {
   } as React.CSSProperties;
 }
 
+let lastPalette: ArtworkPalette = NEUTRAL_DARK;
+
 /**
  * React hook: returns an `ArtworkPalette` derived from the URL.
  *
@@ -144,38 +177,65 @@ export function pageColors(p: ArtworkPalette): React.CSSProperties {
  * - On miss, kicks off an async read; the palette re-renders when it lands
  *   (until then the last palette stays, so a surface doesn't flash dark).
  */
-export function useArtworkPalette(url: string | null | undefined): ArtworkPalette {
+export function useArtworkPalette(url: string | null | undefined, forceDark = false): ArtworkPalette {
+  const theme = useTheme();
+  const light = theme === "light" && !forceDark;
+  const neutral = light ? NEUTRAL_LIGHT : NEUTRAL_DARK;
   const [palette, setPalette] = useState<ArtworkPalette>(() => {
     const known = url ? readCache.get(url) : undefined;
-    return known ? toPalette(known) : NEUTRAL_DARK;
+    return known ? toPalette(known, light) : light ? NEUTRAL_LIGHT : lastPalette;
   });
 
   useEffect(() => {
     if (!url) {
-      setPalette(NEUTRAL_DARK);
+      if (!light) lastPalette = NEUTRAL_DARK;
+      setPalette(neutral);
       return;
     }
     const known = readCache.get(url);
     if (known) {
       remember(url, known);
-      setPalette(toPalette(known));
+      const pal = toPalette(known, light);
+      if (!light) lastPalette = pal;
+      setPalette(pal);
       return;
     }
     let cancelled = false;
-    void readArtwork(url).then((read) => {
-      if (cancelled) return;
-      // A cover that can't be read wears no colour, rather than the last cover's.
-      if (!read) {
-        setPalette(NEUTRAL_DARK);
-        return;
-      }
-      remember(url, read);
-      setPalette(toPalette(read));
-    });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // A read can miss while the loopback art server or the network is still waking: try again a few times
+    // so the page never stays uncoloured; the last palette stays meanwhile (no dark flash).
+    const attempt = (n: number): void => {
+      void readArtwork(url).then((read) => {
+        if (cancelled) return;
+        if (!read) {
+          if (n < 4) {
+            timer = setTimeout(() => attempt(n + 1), 400 * (n + 1));
+          } else {
+            if (!light) lastPalette = NEUTRAL_DARK;
+            setPalette(neutral);
+          }
+          return;
+        }
+        remember(url, read);
+        const pal = toPalette(read, light);
+        if (!light) lastPalette = pal;
+        setPalette(pal);
+      });
+    };
+    attempt(0);
     return () => {
       cancelled = true;
+      if (timer) clearTimeout(timer);
     };
-  }, [url]);
+  }, [url, light]);
 
   return palette;
+}
+
+/** Warms the cache for a cover (the next song's) so its page is coloured the instant it starts. */
+export function prewarmCover(url: string | null | undefined): void {
+  if (!url || readCache.has(url)) return;
+  void readArtwork(url).then((read) => {
+    if (read) remember(url, read);
+  });
 }

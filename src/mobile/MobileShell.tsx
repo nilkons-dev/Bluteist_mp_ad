@@ -167,7 +167,7 @@ function MiniPlayer() {
             )}
           </span>
           <span className="m-mini-meta animate-meta-in" key={`meta-${track.id}`}>
-            <span className="block text-[14px] leading-[18px] font-semibold text-white">
+            <span className="block text-[14px] leading-[18px] font-semibold text-ink-hi">
               <FitText mode="auto" text={shortTitle(track.title)} full={track.title} />
             </span>
             <span className="block text-[12px] leading-[16px] text-[#b3b3b3]">

@@ -167,9 +167,12 @@
   left: 0;
   top: 0;
   bottom: 0;
-  width: 0;
+  right: 0;
   background: #fff;
   border-radius: 2px;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  will-change: transform;
 }
 .et-knob {
   position: absolute;
@@ -178,15 +181,12 @@
   width: 22px;
   height: 22px;
   margin: -11px 0 0 -11px;
-  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
   pointer-events: none;
+  will-change: transform;
 }
 .et-knob svg {
   width: 100%;
   height: 100%;
-}
-.et-bar.drag .et-knob {
-  transform: scale(1.6);
 }
 .et-tick {
   animation: et-tick 0.35s ease-out;
@@ -226,4 +226,24 @@
 html.reduce-motion .et-play.playing svg,
 html.reduce-motion .et-btn.on::after {
   animation: none;
+}
+
+/* Phone: bigger, lighter targets; no hover or idle animation work on the main thread. */
+.platform-android .et {
+  --k: 0.95;
+}
+.platform-android .et-btn,
+.platform-android .et-bar {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.platform-android .et-bar {
+  touch-action: none;
+  height: 44px;
+}
+.platform-android .et-play.playing svg {
+  animation: none;
+}
+.platform-android .et-play:hover svg {
+  transform: none;
 }

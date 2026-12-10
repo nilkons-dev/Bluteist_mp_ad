@@ -20,7 +20,7 @@ export function MeshBackdrop({
   artwork?: string | null;
   className?: string;
 }) {
-  const palette = usePageArtworkPalette(artwork ?? null);
+  const palette = usePageArtworkPalette(artwork ?? null, true);
   // Legacy mesh gradient (mobile v1.5 style): drifting palette blobs with no
   // cover image — the default instead hangs the artwork's own blurred mesh
   // behind the blobs.
