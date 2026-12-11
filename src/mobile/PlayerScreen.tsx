@@ -53,7 +53,7 @@ function PlayerBody({ track, onClose }: { track: Track; onClose: () => void }) {
   // (shrinking a little, corners rounding, the app showing behind it), and leaves with an accelerating slide.
   const root = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState(false);
-  const start = useRef<{ x: number; y: number; t: number; mode: "" | "v" | "h" } | null>(null);
+  const start = useRef<{ x: number; y: number; t: number; mode: "" | "v" | "h"; lx: number; ly: number } | null>(null);
   const pending = useRef(0);
   const raf = useRef(0);
   const closing = useRef(false);
@@ -94,12 +94,14 @@ function PlayerBody({ track, onClose }: { track: Track; onClose: () => void }) {
 
   const onDown = (e: React.PointerEvent): void => {
     if (closing.current || (e.target as HTMLElement).closest("button, .et-bar, [role=slider]")) return;
-    start.current = { x: e.clientX, y: e.clientY, t: performance.now(), mode: "" };
+    start.current = { x: e.clientX, y: e.clientY, t: performance.now(), mode: "", lx: e.clientX, ly: e.clientY };
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
   };
   const onMove = (e: React.PointerEvent): void => {
     const s = start.current;
     if (!s) return;
+    s.lx = e.clientX;
+    s.ly = e.clientY;
     const dx = e.clientX - s.x;
     const dyv = e.clientY - s.y;
     if (!s.mode && (Math.abs(dx) > 10 || Math.abs(dyv) > 10)) s.mode = Math.abs(dyv) > Math.abs(dx) ? "v" : "h";
@@ -127,8 +129,11 @@ function PlayerBody({ track, onClose }: { track: Track; onClose: () => void }) {
     }
     setDragging(false);
     if (!s) return;
-    const dx = e.clientX - s.x;
-    const dyv = e.clientY - s.y;
+    // A cancelled pointer (the system took the touch over) reports no usable position: use the last one seen, and a
+    // cancel never counts as a sideways "next / previous" swipe.
+    const cancelled = e.type === "pointercancel";
+    const dx = (cancelled ? s.lx : e.clientX) - s.x;
+    const dyv = (cancelled ? s.ly : e.clientY) - s.y;
     const velocity = dyv / Math.max(1, performance.now() - s.t);
     if (s.mode === "v" && (dyv > window.innerHeight * 0.2 || velocity > 0.6)) {
       close();
@@ -141,7 +146,7 @@ function PlayerBody({ track, onClose }: { track: Track; onClose: () => void }) {
       el.style.transform = "translate3d(0,0,0) scale(1)";
       el.style.borderRadius = "0px";
     }
-    if (s.mode === "h" && Math.abs(dx) > 70) {
+    if (!cancelled && s.mode === "h" && Math.abs(dx) > 70) {
       if (dx < 0) next(true);
       else prev();
     }

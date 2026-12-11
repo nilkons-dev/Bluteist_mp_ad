@@ -464,6 +464,17 @@ export default function App() {
     return useSettings.persist.onFinishHydration(ready);
   }, [session.loaded]);
 
+  // The launch animation (src/main.tsx) warms the sign-in covers only while nobody is signed in: it reads this mirror.
+  useEffect(() => {
+    if (!session.loaded) return;
+    try {
+      if (session.mode === null) localStorage.removeItem("blutheist.hasSession");
+      else localStorage.setItem("blutheist.hasSession", "1");
+    } catch {
+      /* no storage: the covers simply load when the page opens */
+    }
+  }, [session.loaded, session.mode]);
+
   useKeyboardShortcuts();
   useAmbient();
   useAppearance();

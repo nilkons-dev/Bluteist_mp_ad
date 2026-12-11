@@ -103,3 +103,33 @@ export const RINGS = DRUM.length;
 export function frontTile(angle: number, count = PER_RING): number {
   return ((Math.round(-angle / (360 / count)) % count) + count) % count;
 }
+
+
+/**
+ * The size a drum tile really needs (a tile is about 100 px, so 2x is 240): a few KB instead of ~60 KB, which is what
+ * makes the sign-in wall fill in at once. The same URL is used by the wall and by the early warm-up below, so the
+ * warm-up's download is the one the wall reuses from the cache.
+ */
+export const drumArt = (art: string): string => art.replace(/=w\d+-h\d+-l\d+-rj$/, "=w240-h240-l80-rj");
+
+let warmed = false;
+/** Starts fetching the covers (middle rows first, the ones on screen when the wall appears). Safe to call twice. */
+export function warmDrum(): void {
+  if (warmed || typeof Image === "undefined") return;
+  warmed = true;
+  const order = [2, 1, 3, 0, 4];
+  const seen = new Set<string>();
+  const urls: string[] = [];
+  for (const r of order) for (const c of DRUM[r] ?? []) if (!seen.has(c.art)) (seen.add(c.art), urls.push(drumArt(c.art)));
+  // A handful at a time: it never competes with the intro's own frames, and every cover is in cache by the time the wall draws.
+  let i = 0;
+  const next = (): void => {
+    const u = urls[i++];
+    if (!u) return;
+    const img = new Image();
+    img.decoding = "async";
+    img.onload = img.onerror = next;
+    img.src = u;
+  };
+  for (let k = 0; k < 6; k++) next();
+}

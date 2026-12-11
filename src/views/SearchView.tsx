@@ -366,7 +366,7 @@ function RecentlyOpened() {
           Clear all
         </button>
       </div>
-      <div className="tile-grid ro-rows">
+      <div className={`tile-grid ro-rows${items.length > 2 ? " two" : ""}`}>
         {items.map((item) => (
           <div
             key={`${item.kind}:${item.id}`}
@@ -434,7 +434,7 @@ function RecentSearches() {
           Clear all
         </button>
       </div>
-      <div className="flex flex-wrap gap-2 rs-rows">
+      <div className={`flex flex-wrap gap-2 rs-rows${recents.length > 2 ? " two" : ""}`}>
         {recents.map((q) => (
           <span
             key={q}

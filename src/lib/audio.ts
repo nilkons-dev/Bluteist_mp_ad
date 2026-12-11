@@ -43,6 +43,7 @@ import { useLibrary } from "../stores/library";
 import { upNext, usePlayer } from "../stores/player";
 import { useSettings } from "../stores/settings";
 import { useUI } from "../stores/ui";
+import { isOffline, useOfflineNotice } from "./offline";
 import { isEarlyExit, useListening } from "../stores/listening";
 import { useJournal } from "../stores/journal";
 import type { Track } from "../types";
@@ -794,6 +795,7 @@ function onTimeUpdate(): void {
   const cur = usePlayer.getState().queue[usePlayer.getState().index];
   if (cur) accumulate(cur.id, a.currentTime);
   maybeArmTransition();
+  armChain();
 }
 
 /* ============================ transitions ============================ */
@@ -846,6 +848,76 @@ const blendEdges = (): boolean => {
   const s = playbackSettings();
   return s.smartFade || s.skipSilence;
 };
+
+/* ============================ native follow-on ============================ */
+
+/**
+ * With the screen off the page can be throttled or frozen, and the queue only moved on when the page woke up to
+ * handle the song's end. So shortly before the end the NEXT song is prepared on the standby deck inside the native
+ * player, which starts it by itself the moment the current one runs out (BlutheistAudio.tryChain). The page learns of it
+ * afterwards (onTrackEnded) and only updates what it shows. A blend still takes over when one is planned.
+ */
+let chainFor: { fromId: string; toId: string } | null = null;
+let chainBusy = false;
+const CHAIN_LEAD_S = 40;
+const CHAIN_LEAD_BLEND_S = 9;
+
+function chainDeck(): NativeDeck {
+  return standbyEl() as unknown as NativeDeck;
+}
+
+function cancelChain(): void {
+  if (!chainFor) return;
+  chainFor = null;
+  // While a blend owns the standby deck its own load already replaced the prepared song: leave the deck alone.
+  if (nativeMode && !fade && !armed && !settling) chainDeck().dropChain();
+}
+
+function armChain(): void {
+  if (!nativeMode || !elements) return;
+  const state = usePlayer.getState();
+  const cur = state.queue[state.index];
+  const next = cur ? upNext(state) : null;
+  const wanted =
+    !!cur &&
+    !!next &&
+    next.id !== cur.id &&
+    state.playing &&
+    !fade &&
+    !settling &&
+    state.repeat !== "one" &&
+    !useSleepTimer.getState().endOfSong &&
+    loadedId === cur.id;
+  if (chainFor && (!wanted || chainFor.fromId !== cur?.id || chainFor.toId !== next?.id)) cancelChain();
+  if (!wanted || !cur || !next || chainFor || chainBusy || armed) return;
+  const a = el();
+  const dur = Number.isFinite(a.duration) ? a.duration : 0;
+  if (!dur) return;
+  const remaining = dur - a.currentTime;
+  const lead = fadeMsForNext() >= 500 ? CHAIN_LEAD_BLEND_S : CHAIN_LEAD_S;
+  if (remaining > lead || remaining <= 0.4) return;
+  chainBusy = true;
+  const token = transitionToken;
+  void (async () => {
+    try {
+      const local = !!next.localPath || next.id.startsWith("local:");
+      const url = local
+        ? await requireBridge().localTrackUrl(next.id)
+        : await requireBridge().getStreamUrl(next.id, false, useSettings.getState().streamingQuality);
+      if (!url) return;
+      const s2 = usePlayer.getState();
+      // The world may have moved on while the source resolved.
+      if (token !== transitionToken || fade || armed || s2.queue[s2.index]?.id !== cur.id || upNext(s2)?.id !== next.id) return;
+      const vol = Math.min(1, Math.max(0, userVolume() * useSleepTimer.getState().level * levelOf(next.id)));
+      chainDeck().chainSrc(url, vol);
+      chainFor = { fromId: cur.id, toId: next.id };
+    } catch {
+      /* the page's own end handling carries on as before */
+    } finally {
+      chainBusy = false;
+    }
+  })();
+}
 
 function maybeArmTransition(): void {
   if (fade || armed) return;
@@ -1562,6 +1634,27 @@ function onTrackEnded(): void {
   // The user (or a fade) already chose the next track while this element was
   // finishing - its natural end must not advance the queue again.
   if (!current || loadedId !== current.id) return;
+  // The native player already started the prepared next song by itself (screen off, page asleep): adopt it as
+  // a finished blend so the queue, the lock screen and the listening history move on without restarting it.
+  if (nativeMode && chainDeck().chained) {
+    const to = upNext(state);
+    const ok =
+      !!to &&
+      chainFor?.fromId === current.id &&
+      chainFor.toId === to.id &&
+      !useSleepTimer.getState().endOfSong &&
+      state.repeat !== "one";
+    chainFor = null;
+    if (ok && to && !fade) {
+      fade = { fromId: current.id, toId: to.id, to, startTs: performance.now() - 2, durMs: 1, pausedAt: null };
+      const deck = chainDeck();
+      completeTransition("outgoing-ended");
+      deck.chained = false;
+      return;
+    }
+    // It started the wrong song (the queue changed at the last moment): stop it and take the normal path.
+    chainDeck().dropChain();
+  }
   // A blend owns this transition: the next track is already PLAYING on the
   // standby deck and its media clock is authoritative. This element reaching
   // its natural end IS the transition completing, so promote that deck.
@@ -1674,6 +1767,16 @@ async function loadUrl(track: Track, autoplay: boolean, forceRotate: boolean): P
       updateMediaSession(track);
       if (autoplay || usePlayer.getState().playing) {
         await a.play();
+      } else {
+        usePlayer.setState({ buffering: false });
+      }
+      return;
+    }
+    // No connection and nothing saved on the phone: say so with the popup bar instead of spinning, retrying and failing.
+    if (isOffline() && useLibrary.getState().downloads[track.id]?.status !== "done") {
+      if (autoplay || usePlayer.getState().playing) {
+        useOfflineNotice.getState().raise(track.title);
+        usePlayer.setState({ buffering: false, playing: false, error: null });
       } else {
         usePlayer.setState({ buffering: false });
       }

@@ -621,7 +621,8 @@ html.platform-android textarea {
   background: rgb(var(--drawer));
   transform: translateX(-102%);
   transition: transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1);
-  will-change: transform;
+  /* No standing will-change here: a full-screen layer kept on the GPU is drawn at reduced resolution on phones short of
+     memory (soft text, soft covers). The slide still runs on the compositor; the layer exists only while it moves. */
 }
 .platform-android .m-drawer.is-open .m-drawer-panel {
   transform: none;
@@ -1264,7 +1265,7 @@ html.perf-low .sx-aqua {
   border: 0;
   border-radius: 999px;
   background: rgb(var(--tw) / 0.1);
-  color: #fff;
+  color: rgb(var(--ink-hi));
   font-size: 13.5px;
   font-weight: 600;
 }
@@ -1661,7 +1662,7 @@ html.m-layer-player .m-nav {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  color: #fff;
+  color: rgb(var(--ink-hi));
   background: rgb(var(--sheet));
   box-shadow: 0 6px 18px rgb(0 0 0 / 0.55), inset 0 0 0 1px rgb(var(--tw) / 0.1);
   opacity: 0;
@@ -2023,7 +2024,7 @@ html.perf-low .mp-collapse {
   display: grid;
   grid-auto-flow: column;
   grid-template-columns: none;
-  grid-template-rows: repeat(2, 64px);
+  grid-template-rows: 64px;
   grid-auto-columns: min(46%, 188px);
   gap: 10px;
   overflow-x: auto;
@@ -2043,10 +2044,34 @@ html.perf-low .mp-collapse {
   scroll-snap-align: start;
   min-width: 0;
 }
+/* One or two entries sit side by side in a single row (no empty second row under them); from the third on a second row
+   opens. The first four fill a 2 x 2 block (1 2 / 3 4), older ones continue to the right, two per column. */
+.platform-android .ro-rows.two {
+  grid-template-rows: repeat(2, 64px);
+}
+.platform-android .rs-rows.two {
+  grid-template-rows: repeat(2, 38px);
+}
+.platform-android .ro-rows > :nth-child(1),
+.platform-android .rs-rows > :nth-child(1) {
+  grid-area: 1 / 1;
+}
+.platform-android .ro-rows > :nth-child(2),
+.platform-android .rs-rows > :nth-child(2) {
+  grid-area: 1 / 2;
+}
+.platform-android .ro-rows > :nth-child(3),
+.platform-android .rs-rows > :nth-child(3) {
+  grid-area: 2 / 1;
+}
+.platform-android .ro-rows > :nth-child(4),
+.platform-android .rs-rows > :nth-child(4) {
+  grid-area: 2 / 2;
+}
 .platform-android .rs-rows {
   display: grid;
   grid-auto-flow: column;
-  grid-template-rows: repeat(2, 38px);
+  grid-template-rows: 38px;
   grid-auto-columns: max-content;
   align-content: start;
   gap: 10px;
@@ -2061,4 +2086,281 @@ html.perf-low .mp-collapse {
 .platform-android .rs-rows > * {
   height: 38px;
   white-space: nowrap;
+}
+
+
+/* Pull-to-refresh button in light mode: a card with a black arrow (it was white on white). */
+:root[data-theme="light"].platform-android .m-ptr {
+  color: #111113;
+  box-shadow: 0 6px 18px rgb(60 48 20 / 0.22), inset 0 0 0 1px rgb(0 0 0 / 0.1);
+}
+:root[data-theme="light"].platform-android .m-ptr svg {
+  stroke: #111113;
+}
+
+
+/* Player: the Download / Equalizer chips and the row of round tools, a shade deeper on cream so they are easy to see. */
+:root[data-theme="light"].platform-android .m-chip {
+  background: rgb(0 0 0 / 0.13);
+  color: rgb(var(--ink-hi));
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.1);
+}
+:root[data-theme="light"].platform-android .m-chip-eq {
+  background: rgb(var(--ink-hi));
+  color: rgb(var(--on-primary));
+}
+:root[data-theme="light"].platform-android .m-chip.is-downloading {
+  background: linear-gradient(90deg, rgb(0 0 0 / 0.3) var(--dl, 0%), rgb(0 0 0 / 0.13) var(--dl, 0%));
+}
+:root[data-theme="light"].platform-android .m-np-extras .ex > button {
+  color: rgb(var(--ink-hi));
+  background: rgb(0 0 0 / 0.13);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.1);
+}
+:root[data-theme="light"].platform-android .m-np-extras .ex > button.on {
+  background: rgb(var(--ink-hi));
+  color: rgb(var(--on-primary));
+  box-shadow: none;
+}
+
+/* Light theme: the hairline round a cover is faint (15% black read as a dark border), and none at all round the placeholder. */
+:root[data-theme="light"] .art-hairline {
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.06);
+}
+.art-hairline:has(> .cover-ph) {
+  box-shadow: none;
+}
+
+/* ---------------------------------------------------------------- song rows on touch: one clean highlight
+   A tap used to leave three grey shapes on the row: the list's hover light, the row's own tint on top of the playing row's
+   light, and a "hover" box on the ⋯ button that stays after the finger lifts. A phone has no hover, so: no hover light,
+   no hover boxes, one tint for the song that plays and a brief press tint while a finger is down. */
+.platform-android .tl-light {
+  display: none !important;
+}
+.platform-android .tl-row:has(> .tl-playing) {
+  background: transparent !important;
+}
+.platform-android .tl-playing {
+  border-radius: 14px;
+}
+.platform-android .tl-playing::before {
+  background: rgb(var(--tw) / 0.1);
+}
+@media (hover: none) {
+  .platform-android .tl-row:hover:not(:has(> .tl-playing)):not(:active) {
+    background: transparent !important;
+  }
+  .platform-android .tl-row button:hover,
+  .platform-android .tl-actions button:hover {
+    background: transparent !important;
+  }
+}
+.platform-android .tl-row:active:not(:has(> .tl-playing)) {
+  background: rgb(var(--tw) / 0.07) !important;
+}
+.platform-android .tl-row button:active {
+  background: rgb(var(--tw) / 0.1);
+  border-radius: 999px;
+}
+
+
+/* ---------------------------------------------------------------- light theme: depth and the pieces that were unreadable
+   Cream paper needs real shadows to separate a floating box from the page behind it: a tight contact shadow under a soft
+   wide one, both warm brown (a black shadow looks dirty on cream). Dark mode already has depth from its darker surfaces. */
+:root[data-theme="light"] {
+  --lt-shadow-1: 0 1px 2px rgb(58 44 18 / 0.1), 0 2px 6px rgb(58 44 18 / 0.07);
+  --lt-shadow-2: 0 2px 4px rgb(58 44 18 / 0.1), 0 8px 20px -4px rgb(58 44 18 / 0.16);
+  --lt-shadow-3: 0 4px 8px rgb(58 44 18 / 0.1), 0 18px 44px -10px rgb(58 44 18 / 0.3);
+  --lt-edge: inset 0 0 0 1px rgb(58 44 18 / 0.1);
+}
+/* floating boxes: menus, popovers, dialogs, the mini player, toasts */
+:root[data-theme="light"] .menu,
+:root[data-theme="light"] .glass-strong,
+:root[data-theme="light"] .glass-strong-solid {
+  box-shadow: var(--lt-edge), var(--lt-shadow-3);
+}
+:root[data-theme="light"] .glass,
+:root[data-theme="light"] .glass-pill {
+  box-shadow: var(--lt-edge), var(--lt-shadow-2);
+}
+:root[data-theme="light"].platform-android .m-mini {
+  box-shadow: var(--lt-edge), 0 -1px 2px rgb(58 44 18 / 0.05), 0 8px 22px -6px rgb(58 44 18 / 0.3);
+}
+:root[data-theme="light"].platform-android .m-nav {
+  box-shadow: 0 -1px 0 rgb(58 44 18 / 0.08), 0 -6px 18px -8px rgb(58 44 18 / 0.14);
+}
+/* cards, tiles and rows of settings */
+:root[data-theme="light"] .st-card {
+  background: rgb(var(--panel));
+  box-shadow: var(--lt-edge), var(--lt-shadow-1);
+}
+:root[data-theme="light"].platform-android .m-tile {
+  background: rgb(var(--panel));
+  box-shadow: var(--lt-edge), var(--lt-shadow-1);
+}
+:root[data-theme="light"].platform-android .m-tile:active {
+  background: rgb(var(--surface));
+  box-shadow: var(--lt-edge);
+}
+:root[data-theme="light"] .ro-rows > *,
+:root[data-theme="light"] .rs-rows > * {
+  box-shadow: var(--lt-edge), var(--lt-shadow-1);
+}
+:root[data-theme="light"] .ro-rows > * {
+  background: rgb(var(--panel));
+}
+:root[data-theme="light"] .rs-rows > * {
+  background: rgb(var(--panel));
+  border-color: transparent;
+}
+/* cover art lifts off the page */
+:root[data-theme="light"].platform-android .tile-grid .art-hairline,
+:root[data-theme="light"].platform-android .m-mini-art {
+  box-shadow: 0 2px 6px rgb(58 44 18 / 0.18);
+}
+
+/* Equalizer: the chosen preset was black text on a black pill. Chips are cream cards with a dark chosen state. */
+:root[data-theme="light"] .st-chip {
+  color: rgb(var(--ink-hi) / 0.86);
+  background: rgb(var(--panel));
+  box-shadow: var(--lt-edge), var(--lt-shadow-1);
+}
+:root[data-theme="light"] .st-chip[aria-pressed="true"] {
+  color: rgb(var(--on-primary));
+  background: rgb(var(--ink-hi));
+  box-shadow: 0 2px 6px rgb(17 17 19 / 0.3);
+}
+:root[data-theme="light"] .st-chip.is-new {
+  color: rgb(var(--ink-hi) / 0.85);
+  background: transparent;
+  border-color: rgb(var(--ink-hi) / 0.4);
+  box-shadow: none;
+}
+:root[data-theme="light"] .st-eq:not(.is-off) .st-chip:disabled {
+  opacity: 0.55;
+}
+:root[data-theme="light"] .st-eq-board {
+  background: rgb(var(--surface));
+  box-shadow: var(--lt-edge);
+}
+
+/* Encore's flame (the streak in the top bar and the Encore entries): white on cream vanished, so it is ink on cream with a
+   cream heart. Inside the dark hero of the Encore page it keeps its white look. */
+:root[data-theme="light"] .fire .fire-outer {
+  fill: #1b1b1f;
+}
+:root[data-theme="light"] .fire .fire-inner {
+  fill: #faf7f0;
+}
+:root[data-theme="light"] .fire .fire-core {
+  fill: #1b1b1f;
+}
+:root[data-theme="light"] .fire .fire-shine {
+  fill: #faf7f0;
+  opacity: 0.35;
+}
+:root[data-theme="light"] .fire .fire-spark {
+  fill: #1b1b1f;
+}
+:root[data-theme="light"] .fire .fire-burst {
+  border-color: rgb(17 17 19 / 0.6);
+}
+:root[data-theme="light"] .fire:not(.is-lit) .fire-outer {
+  fill: rgb(17 17 19 / 0.28);
+}
+:root[data-theme="light"] .rp-hero .fire .fire-outer,
+:root[data-theme="light"] .rp-hero .fire .fire-core {
+  fill: #f4f4f5;
+}
+:root[data-theme="light"] .rp-hero .fire .fire-inner,
+:root[data-theme="light"] .rp-hero .fire .fire-shine {
+  fill: #141416;
+}
+:root[data-theme="light"] .rp-hero .fire .fire-spark {
+  fill: #ffffff;
+}
+:root[data-theme="light"] .rp-hero .fire .fire-burst {
+  border-color: rgb(255 255 255 / 0.85);
+}
+
+
+/* The player's drag-down handle: the page must not start its own scroll / overscroll under the finger (that cancelled the
+   pointer half-way and left the sheet stuck between positions). */
+.platform-android .m-player-gesture {
+  touch-action: none;
+}
+
+
+/* ---------------------------------------------------------------- offline popup bar
+   Slides down from just under the top bar when an online-only song is played with no connection. */
+.platform-android .m-offline {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  top: calc(env(safe-area-inset-top, 0px) + 58px);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px 10px 12px;
+  border-radius: 16px;
+  background: rgb(var(--elevated));
+  color: rgb(var(--ink-hi));
+  box-shadow: inset 0 0 0 1px rgb(var(--tw) / 0.1), 0 10px 30px -8px rgb(0 0 0 / 0.55);
+  transform: translate3d(0, -140%, 0);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.34s cubic-bezier(0.2, 0.9, 0.25, 1), opacity 0.2s ease;
+}
+.platform-android .m-offline.is-open {
+  transform: translate3d(0, 0, 0);
+  opacity: 1;
+  pointer-events: auto;
+}
+.platform-android .m-offline-ico {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: rgb(var(--tw) / 0.1);
+}
+.platform-android .m-offline-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.platform-android .m-offline-title {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.platform-android .m-offline-sub {
+  font-size: 12.5px;
+  line-height: 1.3;
+  color: rgb(var(--ink-dim));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.platform-android .m-offline-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  color: rgb(var(--on-primary));
+  background: rgb(var(--primary));
+}
+:root[data-theme="light"].platform-android .m-offline {
+  background: rgb(var(--panel));
+  box-shadow: var(--lt-edge), var(--lt-shadow-3);
 }

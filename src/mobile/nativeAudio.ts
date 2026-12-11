@@ -22,6 +22,8 @@ interface AudioPlugin {
   setVolume(o: { id: number; v: number }): Promise<void>;
   setSpeed(o: { rate: number }): Promise<void>;
   setMain(o: { id: number }): Promise<void>;
+  chainNext(o: { id: number; url: string; gen: number; vol: number }): Promise<void>;
+  chainCancel(o: { id: number; gen: number; started?: boolean }): Promise<void>;
   eqSet(o: { enabled: boolean; gains: number[]; freqs: number[] }): Promise<{ bands: number }>;
   addListener(name: "audio", fn: (e: NativeEvent) => void): Promise<PluginListenerHandle>;
 }
@@ -88,6 +90,8 @@ export class NativeDeck extends EventTarget {
   private _sentVol = -1;
   private _volAt = 0;
   private _volTimer = 0;
+  /** True once the native player started this deck by itself as the follow-on of the song that just ran out. */
+  chained = false;
   private _native = false; // the native player says it is playing
   private _cmdAt = 0;
 
@@ -191,7 +195,30 @@ export class NativeDeck extends EventTarget {
 
   /* ---------- internals ---------- */
 
+  /**
+   * Prepares `url` here (paused) as the song to start the instant the other deck runs out. The native player does the
+   * hand-over itself, so the queue keeps moving with the screen off and the page frozen.
+   */
+  chainSrc(url: string, vol: number): void {
+    this._src = url;
+    this.resetState();
+    void Plugin.chainNext({ id: this.id, url, gen: this._gen, vol }).catch(() => {
+      // refused (this deck is the main one): nothing was prepared, nothing to cancel natively
+      this._src = "";
+      this.resetState();
+    });
+  }
+
+  /** Forgets a prepared (or already started) follow-on song and stops it. */
+  dropChain(): void {
+    const started = this.chained;
+    this._src = "";
+    this.resetState();
+    void Plugin.chainCancel({ id: this.id, gen: this._gen, started }).catch(() => undefined);
+  }
+
   private resetState(): void {
+    this.chained = false;
     this._gen++;
     this.paused = true;
     this.ended = false;
@@ -259,6 +286,15 @@ export class NativeDeck extends EventTarget {
           this.paused = false;
           this.dispatchEvent(new Event("playing"));
         }
+        break;
+      case "chained":
+        // started by the native player when the other deck ended: this deck is playing now
+        this.chained = true;
+        this.paused = false;
+        this.ended = false;
+        this._native = true;
+        this.readyState = 4;
+        this._cmdAt = performance.now();
         break;
       case "pause":
         this._native = false;

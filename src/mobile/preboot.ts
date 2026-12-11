@@ -77,6 +77,8 @@ async function handleBack(minimize: () => void): Promise<void> {
     return;
   }
   if (ui.navPast.length > 0) return ui.goBack();
+  // A tab's first page: Back goes to Home (as the person left it) before the app closes.
+  if ((window as unknown as { __blutheistTabBack?: () => boolean }).__blutheistTabBack?.()) return;
   minimize();
 }
 

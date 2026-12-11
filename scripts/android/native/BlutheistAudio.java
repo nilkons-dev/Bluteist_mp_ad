@@ -46,6 +46,11 @@ public class BlutheistAudio extends Plugin {
     private final Runnable[] glide = new Runnable[2];
     private final Handler main = new Handler(Looper.getMainLooper());
     private volatile int mainDeck = 0;
+    // The song that follows the main deck, already prepared on the other deck. When the main deck runs out, THIS class
+    // starts it on the spot, so the queue moves on even while the page is frozen with the screen off.
+    private volatile int chainId = -1;
+    private volatile int chainGen = 0;
+    private volatile float chainVol = 1f;
     private boolean ticking = false;
 
     private AudioManager audio;
@@ -130,6 +135,29 @@ public class BlutheistAudio extends Plugin {
         );
     }
 
+    /** The main deck ran out: start the prepared next song right here, without waiting for the page. */
+    private boolean tryChain(int endedId) {
+        final int to = chainId;
+        if (to < 0 || to == endedId || endedId != mainDeck) return false;
+        final ExoPlayer q = players[to];
+        if (q == null || q.getMediaItemCount() == 0 || gen[to] != chainGen) return false;
+        final int st = q.getPlaybackState();
+        if (st != Player.STATE_READY && st != Player.STATE_BUFFERING) return false;
+        chainId = -1;
+        cancelGlide(to);
+        volume[to] = chainVol;
+        q.setVolume(chainVol);
+        mainDeck = to;
+        wantPlay[to] = true;
+        requestFocus();
+        q.setPlayWhenReady(true);
+        updateTicker();
+        final JSObject o = base(to, "chained");
+        o.put("from", endedId);
+        notifyListeners("audio", o);
+        return true;
+    }
+
     private ExoPlayer player(final int id) {
         ExoPlayer p = players[id];
         if (p != null) return p;
@@ -160,8 +188,9 @@ public class BlutheistAudio extends Plugin {
                         if (pl.getPlayWhenReady()) emit(id, "playing");
                     } else if (state == Player.STATE_ENDED) {
                         wantPlay[id] = false;
+                        final boolean chained = tryChain(id);
                         emit(id, "ended");
-                        nudgeEnded(id, gen[id], 1);
+                        if (!chained) nudgeEnded(id, gen[id], 1);
                         updateTicker();
                     }
                 }
@@ -449,6 +478,7 @@ public class BlutheistAudio extends Plugin {
             call.reject("no url");
             return;
         }
+        chainId = -1; // any ordinary load changes what is playing or about to: the prepared next song is stale
         main.post(() -> {
             cancelGlide(id);
             final ExoPlayer p = player(id);
@@ -462,10 +492,68 @@ public class BlutheistAudio extends Plugin {
         });
     }
 
+    /** Prepares the next song on the standby deck (paused) and remembers it as the one to start when the main deck ends. */
+    @PluginMethod
+    public void chainNext(final PluginCall call) {
+        final int id = deck(call);
+        final String url = call.getString("url");
+        final int g = call.getInt("gen", 0) == null ? 0 : call.getInt("gen", 0);
+        final Double vol = call.getDouble("vol", 1.0);
+        if (url == null || url.isEmpty() || id == mainDeck) {
+            call.reject("no chain");
+            return;
+        }
+        gen[id] = g;
+        chainId = -1;
+        main.post(() -> {
+            cancelGlide(id);
+            final ExoPlayer p = player(id);
+            wantPlay[id] = false;
+            metaSent[id] = false;
+            p.setPlayWhenReady(false);
+            p.setMediaItem(MediaItem.fromUri(url), 0);
+            p.setVolume(0f);
+            p.prepare();
+            chainGen = g;
+            chainVol = vol == null ? 1f : (float) Math.max(0.0, Math.min(1.0, vol));
+            chainId = id;
+            call.resolve();
+        });
+    }
+
+    /** The prepared next song is no longer wanted (queue changed): drop it, and put a song that already started back. */
+    @PluginMethod
+    public void chainCancel(final PluginCall call) {
+        final int id = deck(call);
+        final boolean started = Boolean.TRUE.equals(call.getBoolean("started", false));
+        // the main deck is only stopped here when it is a follow-on song that started by itself and is not wanted
+        if (id == mainDeck && !started) {
+            call.resolve();
+            return;
+        }
+        gen[id] = call.getInt("gen", 0) == null ? 0 : call.getInt("gen", 0);
+        main.post(() -> {
+            if (chainId == id) chainId = -1;
+            cancelGlide(id);
+            final ExoPlayer p = players[id];
+            wantPlay[id] = false;
+            metaSent[id] = false;
+            if (p != null) {
+                p.setPlayWhenReady(false);
+                p.stop();
+                p.clearMediaItems();
+            }
+            if (mainDeck == id) mainDeck = id == 0 ? 1 : 0;
+            abandonFocusIfIdle();
+            call.resolve();
+        });
+    }
+
     @PluginMethod
     public void clear(final PluginCall call) {
         final int id = deck(call);
         gen[id] = call.getInt("gen", 0) == null ? 0 : call.getInt("gen", 0);
+        chainId = -1;
         main.post(() -> {
             cancelGlide(id);
             final ExoPlayer p = players[id];

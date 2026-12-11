@@ -41,7 +41,7 @@ export function PlaylistThumb({ covers, size = 40, round = 6 }: { covers: string
     );
   }
   return (
-    <span aria-hidden className="art-hairline" style={{ display: "block", width: size, height: size, borderRadius: round, overflow: "hidden", flex: size === "100%" ? undefined : "none", background: "#111" }}>
+    <span aria-hidden className="art-hairline" style={{ display: "block", width: size, height: size, borderRadius: round, overflow: "hidden", flex: size === "100%" ? undefined : "none", background: "rgb(var(--panel))" }}>
       {body}
     </span>
   );

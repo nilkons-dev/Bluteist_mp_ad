@@ -9,6 +9,7 @@
  */
 import { SmoothImg } from "../components/primitives";
 import { PullToRefresh } from "./PullToRefresh";
+import { OfflineBar } from "./OfflineBar";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Heart, HardDrive, Home, Library as LibraryIcon, Menu as MenuIcon, MoreHorizontal, Pause, Play, Search, SkipBack, SkipForward, X } from "lucide-react";
 import { TopBar } from "../components/TopBar";
@@ -29,6 +30,7 @@ import { upgradeArtwork } from "../lib/artwork";
 import { fmtTime, shortTitle } from "../lib/format";
 import { trackMenuItems } from "../lib/trackActions";
 import { useMobileUI } from "./mobileUi";
+import { installTabMemory, switchTab, useTab, type Tab } from "./tabMemory";
 
 /** True while the on-screen keyboard is up (the viewport lost a big slice of its height). */
 function useKeyboardOpen(): boolean {
@@ -141,8 +143,9 @@ function MiniPlayer() {
             const dy = t.clientY - s0.y;
             // Pulled down far enough: the player slides away (playback goes on; the notification keeps its controls).
             if (dy > 64 && dy > Math.abs(dx)) {
-              // Put away = stop: the song pauses as the player slides under the bar, and a tap on play brings it back.
-              usePlayer.getState().setPlaying(false);
+              // Putting the bar away only hides it: the song keeps playing (the notification and lock screen keep their
+              // controls) and the bar comes back with the next song or the next press of play. It used to pause here,
+              // which read as the song stopping by itself after a pull-down.
               setLeaving(true);
               window.setTimeout(() => {
                 setPull(0);
@@ -238,43 +241,32 @@ function MiniPlayer() {
 }
 
 function BottomNav() {
-  const view = useUI((s) => s.view.name);
+  const viewName = useUI((s) => s.view.name);
   const lyricsCenter = useUI((s) => s.lyricsCenter);
   const navigate = useUI((s) => s.navigate);
   const drawerOpen = useMobileUI((s) => s.drawerOpen);
   const setDrawer = useMobileUI((s) => s.setDrawer);
-  const goHome = (): void => {
-    useUI.setState({ lyricsCenter: false });
-    navigate({ name: "home" });
-  };
+  const tab = useTab((s) => s.tab);
   const item = (id: string, label: string, icon: ReactNode, active: boolean, onClick: () => void) => (
     <button key={id} className={`m-tab m-tap${active ? " is-on" : ""}`} aria-current={active ? "page" : undefined} onClick={onClick}>
       <span className="m-tab-ico">{icon}</span>
       <span className="m-tab-label">{label}</span>
     </button>
   );
-  // Opened with no connection: straight to the music on the phone (online, the app opens on Home as usual).
   useEffect(() => {
+    installTabMemory();
+    // Opened with no connection: straight to the music on the phone (online, the app opens on Home as usual).
     if (!navigator.onLine && useUI.getState().view.name === "home") navigate({ name: "local" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const onPage = (names: string[]): boolean => !drawerOpen && !lyricsCenter && names.includes(view);
+  // The highlighted tab is the one you are in, wherever inside it you are (an album opened from Home is still Home).
+  const onTab = (id: Tab): boolean => !drawerOpen && !lyricsCenter && tab === id && viewName !== "settings";
   return (
     <nav className="m-nav" aria-label="Main">
-      {item("home", "Home", <Home className="h-[22px] w-[22px]" />, onPage(["home"]), goHome)}
-      {item("local", "Local", <HardDrive className="h-[22px] w-[22px]" />, onPage(["local"]), () => {
-        useUI.setState({ lyricsCenter: false });
-        navigate({ name: "local" });
-      })}
-      {item("search", "Search", <Search className="h-[22px] w-[22px]" />, onPage(["search"]), () => {
-        useUI.setState({ lyricsCenter: false });
-        // Just the page: Recent searches stay on the page until the field itself is tapped.
-        navigate({ name: "search" });
-      })}
-      {item("library", "Library", <LibraryIcon className="h-[22px] w-[22px]" />, onPage(["library", "playlists", "playlist", "liked", "folder", "downloads"]), () => {
-        useUI.setState({ lyricsCenter: false });
-        navigate({ name: "library" });
-      })}
+      {item("home", "Home", <Home className="h-[22px] w-[22px]" />, onTab("home"), () => switchTab("home"))}
+      {item("local", "Local", <HardDrive className="h-[22px] w-[22px]" />, onTab("local"), () => switchTab("local"))}
+      {item("search", "Search", <Search className="h-[22px] w-[22px]" />, onTab("search"), () => switchTab("search"))}
+      {item("library", "Library", <LibraryIcon className="h-[22px] w-[22px]" />, onTab("library"), () => switchTab("library"))}
       {item("menu", "Menu", <MenuIcon className="h-[22px] w-[22px]" />, drawerOpen, () => setDrawer(!drawerOpen))}
     </nav>
   );
@@ -303,6 +295,7 @@ function Drawer() {
     if (p) {
       p.style.transition = "";
       p.style.transform = "";
+      p.style.willChange = "";
     }
     if (sc) {
       sc.style.transition = "";
@@ -330,6 +323,7 @@ function Drawer() {
       const sc = scrim.current;
       if (p) {
         p.style.transition = "none";
+        p.style.willChange = "transform";
         p.style.transform = `translate3d(${d.dx}px,0,0)`;
       }
       if (sc) {
@@ -438,6 +432,7 @@ export function MobileShell({ children, shellRef }: { children: ReactNode; shell
       <FloatingWindows />
       <PlaylistPicker />
       <ContextMenu />
+      <OfflineBar />
       <Toasts />
     </div>
   );

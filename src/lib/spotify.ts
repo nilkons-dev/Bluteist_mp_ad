@@ -23,22 +23,56 @@ interface SpotifyState {
   disconnect(): Promise<void>;
 }
 
+/**
+ * The last good answer is kept on the phone, so the menu shows the account's playlists the moment the app opens instead of
+ * waiting for the local backend to start and Spotify to answer. The live read replaces it as soon as it arrives.
+ */
+const CACHE_KEY = "blutheist.spotifyCache.v1";
+interface SpotifyCache {
+  status: SpotifyStatus;
+  playlists: SpotifyPlaylistInfo[];
+}
+function readCache(): SpotifyCache | null {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const c = JSON.parse(raw) as SpotifyCache;
+    return c?.status?.connected && Array.isArray(c.playlists) ? c : null;
+  } catch {
+    return null;
+  }
+}
+function writeCache(status: SpotifyStatus, playlists: SpotifyPlaylistInfo[]): void {
+  try {
+    if (status.connected && !status.problem && playlists.length) localStorage.setItem(CACHE_KEY, JSON.stringify({ status, playlists }));
+    else if (!status.connected) localStorage.removeItem(CACHE_KEY);
+  } catch {
+    /* storage unavailable: the live read still works */
+  }
+}
+const cached = readCache();
+
 export const useSpotify = create<SpotifyState>((set, get) => ({
-  status: { connected: false },
-  playlists: [],
+  status: cached?.status ?? { connected: false },
+  playlists: cached?.playlists ?? [],
   connecting: false,
   refresh: async () => {
     if (!hasBridge()) return;
     const bridge = requireBridge();
     const status = await bridge.spotifyStatus();
     set({ status, ...(status.connected ? {} : { playlists: [] }) });
-    if (!status.connected) return;
+    if (!status.connected) {
+      writeCache(status, []);
+      return;
+    }
     try {
       set({ playlists: await bridge.spotifyPlaylists() });
     } catch {
       // the failure is in the status now ("session has ended", "Spotify changed something")
     }
-    set({ status: await bridge.spotifyStatus() });
+    const after = await bridge.spotifyStatus();
+    set({ status: after });
+    writeCache(after, get().playlists);
   },
   connect: async () => {
     if (get().connecting) return;
@@ -52,6 +86,7 @@ export const useSpotify = create<SpotifyState>((set, get) => ({
   },
   disconnect: async () => {
     set({ status: await requireBridge().spotifyDisconnect(), playlists: [] });
+    writeCache({ connected: false }, []);
   },
 }));
 
@@ -61,19 +96,52 @@ export const useSpotify = create<SpotifyState>((set, get) => ({
  */
 export function watchSpotify(): () => void {
   let last = 0;
+  let stopped = false;
+  let retry = 0;
+  let retryTimer = 0;
+  // The first read can land before the local backend is up (it throws): try again a few times, widening the wait,
+  // instead of leaving the menu without the account's playlists until the next focus or five-minute tick.
+  const read = (): void => {
+    if (stopped) return;
+    last = Date.now();
+    useSpotify
+      .getState()
+      .refresh()
+      .then(() => {
+        retry = 0;
+      })
+      .catch(() => {
+        if (stopped || retry >= 6) return;
+        retry += 1;
+        window.clearTimeout(retryTimer);
+        retryTimer = window.setTimeout(read, Math.min(15_000, 800 * 2 ** retry));
+      });
+  };
   const reread = (): void => {
     if (Date.now() - last < 15_000) return;
-    last = Date.now();
-    void useSpotify.getState().refresh().catch(() => undefined);
+    read();
   };
   const whenConnected = (): void => {
     if (useSpotify.getState().status.connected) reread();
   };
-  reread();
+  const onVisible = (): void => {
+    if (!document.hidden) whenConnected();
+  };
+  const onOnline = (): void => {
+    retry = 0;
+    if (useSpotify.getState().status.connected) read();
+  };
+  read();
   window.addEventListener("focus", whenConnected);
+  window.addEventListener("online", onOnline);
+  document.addEventListener("visibilitychange", onVisible);
   const timer = window.setInterval(whenConnected, 5 * 60_000);
   return () => {
+    stopped = true;
+    window.clearTimeout(retryTimer);
     window.removeEventListener("focus", whenConnected);
+    window.removeEventListener("online", onOnline);
+    document.removeEventListener("visibilitychange", onVisible);
     window.clearInterval(timer);
   };
 }

@@ -5,6 +5,7 @@ import "./lib/platform";
 import "./index.css";
 import "./mobile/mobile.css";
 import { isAndroid } from "./mobile/env";
+import { warmDrum } from "./lib/coverDrum";
 
 /**
  * Entry point: only what the launch animation needs. The app itself (React, every store, the audio engine, all the
@@ -13,6 +14,13 @@ import { isAndroid } from "./mobile/env";
  * even on a weak phone. Without an intro (miniplayer window, reduced motion) the app starts at once.
  */
 endIntro();
+
+// Nobody signed in yet (first run, a reinstall, or signed out): the sign-in wall's covers download while the intro plays.
+try {
+  if (isAndroid && !localStorage.getItem("blutheist.hasSession")) warmDrum();
+} catch {
+  /* no storage: the wall loads them itself */
+}
 
 const startApp = (): void => {
   void import("./boot");

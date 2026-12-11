@@ -169,3 +169,33 @@ html.intro:not(.intro-wait) #intro {
     padding: 14px 9% 8px;
   }
 }
+
+
+/* ---------------------------------------------------------------- light theme
+   A phone in light mode gets a cream stage with a black eye and wordmark (the same show, the colours turned round),
+   so the launch matches the app it opens into. public/theme-boot.js has set data-theme before the first frame.
+   The logo is recoloured by its own fills (no filter on the animated layers); the wordmark pictures are white, so
+   their box is inverted (the box itself is never animated by filter). */
+html[data-theme="light"].intro #intro::before {
+  background: #faf7f0;
+}
+html[data-theme="light"] #intro #ig-body {
+  fill: #111113;
+}
+html[data-theme="light"] #intro #ig-outline,
+html[data-theme="light"] #intro #ig-ripple {
+  stroke: #111113;
+}
+html[data-theme="light"] #intro #ig-eye use {
+  fill: #faf7f0;
+}
+html[data-theme="light"] #intro #ig-pupilG circle {
+  fill: #111113;
+}
+html[data-theme="light"] #intro #ig-pupilG path {
+  fill: #faf7f0;
+}
+html[data-theme="light"] #intro .intro-wmbox {
+  filter: invert(1);
+}
+/* The halo, the flare and the sparkle sit inside the wordmark box, so its inversion already turns them dark. */
