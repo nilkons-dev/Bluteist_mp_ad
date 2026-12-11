@@ -95,7 +95,7 @@
   --mini: 255 253 248;
 }
 /* Surfaces that stay dark in every theme (the full-screen player wears the cover's colours): the dark values again. */
-:root[data-theme="light"] :is(.ob-hero, .rp-hero) {
+:root[data-theme="light"] .rp-hero {
   color-scheme: dark;
   --base: 0 0 0;
   --panel: 28 28 30;
@@ -2091,7 +2091,7 @@ html.noglass .chrome-glass {
   cursor: not-allowed;
 }
 .st-btn.is-primary {
-  color: #000;
+  color: rgb(var(--on-primary));
   background: rgb(var(--ink-hi));
   box-shadow: none;
 }
@@ -3006,7 +3006,7 @@ html.noglass .chrome-glass {
 .ob-way-icon.is-main {
   background: rgb(var(--ink-hi));
   box-shadow: none;
-  color: #000;
+  color: rgb(var(--on-primary));
 }
 .ob-way-text {
   flex: 1;
@@ -3199,7 +3199,7 @@ html.noglass .chrome-glass {
 }
 .ob-btn-primary {
   background: rgb(var(--ink-hi));
-  color: #000;
+  color: rgb(var(--on-primary));
   box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
 }
 .ob-btn-secondary {
@@ -3424,7 +3424,7 @@ html.noglass .chrome-glass {
   border-radius: 12px;
   overflow: hidden;
   background: rgb(var(--panel));
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
+  box-shadow: inset 0 0 0 1px rgb(var(--tw) / 0.1);
   pointer-events: none;
   transform: translate3d(0, 0, 0) scale(1);
   transition:
@@ -3980,8 +3980,8 @@ html.platform-mac .ob-headline {
   height: 72px;
   border-radius: 22px;
   color: rgb(var(--ink-hi) / 0.92);
-  background: radial-gradient(90% 90% at 30% 15%, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0.03) 70%);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14), 0 14px 34px rgb(0 0 0 / 0.35);
+  background: radial-gradient(90% 90% at 30% 15%, rgb(var(--tw) / 0.14), rgb(var(--tw) / 0.03) 70%);
+  box-shadow: inset 0 0 0 1px rgb(var(--tw) / 0.14), 0 14px 34px rgb(0 0 0 / 0.35);
 }
 .xp-section {
   display: flex;
@@ -4819,7 +4819,7 @@ html.reduce-motion .crate-sleeve {
   font-weight: 800;
   line-height: 0.95;
   letter-spacing: -0.04em;
-  background: linear-gradient(180deg, #fff 30%, rgb(255 255 255 / 0.62));
+  background: linear-gradient(180deg, rgb(var(--ink-hi)) 30%, rgb(var(--ink-hi) / 0.62));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -5784,3 +5784,101 @@ html.is-bg *, html.is-bg *::before, html.is-bg *::after { animation-play-state: 
 /* An album's rows show the sleeve only where the track number is hidden (the phone). */
 .tl-cover { display: none; }
 .platform-android .tl-cover { display: block; }
+
+
+/* ---------------------------------------------------------------- sign-in pages, light theme */
+/* The cover wall is drawn on cream: its dimming layer is lighter (the covers stay vivid), and the tiles' empty places are paper. */
+:root[data-theme="light"] .ob-card::before {
+  opacity: 0.06;
+}
+:root[data-theme="light"] .ob-card {
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.06), 0 6px 16px rgb(60 48 20 / 0.14);
+}
+:root[data-theme="light"] .ob-btn-primary {
+  box-shadow: 0 10px 26px rgb(17 17 19 / 0.22);
+}
+
+
+/* ---------------------------------------------------------------- page headers, light theme
+   The words over a header (Local Music, Liked Songs, an album, a playlist, an artist) are black on a light
+   page, never white: the cover wall / cover is washed toward the page colour so black always reads. */
+:root[data-theme="light"] .cover-wall-shade {
+  background: linear-gradient(to top, rgb(var(--surface)) 0%, rgb(var(--surface) / 0.94) 22%, rgb(var(--surface) / 0.7) 56%, rgb(var(--surface) / 0.38) 100%);
+}
+:root[data-theme="light"] .cover-wall {
+  filter: brightness(1.05) saturate(1.05);
+}
+:root[data-theme="light"] .hero-on > .absolute > .absolute {
+  background: linear-gradient(to bottom, rgb(var(--page-bg) / 0.34) 0%, rgb(var(--page-bg) / 0.66) 46%, rgb(var(--page-bg) / 0.94) 76%, rgb(var(--page-bg)) 100%) !important;
+}
+:root[data-theme="light"] :is(.collection-hero-text, .hero-on) {
+  color: rgb(var(--ink-hi));
+}
+:root[data-theme="light"] :is(.collection-hero-text, .hero-on) [class*="text-white"] {
+  color: rgb(var(--ink-hi)) !important;
+  filter: none !important;
+}
+:root[data-theme="light"] :is(.collection-hero-text, .hero-on) :is([class*="text-white/6"], [class*="text-white/7"], [class*="text-white/5"]) {
+  color: rgb(var(--ink-hi) / 0.72) !important;
+}
+:root[data-theme="light"] :is(.collection-hero-text, .hero-on) [class*="drop-shadow"] {
+  filter: none !important;
+}
+:root[data-theme="light"] .collection-hero-text .bg-white\/\[0\.14\] {
+  background: rgb(0 0 0 / 0.1);
+}
+/* Round buttons and pills in a header: a soft dark-on-light chip (they were dark glass with white icons). */
+:root[data-theme="light"] .hero-on [class*="bg-black/45"],
+:root[data-theme="light"] .collection-hero-text [class*="bg-black/45"] {
+  background: rgb(0 0 0 / 0.08);
+  border-color: rgb(0 0 0 / 0.14);
+  color: rgb(var(--ink-hi));
+}
+:root[data-theme="light"] .hero-on [class*="bg-black/45"]:hover,
+:root[data-theme="light"] .collection-hero-text [class*="bg-black/45"]:hover {
+  background: rgb(0 0 0 / 0.14);
+}
+/* The Play pill: black with cream text, the page's primary button. */
+:root[data-theme="light"] .collection-hero-text .bg-white {
+  background: rgb(var(--ink-hi));
+  color: rgb(var(--on-primary));
+}
+
+
+/* ---------------------------------------------------------------- About logo and the Account card, light theme */
+/* The logo and wordmark are white artwork: drawn black on cream. */
+:root[data-theme="light"] :is(.fw-mark, .fw-word, .st-about-mark, .st-about-word) {
+  filter: invert(1);
+}
+/* Account card: a paper card with the covers faint behind the buttons; the words and buttons are solid, never glass. */
+:root[data-theme="light"] .st-id {
+  background: rgb(var(--panel));
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.1), 0 6px 18px rgb(60 48 20 / 0.1);
+}
+:root[data-theme="light"] .st-id-wall {
+  filter: brightness(1.04) saturate(1.05);
+  opacity: 0.5;
+}
+:root[data-theme="light"] .st-id-tile {
+  box-shadow: 0 4px 12px rgb(60 48 20 / 0.2);
+}
+:root[data-theme="light"] .st-id-text {
+  text-shadow: 0 0 12px rgb(255 253 248 / 0.9);
+}
+:root[data-theme="light"] .st-id .st-btn {
+  background: rgb(255 253 248 / 0.96);
+  color: rgb(var(--ink-hi));
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.22), 0 2px 8px rgb(60 48 20 / 0.12);
+}
+@media (hover: hover) {
+  :root[data-theme="light"] .st-id .st-btn:hover:not(:disabled) {
+    background: #fff;
+  }
+}
+:root[data-theme="light"] .st-id .st-badge {
+  background: rgb(0 0 0 / 0.1);
+  color: rgb(var(--ink-hi));
+}
+:root[data-theme="light"] .st-id-user {
+  color: rgb(var(--ink-hi) / 0.78);
+}

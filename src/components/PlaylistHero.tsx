@@ -29,7 +29,7 @@ export function PlaylistHero({
   children: ReactNode;
 }) {
   return (
-    <div className="relative -mx-10 overflow-hidden">
+    <div className="hero-on relative -mx-10 overflow-hidden">
       <div className="absolute inset-0">
         {thumb ? (
           <img src={upgradeArtwork(thumb, 1200)} alt="" className="w-full h-full object-cover" />

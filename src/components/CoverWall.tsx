@@ -14,7 +14,7 @@
  * (the blur behind the words, the glare) are dropped for good so the wall itself stays smooth.
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
-import { DRUM, type DrumCover } from "../lib/coverDrum";
+import { DRUM, drumArt, type DrumCover } from "../lib/coverDrum";
 
 /** Rows, top to bottom: each ring of covers once, then two of them again, turned round, so the wall is tall enough. */
 const ROWS: ReadonlyArray<{ cover: ReadonlyArray<DrumCover>; dir: 1 | -1; secs: number }> = [
@@ -83,11 +83,12 @@ const Rows = memo(function Rows({ h }: { h: Handlers }) {
                   {/* Fades in once it's here; one that won't load leaves its place dark. */}
                   <img
                     className="ob-tile-art"
-                    src={c.art}
+                    src={drumArt(c.art)}
                     alt=""
                     draggable={false}
                     decoding="async"
                     loading={copy === 0 ? "eager" : "lazy"}
+                    {...(copy === 0 ? { fetchPriority: "high" as const } : {})}
                     onLoad={(e) => e.currentTarget.classList.add("is-in")}
                     onError={(e) => {
                       e.currentTarget.style.visibility = "hidden";
@@ -307,7 +308,7 @@ export function CoverWall({ turn, busy }: { turn: number; busy: boolean }) {
   // so the fade never waits on it (a late decode is a hitch in the middle of the fade).
   const [glow, setGlow] = useState({ a: "", b: "", on: "a" as "a" | "b" });
   useEffect(() => {
-    const src = shown.art;
+    const src = drumArt(shown.art);
     let dead = false;
     const swap = (): void => {
       if (dead) return;
@@ -327,7 +328,7 @@ export function CoverWall({ turn, busy }: { turn: number; busy: boolean }) {
   }, [shown.art]);
   // The ways in on the left light up with the same cover (index.css, .ob-way).
   useEffect(() => {
-    wallRef.current?.closest<HTMLElement>(".ob-root")?.style.setProperty("--ob-cover", `url(${JSON.stringify(shown.art)})`);
+    wallRef.current?.closest<HTMLElement>(".ob-root")?.style.setProperty("--ob-cover", `url(${JSON.stringify(drumArt(shown.art))})`);
   }, [shown.art]);
 
   return (

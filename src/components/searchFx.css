@@ -74,3 +74,9 @@
 @keyframes sx-cspin{from{transform:rotate(45deg)}to{transform:rotate(765deg)}}
 .reduce-motion .sx-home *,.reduce-motion .sx-home::after,.reduce-motion .sx-compass .needle{animation:none!important;transition:none!important}
 @media (prefers-reduced-motion:reduce){.sx-home *,.sx-home::after,.sx-compass .needle{animation:none!important;transition:none!important}}
+
+/* Light theme: the aquarium is drawn in white, so it is turned black on cream; the field gets a faint ground of its own. */
+:root[data-theme="light"] .sx-aqua{filter:invert(1)}
+:root[data-theme="light"] .sx-field{background:linear-gradient(180deg,rgb(var(--tw) / .05),rgb(var(--tw) / 0) 94%)}
+:root[data-theme="light"] .sx-field:focus-within{background:linear-gradient(180deg,rgb(var(--tw) / .08),rgb(var(--tw) / 0) 94%)}
+:root[data-theme="light"] .sx-vline{background:rgb(var(--tw) / .22)}

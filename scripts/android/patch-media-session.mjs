@@ -52,8 +52,31 @@ function patchCallback(rootDir) {
   return true;
 }
 
+/**
+ * The notification's Play and Pause buttons did nothing. The plugin builds their PendingIntent from the OR of two
+ * actions (PLAY_PAUSE | PLAY, PLAY_PAUSE | PAUSE); MediaButtonReceiver turns an action into a key code by comparing it
+ * to ONE action, so the OR matches none, the key code is "unknown" and the tap is dropped. The other buttons (next,
+ * previous, ...) use a single action, which is why only play/pause were dead. Each button now asks for exactly one.
+ */
+function patchNotificationButtons(rootDir) {
+  const file = join(rootDir, "node_modules", "@jofr", "capacitor-media-session", "android", "src", "main", "java", "io", "github", "jofr", "capacitor", "mediasessionplugin", "MediaSessionService.java");
+  if (!existsSync(file)) return false;
+  let s = readFileSync(file, "utf8");
+  const play = "MediaButtonReceiver.buildMediaButtonPendingIntent(this, (PlaybackStateCompat.ACTION_PLAY_PAUSE | PlaybackStateCompat.ACTION_PLAY))";
+  const pause = "MediaButtonReceiver.buildMediaButtonPendingIntent(this, (PlaybackStateCompat.ACTION_PLAY_PAUSE | PlaybackStateCompat.ACTION_PAUSE))";
+  if (!s.includes(play) && !s.includes(pause)) {
+    if (s.includes("buildMediaButtonPendingIntent(this, PlaybackStateCompat.ACTION_PLAY)")) return true; // already patched
+    throw new Error("[patch-media-session] expected play/pause button code not found; the plugin version changed - update this patch");
+  }
+  s = s.replace(play, "MediaButtonReceiver.buildMediaButtonPendingIntent(this, PlaybackStateCompat.ACTION_PLAY)");
+  s = s.replace(pause, "MediaButtonReceiver.buildMediaButtonPendingIntent(this, PlaybackStateCompat.ACTION_PAUSE)");
+  writeFileSync(file, s);
+  console.log("[patch-media-session] notification play/pause buttons send a real key code");
+  return true;
+}
 export function patchMediaSession(rootDir = root) {
   patchCallback(rootDir);
+  patchNotificationButtons(rootDir);
   const file = join(rootDir, "node_modules", "@jofr", "capacitor-media-session", "android", "src", "main", "java", "io", "github", "jofr", "capacitor", "mediasessionplugin", "MediaSessionPlugin.java");
   if (!existsSync(file)) {
     console.warn("[patch-media-session] plugin source not found; skipped");

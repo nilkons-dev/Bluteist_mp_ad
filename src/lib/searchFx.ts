@@ -28,8 +28,8 @@ export function mountSearchFx(refs: SearchFxRefs): () => void {
   const root = document.documentElement;
   const mq = matchMedia("(prefers-reduced-motion: reduce)");
   let reduce = mq.matches || root.classList.contains("reduce-motion");
-  const mo = new MutationObserver(() => { reduce = mq.matches || root.classList.contains("reduce-motion"); });
-  mo.observe(root, { attributes: true, attributeFilter: ["class"] });
+  const mo = new MutationObserver(() => { reduce = mq.matches || root.classList.contains("reduce-motion"); kick(); });
+  mo.observe(root, { attributes: true, attributeFilter: ["class", "data-theme"] });
   let dead = false;
   const offs = [];
   const on = (t, ev, fn, o) => { t.addEventListener(ev, fn, o); offs.push(() => t.removeEventListener(ev, fn, o)); };
@@ -68,9 +68,11 @@ const soft=y=>y<0?-30*Math.tanh(-y/30):7*Math.tanh(y/7);
 function draw(){
   ctx.clearRect(0,0,W,H);
   const f=focusAmt, sx=(W-2*R)/(N-1), L=.5, Rt=W-.5, T=.5, B=base, r=R-.5;
-  ctx.strokeStyle=`rgba(255,255,255,${.58+.2*f})`;ctx.lineWidth=1.4+.2*f;   // same soft white as the home ring
+  // The outline and the string: soft white on dark, solid black on a light page (so the wave is easy to see).
+  const lightPage=document.documentElement.dataset.theme==="light";
+  ctx.strokeStyle=lightPage?`rgba(17,17,19,${.8+.2*f})`:`rgba(255,255,255,${.58+.2*f})`;ctx.lineWidth=lightPage?1.5+.3*f:1.4+.2*f;
   ctx.lineJoin="round";ctx.lineCap="round";
-  ctx.shadowColor="rgba(255,255,255,.35)";ctx.shadowBlur=7*f;
+  ctx.shadowColor=lightPage?"rgba(17,17,19,.28)":"rgba(255,255,255,.35)";ctx.shadowBlur=7*f;
 
   // static outline: all four rounded corners, open along the bottom where the string lives
   const outline=new Path2D();
