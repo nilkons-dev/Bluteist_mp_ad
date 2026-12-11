@@ -521,6 +521,28 @@ public class BlutheistAudio extends Plugin {
         });
     }
 
+    /**
+     * Next was pressed and the following song is already prepared on the other deck: swap to it at once. The song that
+     * was playing is silenced and its events are muted (its generation is invalidated) so the page does not take its
+     * pause for the listener pausing; the page then retires that deck.
+     */
+    @PluginMethod
+    public void chainStart(final PluginCall call) {
+        main.post(() -> {
+            final int from = mainDeck;
+            if (tryChain(from)) {
+                gen[from] = -1;
+                cancelGlide(from);
+                wantPlay[from] = false;
+                final ExoPlayer old = players[from];
+                if (old != null) old.setPlayWhenReady(false);
+                call.resolve();
+            } else {
+                call.reject("no chain");
+            }
+        });
+    }
+
     /** The prepared next song is no longer wanted (queue changed): drop it, and put a song that already started back. */
     @PluginMethod
     public void chainCancel(final PluginCall call) {

@@ -27,6 +27,7 @@ import { usePlayer, shownTrack } from "../stores/player";
 import { useUI } from "../stores/ui";
 import { useLibrary } from "../stores/library";
 import { upgradeArtwork } from "../lib/artwork";
+import { prewarmCover } from "../lib/palette";
 import { fmtTime, shortTitle } from "../lib/format";
 import { trackMenuItems } from "../lib/trackActions";
 import { useMobileUI } from "./mobileUi";
@@ -141,11 +142,10 @@ function MiniPlayer() {
             }
             const dx = t.clientX - s0.x;
             const dy = t.clientY - s0.y;
-            // Pulled down far enough: the player slides away (playback goes on; the notification keeps its controls).
+            // Pulled down far enough: the bar is put away, and putting it away stops the song (the bar slides off, the
+            // song pauses, and a press of play brings the bar back).
             if (dy > 64 && dy > Math.abs(dx)) {
-              // Putting the bar away only hides it: the song keeps playing (the notification and lock screen keep their
-              // controls) and the bar comes back with the next song or the next press of play. It used to pause here,
-              // which read as the song stopping by itself after a pull-down.
+              usePlayer.getState().setPlaying(false);
               setLeaving(true);
               window.setTimeout(() => {
                 setPull(0);
@@ -408,6 +408,32 @@ function QueueSheet() {
 /** The search field belongs on Home, Search and Explore; other pages get a plain header. */
 const SEARCH_VIEWS = new Set(["home", "search", "explore"]);
 
+/**
+ * The next songs' covers are fetched, decoded and colour-sampled ahead of time, whether or not the player is open, so a
+ * skip lands on a picture and a tint that are already there (the full-size cover the player shows, and its palette).
+ */
+function useWarmUpcomingCovers(): void {
+  const a = usePlayer((s) => s.queue[s.index + 1]?.thumb);
+  const b = usePlayer((s) => s.queue[s.index + 2]?.thumb);
+  const c = usePlayer((s) => s.queue[s.index - 1]?.thumb);
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      for (const u of [a, b, c]) {
+        if (!u) continue;
+        prewarmCover(u);
+        try {
+          const img = new Image();
+          img.decoding = "async";
+          img.src = upgradeArtwork(u, 800);
+        } catch {
+          /* a failed warm-up costs nothing */
+        }
+      }
+    }, 350);
+    return () => window.clearTimeout(t);
+  }, [a, b, c]);
+}
+
 export function MobileShell({ children, shellRef }: { children: ReactNode; shellRef: RefObject<HTMLDivElement> }) {
   const keyboard = useKeyboardOpen();
   const showSearch = useUI((s) => SEARCH_VIEWS.has(s.view.name));
@@ -416,6 +442,7 @@ export function MobileShell({ children, shellRef }: { children: ReactNode; shell
     const t = shownTrack(s);
     return !!t && t.id !== miniHiddenFor;
   });
+  useWarmUpcomingCovers();
   return (
     <div ref={shellRef} className={`m-shell ambient-root text-ink select-none${keyboard ? " kb-open" : ""}${hasTrack ? " has-mini" : ""}${showSearch ? " m-has-search" : ""}`}>
       <TopBar />

@@ -23,6 +23,7 @@ interface AudioPlugin {
   setSpeed(o: { rate: number }): Promise<void>;
   setMain(o: { id: number }): Promise<void>;
   chainNext(o: { id: number; url: string; gen: number; vol: number }): Promise<void>;
+  chainStart(): Promise<void>;
   chainCancel(o: { id: number; gen: number; started?: boolean }): Promise<void>;
   eqSet(o: { enabled: boolean; gains: number[]; freqs: number[] }): Promise<{ bands: number }>;
   addListener(name: "audio", fn: (e: NativeEvent) => void): Promise<PluginListenerHandle>;
@@ -207,6 +208,11 @@ export class NativeDeck extends EventTarget {
       this._src = "";
       this.resetState();
     });
+  }
+
+  /** Starts the prepared follow-on song right now (Next pressed). Rejects when nothing valid is prepared. */
+  chainStartNow(): Promise<void> {
+    return Plugin.chainStart();
   }
 
   /** Forgets a prepared (or already started) follow-on song and stops it. */

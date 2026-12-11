@@ -43,6 +43,16 @@ function scrollNow(): number {
   }
 }
 
+/**
+ * What a tab remembers: only an album or a playlist that is open in it. Settings, Encore, the account page and the like
+ * are not "places" worth coming back to: tapping the tab afterwards opens the tab's own first page.
+ */
+const REMEMBERED = new Set(["album", "playlist", "ytplaylist", "folder", "spotify"]);
+function remember(tab: Tab, view: View, past: NavEntry[]): void {
+  if (REMEMBERED.has(view.name) && view.param !== undefined) saved[tab] = { view, past, scroll: scrollNow() };
+  else delete saved[tab];
+}
+
 let switching = false;
 
 /** The bottom bar's tap. */
@@ -56,7 +66,7 @@ export function switchTab(tab: Tab): void {
     if (ui.view.name !== ROOT[tab].name || ui.view.param !== undefined) ui.navigate(ROOT[tab]);
     return;
   }
-  saved[current] = { view: ui.view, past: ui.navPast, scroll: scrollNow() };
+  remember(current, ui.view, ui.navPast);
   const back = saved[tab];
   switching = true;
   useTab.setState({ tab });
@@ -92,7 +102,7 @@ export function installTabMemory(): void {
     if (!landed || landed === current || s.view.param !== undefined) return;
     // Landed on another tab's first page by some other route: that tab is now the current one, and what it
     // remembered is out of date. The tab we left keeps the place it was left at.
-    saved[current] = { view: prev.view, past: prev.navPast, scroll: scrollNow() };
+    remember(current, prev.view, prev.navPast);
     delete saved[landed];
     useTab.setState({ tab: landed });
   });

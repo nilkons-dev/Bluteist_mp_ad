@@ -2364,3 +2364,91 @@ html.perf-low .mp-collapse {
   background: rgb(var(--panel));
   box-shadow: var(--lt-edge), var(--lt-shadow-3);
 }
+
+
+/* ---------------------------------------------------------------- buttons that sit ON cover art (every theme)
+   The play button and the ⋯ were black glass with an icon that followed the theme: invisible on a light cover and, in the
+   light theme, dark icon on dark glass. A cover's colours are unknown, so these are solid: a near-white disc, a dark icon,
+   a thin ring and a soft shadow. They read on any picture, in either theme. */
+.platform-android .m-card-more,
+.platform-android .m-player-corner,
+.platform-android .play-overlay {
+  color: #141416;
+  background: rgb(255 255 255 / 0.94);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.1), 0 3px 10px rgb(0 0 0 / 0.38);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.platform-android .m-card-more:active,
+.platform-android .m-player-corner:active {
+  background: #fff;
+  transform: scale(0.94);
+}
+.platform-android .m-card-more svg,
+.platform-android .m-player-corner svg,
+.platform-android .play-overlay svg {
+  color: #141416;
+  stroke-width: 2.4;
+}
+.platform-android .play-overlay svg {
+  fill: #141416;
+}
+.platform-android .m-card-more {
+  width: 32px;
+  height: 32px;
+}
+
+/* A quick-pick that is playing: its cover is dimmed a little and the bars on it are white (they followed the theme, so in
+   the light theme they were black on a black veil and the whole cover looked black). */
+.platform-android .m-qp-eq {
+  background: rgb(0 0 0 / 0.36);
+}
+.platform-android .m-qp-eq .eq-bar,
+.platform-android .m-qp-eq svg,
+.platform-android .m-qp-eq [class*="bg-"] {
+  background-color: #fff;
+  color: #fff;
+  fill: #fff;
+}
+
+/* The cover placeholder (a clef on a sleeve) was almost the colour of the page in the light theme, so the box melted into the
+   background. A darker sleeve, an inner ring, and a shadow round the box give it an edge. */
+:root[data-theme="light"] .cover-ph {
+  background: linear-gradient(160deg, #f1ecdf 0%, #d9d1bf 100%);
+  box-shadow: inset 0 0 0 1px rgb(58 44 18 / 0.14), inset 0 1px 0 rgb(255 255 255 / 0.6);
+}
+:root[data-theme="light"] .cover-ph-note {
+  color: #6f6a5f;
+}
+:root[data-theme="light"] .art-hairline:has(> .cover-ph),
+:root[data-theme="light"] .cover-fallback:has(> .cover-ph) {
+  box-shadow: 0 1px 2px rgb(58 44 18 / 0.14), 0 4px 12px -2px rgb(58 44 18 / 0.22);
+}
+
+/* Encore: the cards are dark panels (a coloured glow on near-black), but their words took the light theme's dark ink and
+   vanished. Like the hero above them they are dark islands in every theme: the dark theme's values again, plus a lift. */
+:root[data-theme="light"] .rp-card,
+:root[data-theme="light"] .rp-counts,
+:root[data-theme="light"] .rp-days,
+:root[data-theme="light"] .rp-share-preview {
+  color-scheme: dark;
+  --base: 0 0 0;
+  --panel: 28 28 30;
+  --elevated: 44 44 46;
+  --primary: 255 255 255;
+  --on-primary: 0 0 0;
+  --ink-hi: 255 255 255;
+  --ink: 255 255 255;
+  --ink-dim: 142 142 147;
+  --ink-faint: 255 255 255;
+  --ink-ghost: 255 255 255;
+  --hairline: 255 255 255;
+  --tw: 255 255 255;
+  color: #fff;
+}
+:root[data-theme="light"] .rp-hero,
+:root[data-theme="light"] .rp-card,
+:root[data-theme="light"] .rp-counts,
+:root[data-theme="light"] .rp-days {
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07), 0 2px 4px rgb(58 44 18 / 0.14), 0 14px 30px -10px rgb(58 44 18 / 0.45);
+}

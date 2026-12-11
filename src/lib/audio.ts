@@ -859,7 +859,7 @@ const blendEdges = (): boolean => {
  */
 let chainFor: { fromId: string; toId: string } | null = null;
 let chainBusy = false;
-const CHAIN_LEAD_S = 40;
+const CHAIN_AFTER_S = 1.2;
 const CHAIN_LEAD_BLEND_S = 9;
 
 function chainDeck(): NativeDeck {
@@ -894,8 +894,11 @@ function armChain(): void {
   const dur = Number.isFinite(a.duration) ? a.duration : 0;
   if (!dur) return;
   const remaining = dur - a.currentTime;
-  const lead = fadeMsForNext() >= 500 ? CHAIN_LEAD_BLEND_S : CHAIN_LEAD_S;
-  if (remaining > lead || remaining <= 0.4) return;
+  // With a blend planned the standby deck belongs to it, so only prepare in the last seconds (a fallback). Otherwise
+  // prepare early: the next song is then already buffered, so Next starts it at once and the end of this one needs no page.
+  const blend = fadeMsForNext() >= 500;
+  if (remaining <= 0.4) return;
+  if (blend ? remaining > CHAIN_LEAD_BLEND_S : a.currentTime < CHAIN_AFTER_S) return;
   chainBusy = true;
   const token = transitionToken;
   void (async () => {
@@ -917,6 +920,34 @@ function armChain(): void {
       chainBusy = false;
     }
   })();
+}
+
+/** Next (or a tap on the next song) while that song is prepared natively: no load, no network wait. */
+async function adoptChain(to: Track, index: number): Promise<void> {
+  const link = chainFor;
+  chainFor = null;
+  const deck = chainDeck();
+  stopPpRamp();
+  flushAccum("stop");
+  try {
+    await deck.chainStartNow();
+  } catch {
+    // Nothing valid was prepared (it was cleared natively): load it the ordinary way.
+    deck.dropChain();
+    const st = usePlayer.getState();
+    if (st.queue[st.index]?.id === to.id) void loadTrack(to, st.playing);
+    return;
+  }
+  const st = usePlayer.getState();
+  if (st.index !== index || st.queue[index]?.id !== to.id || fade || settling) {
+    // The listener moved on again while the swap was in flight: that newer choice is loading itself; stop this one.
+    deck.chained = true;
+    deck.dropChain();
+    return;
+  }
+  fade = { fromId: link?.fromId ?? loadedId ?? to.id, toId: to.id, to, startTs: performance.now() - 2, durMs: 1, pausedAt: null };
+  completeTransition("blend-complete", index);
+  deck.chained = false;
 }
 
 function maybeArmTransition(): void {
@@ -1470,6 +1501,11 @@ export function initAudioEngine(): void {
       // the top. Promote it instead: it becomes active once, where it is.
       if (fade && cur && cur.id === fade.toId) {
         completeTransition("outgoing-ended", state.index);
+        return;
+      }
+      // Next was pressed and that song is already prepared in the native player: swap to it at once.
+      if (nativeMode && cur && state.playing && !fade && !armed && !settling && chainFor?.toId === cur.id) {
+        void adoptChain(cur, state.index);
         return;
       }
       // Anything else is the user (or a settings/queue change) steering to a
