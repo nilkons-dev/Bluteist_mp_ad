@@ -86,8 +86,44 @@ const childPath = (parent: string, name: string): string => {
 /** The route param of the files opened with Blutheist (Open with, a double-click, a drop on the window). */
 const OPENED = "opened";
 
+/*
+ * The last library the music engine reported, kept on the page. The engine is a separate process the phone has to
+ * start, so on a cold start the list used to be blank (or "Scanning…") until it answered. Now the songs show at once
+ * and the engine's answer, a moment later, only refreshes them.
+ */
+const LIB_CACHE = "blutheist.localLibCache";
+function readLibCache(): LibState | null {
+  if (!isAndroid) return null;
+  try {
+    const raw = localStorage.getItem(LIB_CACHE);
+    if (!raw) return null;
+    const o = JSON.parse(raw) as LibState;
+    return o && Array.isArray(o.tracks) && Array.isArray(o.folders) ? o : null;
+  } catch {
+    return null;
+  }
+}
+function writeLibCache(l: LibState): void {
+  if (!isAndroid) return;
+  try {
+    const json = JSON.stringify(l);
+    if (json.length < 3_500_000) localStorage.setItem(LIB_CACHE, json);
+    else localStorage.removeItem(LIB_CACHE);
+  } catch {
+    /* storage full or unavailable: the list just loads from the engine next time */
+  }
+}
+/** An answer with no folders and no songs while songs are known is the engine failing to read its store, not an empty phone. */
+const looksLost = (cur: LibState | null, next: LibState): boolean =>
+  !!cur && cur.tracks.length > 0 && next.tracks.length === 0 && next.folders.length === 0;
+
 export function LocalMusicView() {
-  const [lib, setLib] = useState<LibState | null>(null);
+  const [lib, setLib] = useState<LibState | null>(readLibCache);
+  const libRef = useRef<LibState | null>(lib);
+  libRef.current = lib;
+  useEffect(() => {
+    if (lib) writeLibCache(lib);
+  }, [lib]);
   const [opened, setOpened] = useState<LocalTrack[]>([]);
   const [missing, setMissing] = useState<Set<string>>(new Set());
   const [scanning, setScanning] = useState(false);
@@ -121,7 +157,7 @@ export function LocalMusicView() {
       window.bytune?.libraryFolderStatuses?.(),
       window.bytune?.openedFiles?.(),
     ]);
-    if (l) setLib(l as LibState);
+    if (l && !looksLost(libRef.current, l as LibState)) setLib(l as LibState);
     if (files) setOpened(files);
     if (statuses) {
       setMissing(new Set((statuses as FolderStatus[]).filter((st) => !st.exists).map((st) => st.path)));
@@ -189,7 +225,7 @@ export function LocalMusicView() {
       // Phone: first look for music anywhere on the device (every folder Android's media index knows), then scan it.
       const bridge = window.bytune as unknown as { scanDevice?: (f: boolean) => Promise<unknown> };
       const res = isAndroid && bridge.scanDevice ? await bridge.scanDevice(settings.filterNonMusicAudio) : await window.bytune.scanLibrary(settings.filterNonMusicAudio);
-      setLib(res as LibState);
+      if (!looksLost(libRef.current, res as LibState)) setLib(res as LibState);
       void refresh();
       if (!quiet) toast("Local library scanned", "success");
     } catch (err) {

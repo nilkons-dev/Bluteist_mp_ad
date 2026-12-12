@@ -4,6 +4,7 @@
  * by its own cover as the pointer passes. Songs dropped on the page are added (App's panel drop);
  * its own songs move within the list instead (useSortable).
  */
+import { useWarmTracks } from "../lib/warm";
 import { useEffect, useRef } from "react";
 import { Download, FileDown, HardDrive, Heart, ListMusic, ListPlus, MoreHorizontal, Play, Shuffle } from "lucide-react";
 import { downloadAll } from "../lib/downloads";
@@ -49,6 +50,8 @@ export function PlaylistView({ playlistId }: { playlistId: string }) {
       if (playlist) useLibrary.getState().moveInPlaylist(playlist.id, from, to);
     },
   });
+
+  useWarmTracks(playlist?.tracks);
 
   if (!playlist) {
     return (

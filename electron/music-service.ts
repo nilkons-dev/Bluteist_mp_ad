@@ -1227,7 +1227,78 @@ export function localGainDb(id: string): number | null {
   return localTrackById(id)?.gainDb ?? null;
 }
 
+/**
+ * Playback resolutions in flight (a song the listener asked for, or one being played). Background warming (below)
+ * waits for these: the song that was tapped always gets the network, the CPU and the first answer from YouTube.
+ */
+let foregroundResolving = 0;
+
 export function resolveStream(
+  videoId: string,
+  refresh = false,
+  maxKbps?: number,
+  mp4Only = false
+): Promise<ResolvedStream> {
+  foregroundResolving += 1;
+  return resolveStreamNow(videoId, refresh, maxKbps, mp4Only).finally(() => {
+    foregroundResolving -= 1;
+  });
+}
+
+const warmQueue: Array<{ id: string; maxKbps?: number }> = [];
+const warmQueued = new Set<string>();
+let warmRunning = 0;
+
+/**
+ * Resolves songs ahead of time, so pressing play on one starts from a ready source instead of waiting for YouTube's
+ * round trip. Songs are taken in the order given ("front" puts a new batch ahead of older ones: the page the person
+ * just opened matters more than the one they left), a few at a time, and never while a song the listener asked for is
+ * still being resolved. Already-resolved songs cost nothing.
+ */
+export function warmStreams(ids: string[], maxKbps?: number, front = false, concurrency = 3): void {
+  const fresh: Array<{ id: string; maxKbps?: number }> = [];
+  for (const id of ids) {
+    if (typeof id !== "string" || !/^[A-Za-z0-9_-]{11}$/.test(id)) continue;
+    const key = `${id}|${maxKbps ?? ""}`;
+    if (warmQueued.has(key)) continue;
+    const hit = resolveCache.get(`${id}|${maxKbps ?? ""}|`);
+    if (hit && Date.now() < hit.expiresAt) continue;
+    warmQueued.add(key);
+    fresh.push({ id, maxKbps });
+  }
+  if (!fresh.length) return;
+  if (front) warmQueue.unshift(...fresh);
+  else warmQueue.push(...fresh);
+  if (warmQueue.length > 120) {
+    for (const dropped of warmQueue.splice(120)) warmQueued.delete(`${dropped.id}|${dropped.maxKbps ?? ""}`);
+  }
+  const limit = Math.max(1, Math.min(6, concurrency));
+  while (warmRunning < limit && warmQueue.length) {
+    warmRunning += 1;
+    void warmLoop().finally(() => {
+      warmRunning -= 1;
+    });
+  }
+}
+
+async function warmLoop(): Promise<void> {
+  for (;;) {
+    const next = warmQueue.shift();
+    if (!next) return;
+    try {
+      // A song being played comes first: wait (up to ~20 s) until no playback resolution is in flight.
+      for (let waited = 0; foregroundResolving > 0 && waited < 20_000; waited += 150) await new Promise<void>((r) => setTimeout(r, 150));
+      await resolveStreamNow(next.id, false, next.maxKbps, false);
+    } catch {
+      /* a song that cannot be resolved now is resolved when it is played */
+    } finally {
+      warmQueued.delete(`${next.id}|${next.maxKbps ?? ""}`);
+    }
+    await new Promise<void>((r) => setTimeout(r, 40)); // a breath between songs for the engine's other work
+  }
+}
+
+function resolveStreamNow(
   videoId: string,
   refresh = false,
   maxKbps?: number,

@@ -433,6 +433,8 @@
         await wait(450); tx = -70; ty = -14;
         await wait(520); tx = 70; ty = 10;
         await wait(520); tx = 0; ty = 0;
+        // The motion is nearly over: the app can start loading underneath now, so it is ready the moment the intro ends.
+        try { window.dispatchEvent(new Event("bytune-intro-late")); } catch (e) {}
         await wait(300);
         await tween(1, 0, 95, setLid, E.out);
         await tween(0, 1, 150, setLid, E.out);

@@ -67,7 +67,7 @@ public class BlutheistAudio extends Plugin {
      * Locks that keep the phone's CPU and Wi-Fi awake for as long as a song is meant to play. The player's own
      * network wake mode only holds while it is actively loading or playing, so the short gap between two songs (or a
      * slow stream with the screen off) let the phone doze, and the queue stalled after a song or two. They are
-     * released three minutes after the music stops, so a paused player costs no battery.
+     * released ten minutes after the music stops, so a paused player costs no battery.
      */
     private PowerManager.WakeLock wake;
     private WifiManager.WifiLock wifi;
@@ -83,7 +83,7 @@ public class BlutheistAudio extends Plugin {
     private void syncLocks() {
         main.removeCallbacks(releaseLocks);
         if (!anyWanted()) {
-            main.postDelayed(releaseLocks, 180000);
+            main.postDelayed(releaseLocks, 600000);
             return;
         }
         try {

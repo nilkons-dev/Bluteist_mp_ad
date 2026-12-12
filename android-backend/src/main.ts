@@ -351,6 +351,13 @@ function registerIpc(): void {
     return proxyUrlFor(id, retry === true, maxKbps);
   });
 
+  // Resolves songs ahead of time (the page that was just opened, the songs after the current one); see warmStreams.
+  handle("music:warm", (ids: unknown, quality?: string, front?: boolean) => {
+    if (!Array.isArray(ids)) return false;
+    music.warmStreams(ids.slice(0, 60) as string[], quality === "low" ? 64 : undefined, front === true, 4);
+    return true;
+  });
+
   /* ---- local library ---- */
   handle("library:get", () => locallib.readLocalLibrary());
   // "Open with Blutheist": the shell copies the tapped audio file into the cache and hands over its path (a

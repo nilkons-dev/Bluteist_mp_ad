@@ -114,18 +114,35 @@ function watchBackend(): void {
     box = null;
   };
 
-  let slowTimer: ReturnType<typeof setTimeout> | null = window.setTimeout(() => {
-    show("Getting things ready…", "The first start unpacks the music engine and can take up to a minute. This only happens once.", false);
-  }, 20_000);
+  // A slow start is a small note at the bottom, not a black wall: the app is already drawn from what it remembers,
+  // so the person can look around while the music engine finishes starting.
+  let note: HTMLDivElement | null = null;
+  const showNote = (): void => {
+    if (note || box) return;
+    note = document.createElement("div");
+    note.textContent = "Starting the music engine…";
+    note.style.cssText =
+      "position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 96px);z-index:2147482000;" +
+      "padding:9px 16px;border-radius:999px;background:rgba(30,30,34,.94);color:#fff;font:600 13px/1.2 system-ui,sans-serif;" +
+      "pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.35)";
+    document.body.appendChild(note);
+  };
+  const hideNote = (): void => {
+    note?.remove();
+    note = null;
+  };
+  let slowTimer: number | null = window.setTimeout(showNote, 4000);
 
   onStatus((s) => {
     if (s.phase === "ready") {
       if (slowTimer) window.clearTimeout(slowTimer);
       slowTimer = null;
+      hideNote();
       hide();
     } else if (s.phase === "failed") {
       if (slowTimer) window.clearTimeout(slowTimer);
       slowTimer = null;
+      hideNote();
       show("The music engine didn't start", s.message ?? failureMessage() ?? "Unknown error", true);
     }
   });
@@ -201,28 +218,9 @@ async function setupPlaybackSupport(): Promise<void> {
   usePlayer.subscribe((s, prev) => {
     if (s.playing && !prev.playing && !asked) {
       asked = true;
-      // Notification controls need the notification permission now; then, once, a prompt to keep the app running in
-      // the background — some phones otherwise end playback the moment the screen turns off.
-      void androidNative.requestNotifications().then(() => {
-        // Asked again every few days until the phone allows it: with battery saving on, Android stops the music a few
-        // songs after the screen turns off. (When it is already allowed, the call is silent and shows nothing.)
-        let done = false;
-        try {
-          const at = Number(localStorage.getItem("blutheist.batteryAskedAt") ?? 0);
-          done = Number.isFinite(at) && at > 0 && Date.now() - at < 3 * 24 * 3600 * 1000;
-        } catch {
-          /* ignore */
-        }
-        if (done) return;
-        window.setTimeout(() => {
-          try {
-            localStorage.setItem("blutheist.batteryAskedAt", String(Date.now()));
-          } catch {
-            /* ignore */
-          }
-          void androidNative.ignoreBatteryOptimizations();
-        }, 6000);
-      });
+      // Notification controls need the notification permission now (Android 13+). The app never asks the phone to
+      // switch battery saving off: it keeps itself running with its own foreground notification and wake locks.
+      void androidNative.requestNotifications();
     }
   });
   const { installMediaControls } = await import("./mediaControls");

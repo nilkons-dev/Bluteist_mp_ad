@@ -56,6 +56,7 @@ import { createMediaKeyTap } from "./media-key-tap";
 import { useSleepTimer } from "./sleepTimer";
 import { isBackground } from "./background";
 import { isAndroid } from "../mobile/env";
+import { warmTracks } from "./warm";
 import { NativeDeck, abandonNativeAudio, nativeAudioAvailable, nativeEqSet, nativeEqUsable, nativeSetMain, type RunwayItem } from "../mobile/nativeAudio";
 import { inRoom, stopHere, useRoom } from "../stores/room";
 import {
@@ -304,6 +305,10 @@ async function fetchLoudness(proxyUrl: string, track: Track): Promise<void> {
  */
 function prefetchLoudness(track: Track | null): void {
   if (!track) return;
+  if (startingSong) {
+    whenSongStarted("loudness", () => prefetchLoudness(track));
+    return;
+  }
   analyse(track); // edges and beats ahead of a blend
   if (track.localPath || track.id.startsWith("local:")) {
     levelLocal(track);
@@ -317,26 +322,40 @@ function prefetchLoudness(track: Track | null): void {
   })().catch(() => undefined);
 }
 
-const prewarmed = new Set<string>();
-let prewarmChain: Promise<void> = Promise.resolve();
-
 /**
- * Resolves the stream of songs the listener is likely to play next (the top of Home), one at a time, so pressing play
- * starts from a warm source instead of waiting for the resolution round trip. Cheap, deduplicated, and never while
- * another song's start is pending.
+ * The song the listener asked for is still starting. Until its first sound everything that is only preparation (the
+ * next song's loudness, the runway, the upcoming covers) waits, so the tapped song gets the network and the processor
+ * to itself; the preparation then runs, step by step, right after.
  */
+let startingSong = false;
+let startingTimer = 0;
+const afterStart = new Map<string, () => void>();
+
+function beginStartingSong(): void {
+  startingSong = true;
+  window.clearTimeout(startingTimer);
+  startingTimer = window.setTimeout(endStartingSong, 6000); // a slow start must not hold the preparation back forever
+}
+
+function endStartingSong(): void {
+  window.clearTimeout(startingTimer);
+  if (!startingSong) return;
+  startingSong = false;
+  const jobs = [...afterStart.values()];
+  afterStart.clear();
+  jobs.forEach((job, i) => window.setTimeout(() => { try { job(); } catch { /* a failed preparation costs nothing */ } }, 120 * i));
+  void syncRunway();
+}
+
+/** Runs `fn` now, or right after the tapped song has started (the latest job per key wins). */
+export function whenSongStarted(key: string, fn: () => void): void {
+  if (!startingSong) fn();
+  else afterStart.set(key, fn);
+}
+
+/** Resolves the streams of songs the listener is likely to play next, in the engine, behind whatever they tap. */
 export function prewarmStreams(tracks: Track[], limit = 4): void {
-  const quality = useSettings.getState().streamingQuality;
-  for (const t of tracks.slice(0, limit)) {
-    if (!t || prewarmed.has(t.id) || t.localPath || t.id.startsWith("local:") || t.episode) continue;
-    prewarmed.add(t.id);
-    prewarmChain = prewarmChain
-      .then(async () => {
-        await new Promise<void>((r) => window.setTimeout(r, 600));
-        await requireBridge().getStreamUrl(t.id, false, quality);
-      })
-      .catch(() => undefined);
-  }
+  whenSongStarted("warm-streams", () => warmTracks(tracks, { limit }));
 }
 
 /** A local file levels by its ReplayGain tag (reference ≈ -18 LUFS), else by a measurement. */
@@ -1014,7 +1033,7 @@ async function runwayUrl(t: Track): Promise<string | null> {
 
 /** Brings the player's runway in line with the queue. Cheap when nothing changed; safe to call often. */
 async function syncRunway(): Promise<void> {
-  if (rwBusy || !nativeMode || !elements) return;
+  if (rwBusy || startingSong || !nativeMode || !elements) return;
   const want = desiredRunway();
   if (!want) {
     if (rwMirror.length) {
@@ -1051,6 +1070,7 @@ async function syncRunway(): Promise<void> {
       return;
     }
     if (r.ok) {
+      warmTracks(want.list, { limit: 6 }); // the engine resolves their sources ahead of time, behind any tapped song
       rwMirror = items.map((i) => i.id);
       rwKey = items.length === want.list.length ? key : "";
       if (items.length < want.list.length) rwRetryAt = performance.now() + 4000;
@@ -1584,6 +1604,20 @@ export function initAudioEngine(): void {
   applySpeed();
   applySink();
 
+  // The connection came back: the songs lined up next are prepared again, and a song that failed for lack of a
+  // connection is loaded again.
+  window.addEventListener("blutheist-reconnected", () => {
+    rwRetryAt = 0;
+    rwKey = "";
+    const st = usePlayer.getState();
+    const cur = st.queue[st.index];
+    if (cur && st.error) {
+      usePlayer.setState({ error: null });
+      void loadTrack(cur, st.playing);
+    }
+    warmTracks(st.queue.slice(st.index, st.index + 6), { limit: 6, front: true });
+    void syncRunway();
+  });
   if (nativeMode) {
     for (let i = 0; i < 2; i++) {
       const d = elements[i] as unknown as NativeDeck;
@@ -1649,6 +1683,7 @@ export function initAudioEngine(): void {
       if (eqCtx?.state === "suspended") void eqCtx.resume();
       if (i !== mainIdx) return;
       usePlayer.getState()._setBuffering(false);
+      endStartingSong();
       consecutiveFailures = 0;
       localMissingToasted = false;
       const cur = usePlayer.getState().queue[usePlayer.getState().index];
@@ -1952,6 +1987,7 @@ async function loadTrack(track: Track | null, autoplay: boolean): Promise<void> 
   if (!elements) return;
   disarmSilenceTail();
   runwayReset(); // a fresh source replaces the player's whole list
+  beginStartingSong();
   // A fresh load is a new playback session: any arming still waiting on a
   // start belongs to the previous track and must not fire.
   transitionToken += 1;

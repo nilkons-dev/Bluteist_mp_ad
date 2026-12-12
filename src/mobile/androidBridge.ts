@@ -306,6 +306,10 @@ export function createAndroidBridge(): BlutheistApi {
     playbackEvent: (event: unknown) => send("playback:event", event),
     statsSummary: (period: string) => inv("stats:summary", period),
     getStreamUrl: (id: string, forceRotate = false, quality?: string) => inv("music:stream", id, forceRotate, quality),
+    /** Asks the engine to resolve these songs ahead of time (fire and forget; the tapped song always goes first). */
+    warmStreams: (ids: string[], quality?: string, front = false): void => {
+      void inv("music:warm", ids, quality, front).catch(() => undefined);
+    },
     localLibrary: () => inv("library:get"),
     /** Finds the music anywhere on the phone (the media index's folders), imports those folders, then scans. */
     scanDevice: async (filterNonMusic = true) => {

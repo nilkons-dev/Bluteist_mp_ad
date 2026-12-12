@@ -19,6 +19,7 @@ import { queueAlbum } from "../lib/album";
 import { usePlayer, useTrackPlayback } from "../stores/player";
 import { useUI } from "../stores/ui";
 import type { Album, Track } from "../types";
+import { useWarmTracks } from "../lib/warm";
 
 interface AlbumData {
   album: Album;
@@ -57,6 +58,8 @@ export function AlbumView({ albumId }: { albumId: string }) {
       cancelled = true;
     };
   }, [albumId, nonce]);
+
+  useWarmTracks(data?.tracks);
 
   if (error) {
     return (

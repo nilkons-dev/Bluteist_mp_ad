@@ -22,7 +22,10 @@ try {
   /* no storage: the wall loads them itself */
 }
 
+let appStarted = false;
 const startApp = (): void => {
+  if (appStarted) return;
+  appStarted = true;
   void import("./boot");
 };
 
@@ -31,6 +34,8 @@ const introOn = isAndroid && document.documentElement.classList.contains("intro"
 if (introOn) {
   (window as unknown as { __bluDeferApp?: boolean }).__bluDeferApp = true;
   const cap = new Promise<void>((r) => window.setTimeout(r, 12_000));
+  // The animation's last beats are nearly still: the app starts loading there, not after the final frame.
+  window.addEventListener("bytune-intro-late", startApp, { once: true });
   void Promise.race([show.done, cap]).then(startApp, startApp);
 } else {
   startApp();

@@ -7,6 +7,7 @@
  *   bottom tabs     Home · Search · Library · Menu (Menu opens the full "Your Library" panel as a drawer)
  *   queue / room    the right rail, as a bottom sheet
  */
+import { whenSongStarted } from "../lib/audio";
 import { SmoothImg } from "../components/primitives";
 import { PullToRefresh } from "./PullToRefresh";
 import { OfflineBar } from "./OfflineBar";
@@ -417,7 +418,7 @@ function useWarmUpcomingCovers(): void {
   const b = usePlayer((s) => s.queue[s.index + 2]?.thumb);
   const c = usePlayer((s) => s.queue[s.index - 1]?.thumb);
   useEffect(() => {
-    const t = window.setTimeout(() => {
+    const t = window.setTimeout(() => whenSongStarted("covers", () => {
       for (const u of [a, b, c]) {
         if (!u) continue;
         prewarmCover(u);
@@ -429,7 +430,7 @@ function useWarmUpcomingCovers(): void {
           /* a failed warm-up costs nothing */
         }
       }
-    }, 350);
+    }), 350);
     return () => window.clearTimeout(t);
   }, [a, b, c]);
 }

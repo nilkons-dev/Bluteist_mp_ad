@@ -314,6 +314,15 @@ export function reloadHomeFeed(): void {
   useUI.getState().bumpHomeReload();
 }
 
+/** The connection came back: whatever Home could not fetch while offline is fetched now (same picks, no new draw). */
+export function refreshHomeAfterReconnect(): void {
+  ytShelvesStale = true;
+  chartsStale = true;
+  markBundlesStale();
+  markQueriesStale();
+  useUI.getState().bumpHomeReload();
+}
+
 /** Counts manual refreshes; the builder turns it into a fresh draw of the day's rotation. */
 let refreshVariant = 0;
 

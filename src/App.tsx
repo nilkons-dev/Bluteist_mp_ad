@@ -16,6 +16,7 @@ import { initAutoplay } from "./lib/autoplay";
 import { setAmbientFromArtwork } from "./lib/ambient";
 import { listenForDownloadProgress } from "./lib/downloads";
 import { listenForOpenedFiles } from "./lib/openedFiles";
+import { watchConnection } from "./lib/reconnect";
 import { watchSpotify } from "./lib/spotify";
 import { afterIntro } from "./lib/introGate";
 import { prefetchMoods } from "./views/ExploreView";
@@ -379,6 +380,7 @@ export default function App() {
   // Audio files opened with Blutheist or dropped on the window play at once.
   useEffect(() => listenForOpenedFiles(), []);
   useEffect(afterTheIntro(watchSpotify), []);
+  useEffect(() => watchConnection(), []);
   // Explore opens instantly: its categories are fetched in the background once the intro is over.
   useEffect(afterTheIntro(() => {
     const id = window.setTimeout(prefetchMoods, 2500);

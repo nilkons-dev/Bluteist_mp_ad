@@ -4,6 +4,7 @@
  * and the "PLAYLIST • N TRACKS" metadata line, shuffle + play controls, then
  * the playlist's own numbered track rows.
  */
+import { useWarmTracks } from "../lib/warm";
 import { useEffect, useState } from "react";
 import { MoreHorizontal, Play, Shuffle } from "lucide-react";
 import { Artwork, EqBars, ErrorState, ExplicitBadge, HeroSkeleton, ListSkeleton } from "../components/primitives";
@@ -120,6 +121,8 @@ export function RemotePlaylistView({ playlistId }: { playlistId: string }) {
       cancelled = true;
     };
   }, [playlistId, nonce]);
+
+  useWarmTracks(page?.tracks);
 
   if (error) {
     return (

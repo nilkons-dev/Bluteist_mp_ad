@@ -535,20 +535,31 @@ export async function scanLibrary(
   const folders = existing.folders;
   const files: { abs: string; rel: string }[] = [];
   const seen = new Set<string>();
+  /** Folders that could not be listed (storage permission, a card being remounted): their old songs are kept. */
+  const failedDirs: string[] = [];
+  let lastYield = Date.now();
+  // Listing a large collection must never freeze the engine: every request for a song to play shares this thread.
+  const breathe = async (): Promise<void> => {
+    if (Date.now() - lastYield < 12) return;
+    await new Promise<void>((r) => setImmediate(r));
+    lastYield = Date.now();
+  };
   for (const folder of folders) {
-    const walk = (dir: string, depth: number): void => {
+    const walk = async (dir: string, depth: number): Promise<void> => {
       if (depth > MAX_WALK_DEPTH) return;
       let entries: fs.Dirent[];
       try {
-        entries = fs.readdirSync(dir, { withFileTypes: true });
+        entries = await fs.promises.readdir(dir, { withFileTypes: true });
       } catch {
+        failedDirs.push(dir);
         return;
       }
+      await breathe();
       for (const e of entries) {
         if (e.name.startsWith(".")) continue;
         const abs = path.join(dir, e.name);
         if (e.isDirectory()) {
-          walk(abs, depth + 1);
+          await walk(abs, depth + 1);
         } else if (e.isFile() && isKnownAudio(e.name)) {
           // One physical file reachable through two imported roots (a parent
           // and its child both added) is indexed once.
@@ -560,10 +571,11 @@ export async function scanLibrary(
       }
     };
     try {
-      walk(folder.path, 0);
+      await walk(folder.path, 0);
     } catch {
-      /* unreadable folder → skip */
+      failedDirs.push(folder.path);
     }
+    checkGeneration(generation);
   }
 
   const tracks: LocalTrack[] = [];
@@ -577,9 +589,10 @@ export async function scanLibrary(
     done++;
     if (onProgress && done % 10 === 0) onProgress(done, files.length);
     const prev = prevByPath.get(f.abs);
+    if (done % 25 === 0) await breathe();
     let stat: fs.Stats;
     try {
-      stat = fs.statSync(f.abs);
+      stat = await fs.promises.stat(f.abs);
     } catch {
       continue;
     }
@@ -611,6 +624,31 @@ export async function scanLibrary(
   }
 
   checkGeneration(generation);
+  // A folder that could not be listed this time is not an empty folder: its songs from the last scan stay. Without
+  // this a moment of missing storage permission (or a remounting card) wiped the whole library, and the songs
+  // "came and went" from one visit to the next.
+  if (failedDirs.length) {
+    const have = new Set(tracks.map((t) => t.path));
+    for (const prev of existing.tracks) {
+      if (have.has(prev.path)) continue;
+      if (failedDirs.some((d) => prev.path === d || prev.path.startsWith(d.endsWith(path.sep) ? d : d + path.sep))) {
+        tracks.push(prev);
+        have.add(prev.path);
+      }
+    }
+  }
+  // Nothing found although songs were found before: if some of those files are still on disk the listing was what
+  // failed (no permission yet, storage not ready), not the music. Keep the library as it was.
+  if (files.length === 0 && existing.tracks.length > 0 && tracks.length === 0) {
+    const stillThere = existing.tracks.slice(0, 8).some((t) => {
+      try {
+        return fs.existsSync(t.path);
+      } catch {
+        return false;
+      }
+    });
+    if (stillThere) tracks.push(...existing.tracks);
+  }
   const lib: LocalLibrary = {
     folders,
     scannedAt: Date.now(),

@@ -27,6 +27,7 @@ import { searchPageOnce } from "../lib/searchOnce";
 import { parseYouTubeLink, type YouTubeLink } from "../lib/ytLink";
 import { tintHoverHandlers, useUI, type MenuItem } from "../stores/ui";
 import type { BrowseItem, SearchFilter, SearchPageResult, SearchRow, Track } from "../types";
+import { useWarmTracks } from "../lib/warm";
 
 const FILTERS: { key: SearchFilter; label: string; icon: LucideIcon }[] = [
   { key: "all", label: "All", icon: LayoutGrid },
@@ -670,6 +671,18 @@ function SearchResults() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
+  // A search that failed for lack of a connection runs again the moment the connection is back.
+  const errorRef = useRef<string | null>(null);
+  errorRef.current = error;
+  useEffect(() => {
+    const again = (): void => {
+      if (errorRef.current) setRetryNonce((n) => n + 1);
+    };
+    window.addEventListener("blutheist-reconnected", again);
+    return () => window.removeEventListener("blutheist-reconnected", again);
+  }, []);
+  // The songs a search found are the ones likely to be tapped next: ready their sources in the background.
+  useWarmTracks(rows.flatMap((r) => (r.kind === "track" || r.kind === "top" ? [r.song] : [])), 8);
 
   // Typing on this page searches once the query settles, not per keystroke.
   const typed = useMemo(() => query.trim(), [query]);
