@@ -42,8 +42,14 @@ export function MobileSpectrum({ className = "" }: { className?: string }) {
     let data = new Float32Array(0);
     const v = new Array<number>(BARS).fill(BASE);
 
+    // The canvas size is measured when it changes, never inside the frame: a layout read there forces the browser to
+    // lay the page out in the middle of every frame, which is what made a touch on the player stutter.
+    let cssW = 0;
+    let cssH = 0;
     const size = (): void => {
       const r = cv.getBoundingClientRect();
+      cssW = r.width;
+      cssH = r.height;
       const d = Math.min(2, window.devicePixelRatio || 1);
       cv.width = Math.max(1, Math.round(r.width * d));
       cv.height = Math.max(1, Math.round(r.height * d));
@@ -110,12 +116,13 @@ export function MobileSpectrum({ className = "" }: { className?: string }) {
     };
 
     const draw = (dt: number, live: number[] | null): boolean => {
-      const r = cv.getBoundingClientRect();
-      const W = r.width;
-      const H = r.height;
+      const W = cssW;
+      const H = cssH;
       const gap = 3;
       const w = (W - gap * (BARS - 1)) / BARS;
       ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = barColor();
+      ctx.beginPath(); // every bar goes into one path: one fill per frame, not one per bar
       let moving = false;
       for (let i = 0; i < BARS; i++) {
         const tg = playingRef.current && live ? Math.max(BASE, live[i]) : BASE;
@@ -127,15 +134,13 @@ export function MobileSpectrum({ className = "" }: { className?: string }) {
         const h = Math.max(3, v[i] * (H - 6));
         const x = i * (w + gap);
         const c = Math.min(4, h);
-        ctx.fillStyle = barColor();
-        ctx.beginPath();
         ctx.moveTo(x, H);
         ctx.lineTo(x, H - h + c);
         ctx.quadraticCurveTo(x, H - h, x + w / 2, H - h);
         ctx.quadraticCurveTo(x + w, H - h, x + w, H - h + c);
         ctx.lineTo(x + w, H);
-        ctx.fill();
       }
+      ctx.fill();
       return moving;
     };
 
@@ -151,6 +156,11 @@ export function MobileSpectrum({ className = "" }: { className?: string }) {
       lastDraw = n;
       const dt = Math.min(0.05, last ? (n - last) / 1000 : 0.016);
       last = n;
+      // A finger on the seek bar: hold the meter for those moments so the slider owns every frame.
+      if (document.documentElement.classList.contains("m-seeking")) {
+        raf = requestAnimationFrame(frame);
+        return;
+      }
       const p = playingRef.current && !document.hidden;
       const moving = draw(dt, p ? levels() : null);
       if (p || moving) raf = requestAnimationFrame(frame);

@@ -204,16 +204,19 @@ async function setupPlaybackSupport(): Promise<void> {
       // Notification controls need the notification permission now; then, once, a prompt to keep the app running in
       // the background — some phones otherwise end playback the moment the screen turns off.
       void androidNative.requestNotifications().then(() => {
+        // Asked again every few days until the phone allows it: with battery saving on, Android stops the music a few
+        // songs after the screen turns off. (When it is already allowed, the call is silent and shows nothing.)
         let done = false;
         try {
-          done = localStorage.getItem("blutheist.batteryAsked") === "1";
+          const at = Number(localStorage.getItem("blutheist.batteryAskedAt") ?? 0);
+          done = Number.isFinite(at) && at > 0 && Date.now() - at < 3 * 24 * 3600 * 1000;
         } catch {
           /* ignore */
         }
         if (done) return;
         window.setTimeout(() => {
           try {
-            localStorage.setItem("blutheist.batteryAsked", "1");
+            localStorage.setItem("blutheist.batteryAskedAt", String(Date.now()));
           } catch {
             /* ignore */
           }

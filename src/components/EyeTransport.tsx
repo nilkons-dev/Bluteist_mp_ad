@@ -18,6 +18,11 @@ const A: Anim = (el, kf, o) => el.animate?.(kf, { duration: 500, easing: "cubic-
 function skipFx(btn: HTMLElement, s: 1 | -1): void {
   const q = (c: string) => btn.querySelector(c);
   const tri = q(".et-tri"), bar = q(".et-bar-i");
+  // Weak phones get just the arrow's stretch: the ghost trails and 3D tilt compete with the next song loading.
+  if (document.documentElement.classList.contains("perf-lite")) {
+    if (tri) A(tri, [{ transform: "translateX(0)", opacity: 1 }, { transform: `translateX(${10 * s}px)`, opacity: 0.2, offset: 0.4 }, { transform: "translateX(0)", opacity: 1 }], { duration: 360 });
+    return;
+  }
   if (tri) A(tri, [{ transform: "translateX(0) scaleX(1)", opacity: 1 }, { transform: `translateX(${16 * s}px) scaleX(1.7)`, opacity: 0, offset: 0.38 }, { transform: `translateX(${-16 * s}px) scaleX(1.2)`, opacity: 0, offset: 0.39 }, { transform: "translateX(0) scaleX(1)", opacity: 1 }], { duration: 640 });
   if (bar) A(bar, [{ transform: "scaleY(1)" }, { transform: "scaleY(.5)", offset: 0.22 }, { transform: "scaleY(1.2)", offset: 0.55 }, { transform: "scaleY(.95)", offset: 0.8 }, { transform: "scaleY(1)" }], { duration: 640 });
   [q(".et-gh1"), q(".et-gh2")].forEach((g, i) => g && A(g, [{ transform: "translateX(0)", opacity: 0.55 }, { transform: `translateX(${(20 + i * 13) * s}px) scaleX(1.3)`, opacity: 0 }], { duration: 440, delay: i * 70 }));
@@ -49,7 +54,6 @@ export function EyeTransport() {
   const buffering = usePlayer((s) => s.buffering);
   const shuffle = usePlayer((s) => s.shuffle);
   const repeat = usePlayer((s) => s.repeat);
-  const position = usePlayer((s) => s.position);
   const duration = usePlayer((s) => s.duration);
   const toggle = usePlayer((s) => s.toggle);
   const next = usePlayer((s) => s.next);
@@ -113,27 +117,51 @@ export function EyeTransport() {
 
   // Seek bar. Dragging is visual and never goes through React: the fill, knob and elapsed time are written
   // straight to the DOM (transform only, one write per frame); the song is sought once, on release.
-  const [dragging, setDragging] = useState(false);
   const dragRef = useRef<number | null>(null);
+  const barW = useRef(0);
+  const barLeft = useRef(0);
   const fillRef = useRef<HTMLDivElement>(null);
   const knobRef = useRef<HTMLDivElement>(null);
   const dragRaf = useRef(0);
   const known = duration > 0;
-  const shown = known ? Math.min(position, duration) : position;
-  const ratio = known ? Math.min(1, Math.max(0, shown / duration)) : 0;
+  const lastShown = useRef(-1);
   const paint = (r: number, t: number): void => {
-    const w = barRef.current?.clientWidth ?? 0;
+    const w = barW.current || (barW.current = barRef.current?.clientWidth ?? 0);
     if (fillRef.current) fillRef.current.style.transform = `scaleX(${r})`;
     if (knobRef.current) knobRef.current.style.transform = `translate3d(${r * w}px,0,0)${dragRef.current !== null ? " scale(1.5)" : ""}`;
-    if (tcRef.current) tcRef.current.textContent = fmtTime(t);
+    // the clock text changes once a second: rewrite it only then
+    const sec = Math.floor(t);
+    if (tcRef.current && sec !== lastShown.current) {
+      lastShown.current = sec;
+      tcRef.current.textContent = fmtTime(t);
+    }
   };
-  // Playback ticks repaint the bar, except while a finger holds it.
+  // Playback ticks repaint the bar straight from the store: React never re-renders the transport for a tick, and the
+  // bar is left alone while a finger holds it.
   useEffect(() => {
-    if (dragRef.current === null) paint(ratio, shown);
-  });
+    const draw = (): void => {
+      if (dragRef.current !== null) return;
+      const s = usePlayer.getState();
+      const d = s.duration;
+      const t = d > 0 ? Math.min(s.position, d) : s.position;
+      paint(d > 0 ? Math.min(1, Math.max(0, t / d)) : 0, t);
+    };
+    barW.current = barRef.current?.clientWidth ?? 0;
+    const ro = typeof ResizeObserver !== "undefined" && barRef.current ? new ResizeObserver(() => { barW.current = barRef.current?.clientWidth ?? 0; draw(); }) : null;
+    if (ro && barRef.current) ro.observe(barRef.current);
+    draw();
+    const off = usePlayer.subscribe((s, p) => {
+      if (s.position !== p.position || s.duration !== p.duration) draw();
+    });
+    return () => {
+      off();
+      ro?.disconnect();
+      document.documentElement.classList.remove("m-seeking");
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const fromPointer = (e: ReactPointerEvent): number => {
-    const r = barRef.current!.getBoundingClientRect();
-    return Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)));
+    return Math.max(0, Math.min(1, (e.clientX - barLeft.current) / Math.max(1, barW.current)));
   };
   const dragTo = (e: ReactPointerEvent): void => {
     const rr = fromPointer(e);
@@ -152,12 +180,20 @@ export function EyeTransport() {
       cancelAnimationFrame(dragRaf.current);
       dragRaf.current = 0;
     }
-    setDragging(false);
-    if (commitSeek && v !== null) seek(Math.min(v, duration));
-    else paint(ratio, shown);
+    barRef.current?.classList.remove("drag");
+    document.documentElement.classList.remove("m-seeking");
+    if (commitSeek && v !== null) {
+      const to = Math.min(v, duration);
+      seek(to);
+      paint(duration > 0 ? to / duration : 0, to); // stay where the finger let go until the song reports the new spot
+    } else {
+      const s = usePlayer.getState();
+      paint(s.duration > 0 ? Math.min(1, s.position / s.duration) : 0, s.position);
+    }
   };
 
   const onPlay = () => {
+    toggle(); // the sound first; the blink is only decoration
     const g = eyeGRef.current;
     if (g) {
       g.classList.remove("blink");
@@ -165,7 +201,6 @@ export function EyeTransport() {
       g.classList.add("blink");
       g.addEventListener("animationend", () => g.classList.remove("blink"), { once: true });
     }
-    toggle();
   };
   const skip = (e: ReactMouseEvent<HTMLButtonElement>, s: 1 | -1) => {
     skipFx(e.currentTarget, s);
@@ -275,18 +310,21 @@ export function EyeTransport() {
         <span ref={tcRef}>{fmtTime(0)}</span>
         <div
           ref={barRef}
-          className={`et-bar${dragging ? " drag" : ""}`}
+          className="et-bar"
           role="slider"
           aria-label="Seek"
           aria-valuemin={0}
           aria-valuemax={Math.round(duration)}
-          aria-valuenow={Math.round(shown)}
-          aria-valuetext={`${fmtTime(shown)} of ${fmtTime(duration)}`}
+          aria-valuetext={`of ${fmtTime(duration)}`}
           onPointerDown={(e) => {
             if (!known) return;
             e.stopPropagation();
             e.currentTarget.setPointerCapture(e.pointerId);
-            setDragging(true);
+            const r = e.currentTarget.getBoundingClientRect(); // measured once per touch, not per move
+            barLeft.current = r.left;
+            barW.current = r.width;
+            e.currentTarget.classList.add("drag");
+            document.documentElement.classList.add("m-seeking");
             dragTo(e);
           }}
           onPointerMove={(e) => {

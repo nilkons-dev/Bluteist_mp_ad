@@ -11,7 +11,13 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
 import { isAndroid } from "./env";
 
-type NativeEvent = { id: number; gen: number; type: string; pos: number; dur: number; buf: number; code?: number; message?: string };
+type NativeEvent = { id: number; gen: number; type: string; pos: number; dur: number; buf: number; code?: number; message?: string; mid?: string };
+
+export interface RunwayItem {
+  id: string;
+  url: string;
+  vol: number;
+}
 
 interface AudioPlugin {
   load(o: { id: number; url: string; at?: number; gen: number }): Promise<void>;
@@ -25,6 +31,9 @@ interface AudioPlugin {
   chainNext(o: { id: number; url: string; gen: number; vol: number }): Promise<void>;
   chainStart(): Promise<void>;
   chainCancel(o: { id: number; gen: number; started?: boolean }): Promise<void>;
+  runwaySet(o: { id: number; current: string; gain: number; items: RunwayItem[] }): Promise<{ ok: boolean; why?: string; native?: string }>;
+  runwayClear(o: { id: number }): Promise<void>;
+  runwaySkip(o: { id: number }): Promise<{ ok: boolean; mid?: string }>;
   eqSet(o: { enabled: boolean; gains: number[]; freqs: number[] }): Promise<{ bands: number }>;
   addListener(name: "audio", fn: (e: NativeEvent) => void): Promise<PluginListenerHandle>;
 }
@@ -95,6 +104,11 @@ export class NativeDeck extends EventTarget {
   chained = false;
   private _native = false; // the native player says it is playing
   private _cmdAt = 0;
+  /** Called when the native player moved on to the next queued (runway) song by itself; `mid` is its track id. */
+  onAdvance: ((mid: string) => void) | null = null;
+  /** Called when the native player had to drop its queued songs (one of them failed to load). */
+  onRunwayLost: (() => void) | null = null;
+  private _rwUrls = new Map<string, string>();
 
   constructor(id: number) {
     super();
@@ -215,6 +229,53 @@ export class NativeDeck extends EventTarget {
     return Plugin.chainStart();
   }
 
+  /**
+   * Queues the songs after the current one inside the native player (see BlutheistAudio.runwaySet). Resolves false
+   * when the native player refused (the page's idea of the current song is not what plays there).
+   */
+  async runwaySet(current: string, gain: number, items: RunwayItem[]): Promise<{ ok: boolean; why?: string }> {
+    for (const it of items) this._rwUrls.set(it.id, it.url);
+    if (this._rwUrls.size > 40) {
+      const keep = new Set(items.map((i) => i.id));
+      for (const k of [...this._rwUrls.keys()]) if (!keep.has(k)) this._rwUrls.delete(k);
+    }
+    try {
+      return await Plugin.runwaySet({ id: this.id, current, gain, items });
+    } catch (e) {
+      return { ok: false, why: String((e as { message?: string })?.message ?? e) };
+    }
+  }
+
+  runwayClear(): void {
+    void Plugin.runwayClear({ id: this.id }).catch(() => undefined);
+  }
+
+  /** Next with a queued song: the native player jumps to it. Resolves its track id, or null when none is queued. */
+  async runwaySkip(): Promise<string | null> {
+    try {
+      const r = await Plugin.runwaySkip({ id: this.id });
+      if (!r.ok || !r.mid) return null;
+      this.adopt(r.mid, false);
+      return r.mid;
+    } catch {
+      return null;
+    }
+  }
+
+  /** The deck now plays the runway song `mid`: its element-like state starts over from the top of that song. */
+  private adopt(mid: string, started: boolean): void {
+    this._src = this._rwUrls.get(mid) ?? this._src;
+    this.ended = false;
+    if (started) {
+      this.paused = false;
+      this._native = true;
+    }
+    this._pos = 0;
+    this._posAt = performance.now();
+    this._dur = NaN;
+    this._cmdAt = performance.now();
+  }
+
   /** Forgets a prepared (or already started) follow-on song and stops it. */
   dropChain(): void {
     const started = this.chained;
@@ -292,6 +353,18 @@ export class NativeDeck extends EventTarget {
           this.paused = false;
           this.dispatchEvent(new Event("playing"));
         }
+        break;
+      case "advanced":
+        // the native player started the next queued song by itself (screen off, page asleep)
+        if (e.mid) {
+          this.adopt(e.mid, true);
+          if (e.dur > 0) this._dur = e.dur / 1000;
+          this.readyState = 4;
+          this.onAdvance?.(e.mid);
+        }
+        break;
+      case "runwaylost":
+        this.onRunwayLost?.();
         break;
       case "chained":
         // started by the native player when the other deck ended: this deck is playing now

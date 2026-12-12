@@ -7,7 +7,9 @@ import android.media.AudioManager;
 import android.media.audiofx.Equalizer;
 import android.os.Build;
 import android.os.Handler;
+import android.net.wifi.WifiManager;
 import android.os.Looper;
+import android.os.PowerManager;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
@@ -20,6 +22,9 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 
 /**
  * The song player. Playing audio through the web page's <audio> element made songs stutter on weak phones (the page's
@@ -52,6 +57,57 @@ public class BlutheistAudio extends Plugin {
     private volatile int chainGen = 0;
     private volatile float chainVol = 1f;
     private boolean ticking = false;
+
+    /** Per-song loudness gain of the songs waiting in the runway, by track id (the page decides it). */
+    private final HashMap<String, Float> itemVol = new HashMap<>();
+    /** Loudness gain of the song that plays now on each deck (the page reports it with runwaySet). */
+    private final float[] curGain = new float[]{1f, 1f};
+
+    /*
+     * Locks that keep the phone's CPU and Wi-Fi awake for as long as a song is meant to play. The player's own
+     * network wake mode only holds while it is actively loading or playing, so the short gap between two songs (or a
+     * slow stream with the screen off) let the phone doze, and the queue stalled after a song or two. They are
+     * released three minutes after the music stops, so a paused player costs no battery.
+     */
+    private PowerManager.WakeLock wake;
+    private WifiManager.WifiLock wifi;
+    private final Runnable releaseLocks = () -> {
+        try {
+            if (wake != null && wake.isHeld()) wake.release();
+            if (wifi != null && wifi.isHeld()) wifi.release();
+        } catch (Exception ignored) {
+            // already released
+        }
+    };
+
+    private void syncLocks() {
+        main.removeCallbacks(releaseLocks);
+        if (!anyWanted()) {
+            main.postDelayed(releaseLocks, 180000);
+            return;
+        }
+        try {
+            final Context app = getContext().getApplicationContext();
+            if (wake == null) {
+                final PowerManager pm = (PowerManager) app.getSystemService(Context.POWER_SERVICE);
+                if (pm != null) {
+                    wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Blutheist:playback");
+                    wake.setReferenceCounted(false);
+                }
+            }
+            if (wifi == null) {
+                final WifiManager wm = (WifiManager) app.getSystemService(Context.WIFI_SERVICE);
+                if (wm != null) {
+                    wifi = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "Blutheist:playback");
+                    wifi.setReferenceCounted(false);
+                }
+            }
+            if (wake != null && !wake.isHeld()) wake.acquire(6 * 60 * 60 * 1000L);
+            if (wifi != null && !wifi.isHeld()) wifi.acquire();
+        } catch (Exception ignored) {
+            // a phone that refuses the locks still plays; the other safeguards stay
+        }
+    }
 
     private AudioManager audio;
     private AudioFocusRequest focusRequest;
@@ -211,12 +267,60 @@ public class BlutheistAudio extends Plugin {
                 }
 
                 @Override
+                public void onMediaItemTransition(MediaItem item, int reason) {
+                    // the runway: the player moved to the next prepared song on its own (or by runwaySkip)
+                    if (item == null || reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) return;
+                    final String mid = item.mediaId == null ? "" : item.mediaId;
+                    if (mid.isEmpty()) return;
+                    metaSent[id] = false;
+                    final Float v = itemVol.get(mid);
+                    if (v != null) {
+                        // the volume the listener set carries the old song's gain: swap it for this song's
+                        final float base = curGain[id] > 0.001f ? volume[id] / curGain[id] : volume[id];
+                        volume[id] = Math.max(0f, Math.min(1f, base * v));
+                        curGain[id] = v;
+                        if (glide[id] == null) pl.setVolume(volume[id]);
+                    }
+                    if (pl.getPlaybackState() == Player.STATE_READY) {
+                        metaSent[id] = true;
+                        emit(id, "loadedmetadata");
+                        emit(id, "canplay");
+                        if (pl.getPlayWhenReady()) emit(id, "playing");
+                    }
+                    if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
+                        final JSObject o = base(id, "advanced");
+                        o.put("mid", mid);
+                        notifyListeners("audio", o);
+                    }
+                    // played songs are dropped so the list holds only the current song and what follows it
+                    main.post(() -> {
+                        final int ci = pl.getCurrentMediaItemIndex();
+                        if (ci > 0) pl.removeMediaItems(0, ci);
+                    });
+                }
+
+                @Override
                 public void onPositionDiscontinuity(Player.PositionInfo oldPos, Player.PositionInfo newPos, int reason) {
                     if (reason == Player.DISCONTINUITY_REASON_SEEK) emit(id, "seeked");
                 }
 
                 @Override
                 public void onPlayerError(PlaybackException error) {
+                    if (pl.hasNextMediaItem()) {
+                        // The failing source may be a queued song, not the one playing: drop the queue and carry on
+                        // with the current song from where it is. The page is told, and re-queues later.
+                        try {
+                            final long at = pl.getCurrentPosition();
+                            pl.removeMediaItems(pl.getCurrentMediaItemIndex() + 1, pl.getMediaItemCount());
+                            pl.prepare();
+                            pl.seekTo(at);
+                            if (wantPlay[id]) pl.setPlayWhenReady(true);
+                            emit(id, "runwaylost");
+                            return;
+                        } catch (Exception ignored) {
+                            // fall through to the ordinary error report
+                        }
+                    }
                     wantPlay[id] = false;
                     JSObject o = base(id, "error");
                     o.put("code", error.errorCode);
@@ -250,6 +354,7 @@ public class BlutheistAudio extends Plugin {
     }
 
     private void updateTicker() {
+        syncLocks();
         boolean any = false;
         for (int i = 0; i < 2; i++) if (players[i] != null && players[i].isPlaying()) any = true;
         if (any && !ticking) {
@@ -485,6 +590,7 @@ public class BlutheistAudio extends Plugin {
             wantPlay[id] = false;
             metaSent[id] = false;
             p.setPlayWhenReady(false);
+            curGain[id] = 1f;
             p.setMediaItem(MediaItem.fromUri(url), Math.max(0, at));
             p.setVolume(volume[id]);
             p.prepare();
@@ -655,6 +761,108 @@ public class BlutheistAudio extends Plugin {
         call.resolve();
     }
 
+    /* ---------------- runway: the songs after the current one, queued inside the player ---------------- */
+
+    /**
+     * Makes the songs after the current one the player's own playlist: { id, current, items: [{ id, url, vol }] }.
+     * The player then moves from song to song by itself, with the page asleep or the screen off. The page's idea of
+     * the current song must be the one playing here ("stale" otherwise, and the page re-syncs). Songs already queued
+     * in the same order are kept (so nothing re-buffers), the rest are replaced.
+     * Resolves { ok, why? }.
+     */
+    @PluginMethod
+    public void runwaySet(final PluginCall call) {
+        final int id = deck(call);
+        final String cur = call.getString("current", "");
+        final Double gainNow = call.getDouble("gain", 1.0);
+        final JSArray items = call.getArray("items", new JSArray());
+        main.post(() -> {
+            final JSObject res = new JSObject();
+            try {
+                final ExoPlayer p = players[id];
+                if (p == null || p.getMediaItemCount() == 0) {
+                    res.put("ok", false);
+                    res.put("why", "empty");
+                    call.resolve(res);
+                    return;
+                }
+                final MediaItem now = p.getCurrentMediaItem();
+                final String nowId = now == null || now.mediaId == null ? "" : now.mediaId;
+                if (!nowId.isEmpty() && !nowId.equals(cur)) {
+                    res.put("ok", false);
+                    res.put("why", "stale");
+                    res.put("native", nowId);
+                    call.resolve(res);
+                    return;
+                }
+                if (gainNow != null && gainNow > 0.001) curGain[id] = (float) Math.min(1.0, gainNow.doubleValue());
+                final ArrayList<String> ids = new ArrayList<>();
+                final ArrayList<String> urls = new ArrayList<>();
+                if (itemVol.size() > 100) itemVol.clear();
+                for (int i = 0; i < items.length(); i++) {
+                    final org.json.JSONObject o = items.getJSONObject(i);
+                    final String tid = o.optString("id", "");
+                    final String url = o.optString("url", "");
+                    if (tid.isEmpty() || url.isEmpty()) continue;
+                    ids.add(tid);
+                    urls.add(url);
+                    itemVol.put(tid, (float) Math.max(0.0, Math.min(1.0, o.optDouble("vol", 1.0))));
+                }
+                final int ci = p.getCurrentMediaItemIndex();
+                final int count = p.getMediaItemCount();
+                int k = 0;
+                while (k < ids.size() && ci + 1 + k < count && ids.get(k).equals(p.getMediaItemAt(ci + 1 + k).mediaId)) k++;
+                if (ci + 1 + k < count) p.removeMediaItems(ci + 1 + k, count);
+                if (k < ids.size()) {
+                    final List<MediaItem> add = new ArrayList<>();
+                    for (int j = k; j < ids.size(); j++) add.add(new MediaItem.Builder().setUri(urls.get(j)).setMediaId(ids.get(j)).build());
+                    p.addMediaItems(add);
+                }
+                res.put("ok", true);
+                call.resolve(res);
+            } catch (Exception e) {
+                res.put("ok", false);
+                res.put("why", String.valueOf(e.getMessage()));
+                call.resolve(res);
+            }
+        });
+    }
+
+    /** Drops every queued song after the current one. */
+    @PluginMethod
+    public void runwayClear(final PluginCall call) {
+        final int id = deck(call);
+        main.post(() -> {
+            final ExoPlayer p = players[id];
+            if (p != null) {
+                final int ci = p.getCurrentMediaItemIndex();
+                final int count = p.getMediaItemCount();
+                if (count > 0 && ci + 1 < count) p.removeMediaItems(ci + 1, count);
+            }
+            call.resolve();
+        });
+    }
+
+    /** Next: jumps to the queued song at once. Resolves { ok, mid } (ok false when nothing is queued). */
+    @PluginMethod
+    public void runwaySkip(final PluginCall call) {
+        final int id = deck(call);
+        main.post(() -> {
+            final JSObject res = new JSObject();
+            final ExoPlayer p = players[id];
+            if (p == null || !p.hasNextMediaItem()) {
+                res.put("ok", false);
+                call.resolve(res);
+                return;
+            }
+            p.seekToNextMediaItem();
+            final MediaItem now = p.getCurrentMediaItem();
+            res.put("ok", true);
+            res.put("mid", now == null || now.mediaId == null ? "" : now.mediaId);
+            call.resolve(res);
+        });
+    }
+
     @PluginMethod
     public void ping(PluginCall call) {
         JSObject o = new JSObject();
@@ -665,6 +873,7 @@ public class BlutheistAudio extends Plugin {
     @Override
     protected void handleOnDestroy() {
         main.removeCallbacksAndMessages(null);
+        releaseLocks.run();
         for (int i = 0; i < 2; i++) {
             if (players[i] != null) {
                 players[i].release();

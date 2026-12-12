@@ -56,7 +56,7 @@ import { createMediaKeyTap } from "./media-key-tap";
 import { useSleepTimer } from "./sleepTimer";
 import { isBackground } from "./background";
 import { isAndroid } from "../mobile/env";
-import { NativeDeck, abandonNativeAudio, nativeAudioAvailable, nativeEqSet, nativeEqUsable, nativeSetMain } from "../mobile/nativeAudio";
+import { NativeDeck, abandonNativeAudio, nativeAudioAvailable, nativeEqSet, nativeEqUsable, nativeSetMain, type RunwayItem } from "../mobile/nativeAudio";
 import { inRoom, stopHere, useRoom } from "../stores/room";
 import {
   deviceChoices,
@@ -796,6 +796,7 @@ function onTimeUpdate(): void {
   if (cur) accumulate(cur.id, a.currentTime);
   maybeArmTransition();
   armChain();
+  void syncRunway();
 }
 
 /* ============================ transitions ============================ */
@@ -887,7 +888,8 @@ function armChain(): void {
     !settling &&
     state.repeat !== "one" &&
     !useSleepTimer.getState().endOfSong &&
-    loadedId === cur.id;
+    loadedId === cur.id &&
+    desiredRunway() === null;
   if (chainFor && (!wanted || chainFor.fromId !== cur?.id || chainFor.toId !== next?.id)) cancelChain();
   if (!wanted || !cur || !next || chainFor || chainBusy || armed) return;
   const a = el();
@@ -950,8 +952,191 @@ async function adoptChain(to: Track, index: number): Promise<void> {
   deck.chained = false;
 }
 
+/* ============================ native runway ============================ */
+
+/**
+ * The songs after the current one are queued INSIDE the native player (BlutheistAudio.runwaySet), so it moves from
+ * song to song by itself — gapless, and with the screen off and the page asleep, for as long as the music runs. The
+ * page only mirrors what the player did ("advanced") and keeps the queue topped up. Next becomes a native jump with
+ * no loading. While the page is awake and a crossfade is planned the page's own blend still owns the hand-over; the
+ * runway takes over whenever the page is hidden.
+ */
+const RUNWAY_N = 8;
+/** ids queued natively after the current song, in order (what the player holds, as far as the page knows) */
+let rwMirror: string[] = [];
+let rwKey = "";
+let rwBusy = false;
+let rwRetryAt = 0;
+let rwOffUntil = 0;
+let rwLostAt = -Infinity;
+const rwUrls = new Map<string, { url: string; at: number }>();
+const RW_URL_TTL_MS = 5 * 60_000;
+
+const pageHidden = (): boolean => typeof document !== "undefined" && document.visibilityState === "hidden";
+
+function runwayDeck(): NativeDeck {
+  return el() as unknown as NativeDeck;
+}
+
+/** The player's list was replaced or emptied by something else (a fresh load, a deck swap). */
+function runwayReset(): void {
+  rwMirror = [];
+  rwKey = "";
+}
+
+function desiredRunway(): { cur: Track; list: Track[] } | null {
+  if (!nativeMode || !elements || performance.now() < rwOffUntil) return null;
+  const s = usePlayer.getState();
+  const cur = s.queue[s.index];
+  if (!cur || loadedId !== cur.id || fade || armed || settling) return null;
+  const sleep = useSleepTimer.getState();
+  if (s.repeat === "one" || sleep.endOfSong || sleep.endsAt != null) return null;
+  if (fadeMsForNext() >= 500 && !pageHidden()) return null;
+  const next = upNext(s);
+  const following = s.queue[s.index + 1];
+  if (!next || !following || next.id !== following.id) return null; // the end or a repeat-all wrap: the ordinary path
+  return { cur, list: s.queue.slice(s.index + 1, s.index + 1 + RUNWAY_N) };
+}
+
+async function runwayUrl(t: Track): Promise<string | null> {
+  const quality = useSettings.getState().streamingQuality;
+  const key = `${t.id}|${quality}`;
+  const hit = rwUrls.get(key);
+  if (hit && performance.now() - hit.at < RW_URL_TTL_MS) return hit.url;
+  const local = !!t.localPath || t.id.startsWith("local:");
+  const bridge = requireBridge();
+  const url = local ? await bridge.localTrackUrl(t.id) : await bridge.getStreamUrl(t.id, false, quality);
+  if (!url) return null;
+  if (rwUrls.size > 60) rwUrls.clear();
+  rwUrls.set(key, { url, at: performance.now() });
+  return url;
+}
+
+/** Brings the player's runway in line with the queue. Cheap when nothing changed; safe to call often. */
+async function syncRunway(): Promise<void> {
+  if (rwBusy || !nativeMode || !elements) return;
+  const want = desiredRunway();
+  if (!want) {
+    if (rwMirror.length) {
+      runwayReset();
+      runwayDeck().runwayClear();
+    }
+    return;
+  }
+  const gain = (id: string): number => Math.round(Math.min(1, Math.max(0, levelOf(id))) * 50) / 50;
+  const key = `${want.cur.id}|${gain(want.cur.id)}>${want.list.map((t) => `${t.id}:${gain(t.id)}`).join(",")}`;
+  if (key === rwKey || performance.now() < rwRetryAt) return;
+  rwBusy = true;
+  const startIndex = usePlayer.getState().index;
+  try {
+    const items: RunwayItem[] = [];
+    for (const t of want.list) {
+      const url = await runwayUrl(t);
+      if (!url) break;
+      items.push({ id: t.id, url, vol: Math.min(1, Math.max(0, levelOf(t.id))) });
+    }
+    const st = usePlayer.getState();
+    const moved = st.index !== startIndex || st.queue[st.index]?.id !== want.cur.id || loadedId !== want.cur.id || fade || armed || settling;
+    if (moved) {
+      // The world changed while the sources resolved: leave nothing queued for a song that is no longer current.
+      runwayReset();
+      runwayDeck().runwayClear();
+      return;
+    }
+    const r = await runwayDeck().runwaySet(want.cur.id, Math.min(1, Math.max(0, levelOf(want.cur.id))), items);
+    const st2 = usePlayer.getState();
+    if (st2.index !== startIndex || loadedId !== want.cur.id) {
+      runwayReset();
+      runwayDeck().runwayClear();
+      return;
+    }
+    if (r.ok) {
+      rwMirror = items.map((i) => i.id);
+      rwKey = items.length === want.list.length ? key : "";
+      if (items.length < want.list.length) rwRetryAt = performance.now() + 4000;
+    } else {
+      runwayReset();
+      rwRetryAt = performance.now() + 1500;
+    }
+  } catch {
+    runwayReset();
+    rwRetryAt = performance.now() + 4000;
+  } finally {
+    rwBusy = false;
+  }
+}
+
+/** What the engine does once the deck plays runway song `to` (the page learns of it, or pressed Next). */
+function settleOnRunwaySong(to: Track): void {
+  loadedId = to.id;
+  historyForId = to.id;
+  flushAccum("stop");
+  accum = { id: to.id, playedMs: 0, pendingMs: 0, lastPos: 0 };
+  emitPlayEvent("start", to, 0, 0, 0);
+  useLibrary.getState().pushHistory(to);
+  applyElementVolumes(1, 0);
+  updateMediaSession(to);
+  prefetchLoudness(upNext(usePlayer.getState()));
+  if (!to.duration) analyse(to);
+  disarmSilenceTail();
+  const edges = silenceEdges(to.id);
+  if (edges && edges.tail > 0.05) armSilenceTail(edges.tail);
+  transitionToken += 1;
+  rwKey = "";
+  void syncRunway();
+}
+
+/** The native player moved on to the next queued song by itself: mirror it (queue, history, lock screen). */
+function adoptAdvance(mid: string): void {
+  if (!nativeMode || !elements) return;
+  const state = usePlayer.getState();
+  const from = state.queue[state.index];
+  const ni =
+    state.queue[state.index + 1]?.id === mid
+      ? state.index + 1
+      : state.queue.findIndex((t, i) => i > state.index && t.id === mid);
+  if (!from || ni < 0 || fade || armed || settling) {
+    // The page and the player disagree about what is playing: load what the page has, so both are the same again.
+    runwayReset();
+    runwayDeck().runwayClear();
+    if (from) {
+      abortFade(false);
+      void loadTrack(from, state.playing);
+    }
+    return;
+  }
+  const to = state.queue[ni];
+  if (rwMirror[0] === mid) rwMirror = rwMirror.slice(1);
+  advancingToId = to.id;
+  usePlayer.setState({ index: ni, position: 0, playing: true, error: null, blendInto: null, awaitingAutoplay: false });
+  advancingToId = null;
+  settleOnRunwaySong(to);
+}
+
+/** Next (or a tap on the next song) while that song is queued in the player: jump there, no loading. */
+async function runwayNext(to: Track, index: number, playing: boolean): Promise<void> {
+  stopPpRamp();
+  flushAccum("stop");
+  rwMirror = rwMirror.slice(1);
+  rwKey = "";
+  const deck = runwayDeck();
+  const mid = await deck.runwaySkip();
+  const st = usePlayer.getState();
+  if (st.index !== index || st.queue[index]?.id !== to.id) return; // a newer choice is already handling itself
+  if (mid !== to.id) {
+    // Nothing (or something else) was queued: load it the ordinary way.
+    runwayReset();
+    abortFade(false);
+    void loadTrack(to, st.playing);
+    return;
+  }
+  if (playing && deck.paused) void deck.play().catch(() => undefined);
+  settleOnRunwaySong(to);
+}
+
 function maybeArmTransition(): void {
   if (fade || armed) return;
+  if (nativeMode && pageHidden()) return; // the runway carries the hand-over while the screen is off
   if (useSleepTimer.getState().endOfSong) return; // the music stops when this song ends
   const fadeMs = fadeMsForNext();
   if (fadeMs < 500) return;
@@ -1176,6 +1361,7 @@ function completeTransition(
     // outgoing main gets cleaned up only after it has been demoted.
     const oldMain = el();
     mainIdx = mainIdx === 0 ? 1 : 0;
+    runwayReset();
     if (nativeMode) nativeSetMain(mainIdx);
     loadedId = f.toId;
     historyForId = f.toId;
@@ -1398,6 +1584,29 @@ export function initAudioEngine(): void {
   applySpeed();
   applySink();
 
+  if (nativeMode) {
+    for (let i = 0; i < 2; i++) {
+      const d = elements[i] as unknown as NativeDeck;
+      d.onAdvance = (mid) => i === mainIdx && adoptAdvance(mid);
+      d.onRunwayLost = () => {
+        if (i !== mainIdx) return;
+        // A queued song failed to load. Try again shortly; if it keeps happening, the page carries the hand-over for a while.
+        const now = performance.now();
+        runwayReset();
+        rwRetryAt = now + 8000;
+        if (now - rwLostAt < 120_000) rwOffUntil = now + 120_000;
+        rwLostAt = now;
+      };
+    }
+    // Hiding the page (screen off, app minimised) hands the hand-over to the runway; showing it again re-syncs.
+    document.addEventListener("visibilitychange", () => void syncRunway());
+    // Songs queued while nothing ticks (paused, a queue edit) are picked up as soon as the queue changes.
+    usePlayer.subscribe((s, p) => {
+      if (s.queue !== p.queue || s.index !== p.index || s.repeat !== p.repeat) void syncRunway();
+    });
+    useSleepTimer.subscribe(() => void syncRunway());
+  }
+
   for (let i = 0; i < 2; i++) {
     const e = elements[i];
     // Only the session player's clock drives the tick: onTimeUpdate and
@@ -1501,6 +1710,20 @@ export function initAudioEngine(): void {
       // the top. Promote it instead: it becomes active once, where it is.
       if (fade && cur && cur.id === fade.toId) {
         completeTransition("outgoing-ended", state.index);
+        return;
+      }
+      // Next was pressed and that song is already queued in the native player's runway: jump to it, no loading.
+      if (
+        nativeMode &&
+        cur &&
+        !fade &&
+        !armed &&
+        !settling &&
+        rwMirror[0] === cur.id &&
+        state.queue === prev.queue &&
+        state.index === prev.index + 1
+      ) {
+        void runwayNext(cur, state.index, state.playing);
         return;
       }
       // Next was pressed and that song is already prepared in the native player: swap to it at once.
@@ -1728,6 +1951,7 @@ export function engineBoot(): void {
 async function loadTrack(track: Track | null, autoplay: boolean): Promise<void> {
   if (!elements) return;
   disarmSilenceTail();
+  runwayReset(); // a fresh source replaces the player's whole list
   // A fresh load is a new playback session: any arming still waiting on a
   // start belongs to the previous track and must not fire.
   transitionToken += 1;
