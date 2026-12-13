@@ -48,6 +48,8 @@ function recovered(): void {
       return;
     }
     if (announced) useUI.getState().toast("Back online", "success");
+    // The YouTube session failed while offline: build it again first, so the reloads below don't each wait for it.
+    (window.bytune as unknown as { warmSession?: () => void } | undefined)?.warmSession?.();
     refreshHomeAfterReconnect();
     retryBrokenImages();
     window.dispatchEvent(new Event(RECONNECTED_EVENT));

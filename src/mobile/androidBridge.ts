@@ -406,6 +406,8 @@ export function createAndroidBridge(): BlutheistApi {
     // The phone's own sign-in screen (SpotifyLoginActivity) returns the session cookie the backend then adopts.
     spotifyConnect: async () => {
       let cookie = "";
+      // While the person types their password, the engine already reads Spotify's web player: the first token waits for nothing.
+      void inv("spotify:warm").catch(() => undefined);
       try {
         cookie = (await Native.spotifyLogin()).cookie;
       } catch (err) {
@@ -414,6 +416,14 @@ export function createAndroidBridge(): BlutheistApi {
         throw new Error("Spotify sign-in couldn't open on this phone.");
       }
       return inv("spotify:connect", cookie);
+    },
+    /** Builds the YouTube session ahead of time (fire and forget): after a reconnect, or when the app comes back. */
+    warmSession: (): void => {
+      void inv("music:warmsession").catch(() => undefined);
+    },
+    /** Reads Spotify's web player ahead of time (fire and forget). */
+    spotifyWarm: (): void => {
+      void inv("spotify:warm").catch(() => undefined);
     },
     spotifyDisconnect: () => inv("spotify:disconnect"),
     spotifyPlaylists: () => inv("spotify:playlists"),

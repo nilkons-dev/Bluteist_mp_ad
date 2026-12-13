@@ -544,38 +544,51 @@ export async function scanLibrary(
     await new Promise<void>((r) => setImmediate(r));
     lastYield = Date.now();
   };
-  for (const folder of folders) {
-    const walk = async (dir: string, depth: number): Promise<void> => {
-      if (depth > MAX_WALK_DEPTH) return;
-      let entries: fs.Dirent[];
-      try {
-        entries = await fs.promises.readdir(dir, { withFileTypes: true });
-      } catch {
-        failedDirs.push(dir);
-        return;
-      }
-      await breathe();
-      for (const e of entries) {
-        if (e.name.startsWith(".")) continue;
-        const abs = path.join(dir, e.name);
-        if (e.isDirectory()) {
-          await walk(abs, depth + 1);
-        } else if (e.isFile() && isKnownAudio(e.name)) {
-          // One physical file reachable through two imported roots (a parent
-          // and its child both added) is indexed once.
-          const key = abs.toLowerCase();
-          if (seen.has(key)) continue;
-          seen.add(key);
-          files.push({ abs, rel: path.relative(folder.path, abs) });
+  const listFolders = async (): Promise<void> => {
+    for (const folder of folders) {
+      const walk = async (dir: string, depth: number): Promise<void> => {
+        if (depth > MAX_WALK_DEPTH) return;
+        let entries: fs.Dirent[];
+        try {
+          entries = await fs.promises.readdir(dir, { withFileTypes: true });
+        } catch {
+          failedDirs.push(dir);
+          return;
         }
+        await breathe();
+        for (const e of entries) {
+          if (e.name.startsWith(".")) continue;
+          const abs = path.join(dir, e.name);
+          if (e.isDirectory()) {
+            await walk(abs, depth + 1);
+          } else if (e.isFile() && isKnownAudio(e.name)) {
+            // One physical file reachable through two imported roots (a parent
+            // and its child both added) is indexed once.
+            const key = abs.toLowerCase();
+            if (seen.has(key)) continue;
+            seen.add(key);
+            files.push({ abs, rel: path.relative(folder.path, abs) });
+          }
+        }
+      };
+      try {
+        await walk(folder.path, 0);
+      } catch {
+        failedDirs.push(folder.path);
       }
-    };
-    try {
-      await walk(folder.path, 0);
-    } catch {
-      failedDirs.push(folder.path);
+      checkGeneration(generation);
     }
+  };
+  await listFolders();
+  // Nothing at all although folders are imported: storage that is still waking up (the media provider after the phone
+  // woke, a permission dialog just answered) lists as empty rather than failing. Look again a couple of times before
+  // believing it, so a first visit never shows an empty phone.
+  for (let again = 1; again <= 2 && folders.length > 0 && files.length === 0; again++) {
+    await new Promise<void>((r) => setTimeout(r, 900 * again));
     checkGeneration(generation);
+    failedDirs.length = 0;
+    seen.clear();
+    await listFolders();
   }
 
   const tracks: LocalTrack[] = [];
@@ -639,19 +652,18 @@ export async function scanLibrary(
   }
   // Nothing found although songs were found before: if some of those files are still on disk the listing was what
   // failed (no permission yet, storage not ready), not the music. Keep the library as it was.
+  let listingFailed = false;
   if (files.length === 0 && existing.tracks.length > 0 && tracks.length === 0) {
-    const stillThere = existing.tracks.slice(0, 8).some((t) => {
-      try {
-        return fs.existsSync(t.path);
-      } catch {
-        return false;
-      }
-    });
-    if (stillThere) tracks.push(...existing.tracks);
+    // Songs were here a moment ago and now nothing is listed anywhere. Keep them, whether or not a few paths still
+    // answer: a library is never emptied by a scan that could not see the storage. (Removing a folder, or songs
+    // that really are gone, still clears them: a later scan that does list files replaces this list.)
+    tracks.push(...existing.tracks);
+    listingFailed = true;
   }
   const lib: LocalLibrary = {
     folders,
-    scannedAt: Date.now(),
+    // A scan that saw nothing does not count as done: the next visit scans again at once.
+    scannedAt: listingFailed ? existing.scannedAt : Date.now(),
     tracks,
     unplayable: [...unplayable].map(([format, count]) => ({ format, count })),
   };

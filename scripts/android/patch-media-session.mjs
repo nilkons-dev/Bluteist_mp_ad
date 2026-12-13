@@ -74,9 +74,64 @@ function patchNotificationButtons(rootDir) {
   console.log("[patch-media-session] notification play/pause buttons send a real key code");
   return true;
 }
+const MARK3 = "// BLUTHEIST-NATIVE-META";
+
+/**
+ * With the screen off the page is asleep, so nothing told the lock screen about the song the native player moved to
+ * by itself. This adds a method the app's native player calls (by reflection) to put the next song's title, artist,
+ * album, cover and length on the card straight away. Text first, cover when it has downloaded.
+ */
+function patchNativeMetadata(rootDir) {
+  const file = join(rootDir, "node_modules", "@jofr", "capacitor-media-session", "android", "src", "main", "java", "io", "github", "jofr", "capacitor", "mediasessionplugin", "MediaSessionPlugin.java");
+  if (!existsSync(file)) return false;
+  let s = readFileSync(file, "utf8");
+  if (s.includes(MARK3)) return true;
+  const anchor = "    @PluginMethod\n    public void setMetadata(PluginCall call)";
+  must(s, anchor, "setMetadata");
+  const method = `    ${MARK3}
+    /** Called by the app's native player when it moves to the next song itself (the page may be asleep). */
+    public void nativeMetadata(String newTitle, String newArtist, String newAlbum, String artUrl, double durationSec) {
+        try {
+            this.title = newTitle == null ? "" : newTitle;
+            this.artist = newArtist == null ? "" : newArtist;
+            this.album = newAlbum == null ? "" : newAlbum;
+            this.artwork = null;
+            this.duration = durationSec > 0 ? durationSec : 0.0;
+            this.position = 0.0;
+            final String forTitle = this.title;
+            if (service != null) {
+                updateServiceMetadata();
+                updateServicePositionState();
+            }
+            if (artUrl != null && !artUrl.isEmpty()) {
+                Bitmap bm = null;
+                try {
+                    bm = urlToBitmap(artUrl);
+                } catch (Throwable t) {
+                    Log.w(TAG, "Could not load the cover: " + t);
+                }
+                // Still the same song when the cover arrives (another song may have replaced it meanwhile).
+                if (bm != null && forTitle.equals(this.title)) {
+                    this.artwork = bm;
+                    if (service != null) updateServiceMetadata();
+                }
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "native metadata: " + t);
+        }
+    }
+
+`;
+  s = s.replace(anchor, method + anchor);
+  writeFileSync(file, s);
+  console.log("[patch-media-session] lock screen follows the native player's next song");
+  return true;
+}
+
 export function patchMediaSession(rootDir = root) {
   patchCallback(rootDir);
   patchNotificationButtons(rootDir);
+  patchNativeMetadata(rootDir);
   const file = join(rootDir, "node_modules", "@jofr", "capacitor-media-session", "android", "src", "main", "java", "io", "github", "jofr", "capacitor", "mediasessionplugin", "MediaSessionPlugin.java");
   if (!existsSync(file)) {
     console.warn("[patch-media-session] plugin source not found; skipped");

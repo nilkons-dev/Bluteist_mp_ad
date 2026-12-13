@@ -78,11 +78,17 @@ export const useSpotify = create<SpotifyState>((set, get) => ({
     if (get().connecting) return;
     set({ connecting: true });
     try {
-      set({ status: await requireBridge().spotifyConnect() });
-      await get().refresh();
+      const status = await requireBridge().spotifyConnect();
+      // Connected: show it at once, with Liked Songs already in the list. The rest of the playlists fill in as they arrive,
+      // so the menu never sits on "Connecting…" while Spotify is still being read.
+      set({
+        status,
+        ...(status.connected && !get().playlists.length ? { playlists: [{ id: "liked", name: "Liked Songs" } as SpotifyPlaylistInfo] } : {}),
+      });
     } finally {
       set({ connecting: false });
     }
+    if (get().status.connected) void get().refresh().catch(() => undefined);
   },
   disconnect: async () => {
     set({ status: await requireBridge().spotifyDisconnect(), playlists: [] });
@@ -104,6 +110,8 @@ export function watchSpotify(): () => void {
   const read = (): void => {
     if (stopped) return;
     last = Date.now();
+    // Someone already connected: have Spotify's web player read before the first playlist read needs it.
+    if (retry === 0 && useSpotify.getState().status.connected) (window.bytune as unknown as { spotifyWarm?: () => void } | undefined)?.spotifyWarm?.();
     useSpotify
       .getState()
       .refresh()

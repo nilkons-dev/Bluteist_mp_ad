@@ -105,6 +105,8 @@ function readLibCache(): LibState | null {
 }
 function writeLibCache(l: LibState): void {
   if (!isAndroid) return;
+  // An empty answer is never kept: it would hide the songs on the next start until the engine answered.
+  if (l.tracks.length === 0) return;
   try {
     const json = JSON.stringify(l);
     if (json.length < 3_500_000) localStorage.setItem(LIB_CACHE, json);
@@ -152,31 +154,49 @@ export function LocalMusicView() {
   const openPath = routeParam === ALL || routeParam === OPENED || openFolder ? routeParam : null;
 
   const refresh = async (): Promise<void> => {
-    const [l, statuses, files] = await Promise.all([
+    // Each read stands alone: one failing (folder statuses, opened files) must not keep the song list from showing.
+    const [libR, statusR, filesR] = await Promise.allSettled([
       window.bytune?.localLibrary(),
       window.bytune?.libraryFolderStatuses?.(),
       window.bytune?.openedFiles?.(),
     ]);
+    const l = libR.status === "fulfilled" ? libR.value : undefined;
     if (l && !looksLost(libRef.current, l as LibState)) setLib(l as LibState);
-    if (files) setOpened(files);
-    if (statuses) {
-      setMissing(new Set((statuses as FolderStatus[]).filter((st) => !st.exists).map((st) => st.path)));
+    if (filesR.status === "fulfilled" && filesR.value) setOpened(filesR.value);
+    if (statusR.status === "fulfilled" && statusR.value) {
+      setMissing(new Set((statusR.value as FolderStatus[]).filter((st) => !st.exists).map((st) => st.path)));
     }
+    if (!l) throw new Error("library unavailable");
   };
 
+  /** The first answer can fail while the engine is still starting; ask again (1, 2, 4, 8 s) until one comes. */
+  const firstLoad = async (): Promise<void> => {
+    for (let i = 0; i < 5 && !stopRef.current; i++) {
+      try {
+        await refresh();
+        return;
+      } catch {
+        await new Promise<void>((r) => setTimeout(r, 1000 * 2 ** i));
+      }
+    }
+  };
+  const stopRef = useRef(false);
+
   useEffect(() => {
-    void refresh();
+    stopRef.current = false;
+    void firstLoad();
     // A song downloaded into the folder (panel drop or Downloads view) lands
     // on disk in the main process — this event carries the fresh scan.
     const onChanged = (e: Event): void => {
       const detail = (e as CustomEvent).detail as LibState | undefined;
       if (detail) setLib(detail);
-      else void refresh();
+      else void refresh().catch(() => undefined);
     };
     window.addEventListener("bytune:local-library-updated", onChanged);
-    const onOpened = (): void => void refresh();
+    const onOpened = (): void => void refresh().catch(() => undefined);
     window.addEventListener(OPENED_FILES_EVENT, onOpened);
     return () => {
+      stopRef.current = true;
       window.removeEventListener("bytune:local-library-updated", onChanged);
       window.removeEventListener(OPENED_FILES_EVENT, onOpened);
     };
@@ -202,7 +222,8 @@ export function LocalMusicView() {
   const autoScanned = useRef(false);
   useEffect(() => {
     if (!isAndroid || autoScanned.current || !lib) return;
-    if (lib.folders.length === 0 && lib.tracks.length === 0) {
+    // No songs yet (nothing imported, or a scan that saw nothing): look for the music on the device right away.
+    if (lib.tracks.length === 0) {
       autoScanned.current = true;
       void rescan();
     }
@@ -214,7 +235,7 @@ export function LocalMusicView() {
   useEffect(() => {
     if (!isAndroid || visitScanned.current || !lib || autoScanned.current) return;
     visitScanned.current = true;
-    if (Date.now() - (lib.scannedAt || 0) > 15_000) void rescan(true);
+    if (lib.tracks.length === 0 || Date.now() - (lib.scannedAt || 0) > 15_000) void rescan(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lib]);
 
@@ -224,9 +245,16 @@ export function LocalMusicView() {
     try {
       // Phone: first look for music anywhere on the device (every folder Android's media index knows), then scan it.
       const bridge = window.bytune as unknown as { scanDevice?: (f: boolean) => Promise<unknown> };
-      const res = isAndroid && bridge.scanDevice ? await bridge.scanDevice(settings.filterNonMusicAudio) : await window.bytune.scanLibrary(settings.filterNonMusicAudio);
-      if (!looksLost(libRef.current, res as LibState)) setLib(res as LibState);
-      void refresh();
+      const scanOnce = (): Promise<unknown> =>
+        isAndroid && bridge.scanDevice ? bridge.scanDevice(settings.filterNonMusicAudio) : window.bytune!.scanLibrary(settings.filterNonMusicAudio);
+      let res = (await scanOnce()) as LibState;
+      // A scan that sees no song on a phone is asked again before it is believed (storage can still be waking up).
+      for (let again = 1; isAndroid && again <= 2 && res.tracks.length === 0 && !stopRef.current; again++) {
+        await new Promise<void>((r) => setTimeout(r, 1500 * again));
+        res = (await scanOnce()) as LibState;
+      }
+      if (!looksLost(libRef.current, res)) setLib(res);
+      void refresh().catch(() => undefined);
       if (!quiet) toast("Local library scanned", "success");
     } catch (err) {
       if (!quiet) toast(isAndroid && err instanceof Error && err.message ? err.message : "Scan failed", "error");
@@ -251,7 +279,7 @@ export function LocalMusicView() {
       settings.setLocalMusicFolder(dir);
       const scanned = await window.bytune.scanLibrary(settings.filterNonMusicAudio);
       setLib(scanned as LibState);
-      void refresh();
+      void refresh().catch(() => undefined);
       toast(n === 1 ? `Imported "${res.added[0].name}"` : `Imported ${n} folders`, "success");
     } catch {
       toast("Couldn't import that folder", "error");

@@ -60,6 +60,8 @@ public class BlutheistAudio extends Plugin {
 
     /** Per-song loudness gain of the songs waiting in the runway, by track id (the page decides it). */
     private final HashMap<String, Float> itemVol = new HashMap<>();
+    /** What the lock screen shows for each queued song: title, artist, album, cover address, seconds. */
+    private final HashMap<String, String[]> itemMeta = new HashMap<>();
     /** Loudness gain of the song that plays now on each deck (the page reports it with runwaySet). */
     private final float[] curGain = new float[]{1f, 1f};
 
@@ -107,6 +109,36 @@ public class BlutheistAudio extends Plugin {
         } catch (Exception ignored) {
             // a phone that refuses the locks still plays; the other safeguards stay
         }
+    }
+
+    /**
+     * Puts a song's title, cover and length on the lock screen and notification from here. The media session belongs
+     * to a plugin that is normally told by the page; with the screen off the page is asleep, so the card kept showing
+     * the song before. The plugin is reached by reflection (nativeMetadata is added to it at build time by
+     * scripts/android/patch-media-session.mjs), and the cover is downloaded off the main thread.
+     */
+    private void pushLockScreen(final String[] m) {
+        final com.getcapacitor.Bridge br = getBridge();
+        if (br == null) return;
+        new Thread(() -> {
+            try {
+                final com.getcapacitor.PluginHandle h = br.getPlugin("MediaSession");
+                if (h == null) return;
+                final Object inst = h.getInstance();
+                if (inst == null) return;
+                double dur = 0;
+                try {
+                    dur = Double.parseDouble(m[4]);
+                } catch (Exception ignored) {
+                    // unknown length
+                }
+                inst.getClass()
+                    .getMethod("nativeMetadata", String.class, String.class, String.class, String.class, double.class)
+                    .invoke(inst, m[0], m[1], m[2], m[3], dur);
+            } catch (Throwable ignored) {
+                // the page updates the card when it wakes
+            }
+        }, "bl-lockmeta").start();
     }
 
     private AudioManager audio;
@@ -220,6 +252,12 @@ public class BlutheistAudio extends Plugin {
         final Context ctx = getContext();
         p =
             new ExoPlayer.Builder(ctx)
+                // Starts after 0.8 s of sound instead of 2.5 s (a slow connection no longer waits for a big first
+                // helping), then keeps 30-60 s ahead so a dip in the signal does not stop the song.
+                .setLoadControl(
+                    new androidx.media3.exoplayer.DefaultLoadControl.Builder()
+                        .setBufferDurationsMs(30_000, 60_000, 800, 2_500)
+                        .build())
                 .setHandleAudioBecomingNoisy(true)
                 .setWakeMode(C.WAKE_MODE_NETWORK)
                 .build();
@@ -288,6 +326,9 @@ public class BlutheistAudio extends Plugin {
                         if (pl.getPlayWhenReady()) emit(id, "playing");
                     }
                     if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
+                        // The lock screen and notification follow at once, without waiting for the (maybe sleeping) page.
+                        final String[] meta = itemMeta.get(mid);
+                        if (meta != null) pushLockScreen(meta);
                         final JSObject o = base(id, "advanced");
                         o.put("mid", mid);
                         notifyListeners("audio", o);
@@ -799,6 +840,7 @@ public class BlutheistAudio extends Plugin {
                 final ArrayList<String> ids = new ArrayList<>();
                 final ArrayList<String> urls = new ArrayList<>();
                 if (itemVol.size() > 100) itemVol.clear();
+                if (itemMeta.size() > 100) itemMeta.clear();
                 for (int i = 0; i < items.length(); i++) {
                     final org.json.JSONObject o = items.getJSONObject(i);
                     final String tid = o.optString("id", "");
@@ -807,6 +849,10 @@ public class BlutheistAudio extends Plugin {
                     ids.add(tid);
                     urls.add(url);
                     itemVol.put(tid, (float) Math.max(0.0, Math.min(1.0, o.optDouble("vol", 1.0))));
+                    itemMeta.put(tid, new String[]{
+                        o.optString("title", ""), o.optString("artist", ""), o.optString("album", ""),
+                        o.optString("art", ""), String.valueOf(o.optDouble("dur", 0.0))
+                    });
                 }
                 final int ci = p.getCurrentMediaItemIndex();
                 final int count = p.getMediaItemCount();

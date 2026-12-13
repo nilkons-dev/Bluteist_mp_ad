@@ -17,6 +17,13 @@ export interface RunwayItem {
   id: string;
   url: string;
   vol: number;
+  /** What the lock screen shows when the player reaches this song by itself (the page may be asleep by then). */
+  title?: string;
+  artist?: string;
+  album?: string;
+  art?: string;
+  /** seconds, 0 when unknown */
+  dur?: number;
 }
 
 interface AudioPlugin {

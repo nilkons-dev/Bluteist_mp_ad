@@ -457,6 +457,12 @@ function registerIpc(): void {
     if (typeof cookie !== "string" || cookie.length > 4000) throw new Error("Spotify sign-in didn't complete.");
     return spotify.connectWithCookie(cookie);
   });
+  handle("music:warmsession", () => {
+    music.warmSession();
+  });
+  handle("spotify:warm", async () => {
+    await spotify.warmSpotify();
+  });
   handle("spotify:disconnect", async () => {
     await spotify.disconnectSpotify();
     return spotify.spotifyStatus();
@@ -776,6 +782,8 @@ async function boot(): Promise<void> {
   registerIpc();
   stats.initStats();
   void startStreamProxy().catch((err) => console.warn("[blutheist] stream proxy failed:", err));
+  // Everything the first online song and the first search need is made now, while the first screen is still drawing.
+  music.warmSession();
   updates.startUpdates(
     (s) => emit("updates:changed", s),
     () => emit("ui:openSettings", "about")

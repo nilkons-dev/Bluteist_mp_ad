@@ -69,18 +69,40 @@ const CHANGED = "Spotify changed something, so Blutheist couldn't read it. Try a
 const EXPIRED = "Your Spotify session has ended. Connect Spotify again.";
 
 const saved = (): Saved => (persist.readData(STORE) as Saved | null) ?? {};
-const save = (patch: Partial<Saved>): Promise<void> => persist.writeData(STORE, { ...saved(), ...patch });
+/**
+ * Every write reads the file, changes one part and writes it back, so two writes in flight at once could lose one of them
+ * (the profile name saved in the background while the playlists are saved). They go through one line instead.
+ */
+let writeLine: Promise<unknown> = Promise.resolve();
+function inLine<T>(job: () => Promise<T>): Promise<T> {
+  const run = writeLine.then(job, job);
+  writeLine = run.catch(() => undefined);
+  return run;
+}
+const writeNow = (patch: Partial<Saved>): Promise<void> => persist.writeData(STORE, { ...saved(), ...patch });
+const save = (patch: Partial<Saved>): Promise<void> => inLine(() => writeNow(patch));
 const account = (owner = currentOwner()): Account => saved().owners?.[owner] ?? {};
 /** Updates one owner's record (null removes it). */
 function saveAccount(patch: Partial<Account> | null, owner = currentOwner()): Promise<void> {
-  const owners = { ...saved().owners };
-  if (patch) owners[owner] = { ...owners[owner], ...patch };
-  else delete owners[owner];
-  return save({ owners });
+  return inLine(() => {
+    const owners = { ...saved().owners };
+    if (patch) owners[owner] = { ...owners[owner], ...patch };
+    else delete owners[owner];
+    return writeNow({ owners });
+  });
 }
 
-function get(url: string, init: RequestInit = {}): Promise<Response> {
-  return fetch(url, { ...init, headers: { "User-Agent": UA, ...(init.headers as Record<string, string>) }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+/** A read of Spotify. A plain read that fails for the network's sake (not Spotify's answer) is tried once more. */
+async function get(url: string, init: RequestInit = {}, timeoutMs = TIMEOUT_MS): Promise<Response> {
+  const once = (): Promise<Response> =>
+    fetch(url, { ...init, headers: { "User-Agent": UA, ...(init.headers as Record<string, string>) }, signal: AbortSignal.timeout(timeoutMs) });
+  const plain = !init.body && (!init.method || init.method === "GET");
+  try {
+    return await once();
+  } catch (err) {
+    if (!plain) throw err;
+    return once();
+  }
 }
 
 /** In-session state of the current owner's connection: its token, and why it last failed. */
@@ -102,7 +124,8 @@ function readPlayer(): Promise<Player> {
     const page = await (await get(`${WEB}/`)).text();
     const url = web.playerScriptUrl(page);
     if (!url) throw new web.SpotifyFormatError("No web player script on Spotify's page");
-    const script = await (await get(url)).text();
+    // Its script is about 4 MB: on a slow connection that needs longer than a normal read.
+    const script = await (await get(url, {}, 60_000)).text();
     const hashes: Partial<Record<Operation, string>> = {};
     for (const op of Object.keys(KNOWN_HASHES) as Operation[]) {
       const hash = web.queryHash(script, op);
@@ -324,13 +347,30 @@ async function adopt(cookie: string): Promise<void> {
   // A new Spotify account here starts afresh: no name or playlists of the one before.
   await saveAccount(null);
   await saveAccount({ cookie: sealSecret(cookie) });
-  try {
-    const name = web.parseProfileName(await query("profileAttributes", {}, s.access.token));
-    await saveAccount({ name });
-  } catch (err) {
-    console.warn("[blutheist] spotify: profile:", err instanceof Error ? err.message : err);
-  }
   s.problem = null;
+  // The account's name is nice to show, not needed to connect: it arrives on its own while the playlists load.
+  const owner = currentOwner();
+  const token = s.access.token;
+  void (async () => {
+    try {
+      const name = web.parseProfileName(await query("profileAttributes", {}, token));
+      if (account(owner).cookie) await saveAccount({ name }, owner);
+    } catch (err) {
+      console.warn("[blutheist] spotify: profile:", err instanceof Error ? err.message : err);
+    }
+  })();
+}
+
+/**
+ * Reads the web player's script ahead of time (while the person is still typing their password, or as the app opens
+ * for someone already connected), so the first token and playlist read don't wait for a 4 MB download.
+ */
+export async function warmSpotify(): Promise<void> {
+  try {
+    if (!known()?.secret) await readPlayer();
+  } catch {
+    /* the real read tries again and reports */
+  }
 }
 
 const SIGN_IN_HOST = /^(?:[a-z0-9-]+\.)*spotify\.com$|^accounts\.google\.com$|^appleid\.apple\.com$|^(?:www|m)\.facebook\.com$/i;

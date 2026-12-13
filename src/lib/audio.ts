@@ -56,6 +56,7 @@ import { createMediaKeyTap } from "./media-key-tap";
 import { useSleepTimer } from "./sleepTimer";
 import { isBackground } from "./background";
 import { isAndroid } from "../mobile/env";
+import { lockScreenArt } from "./lockArt";
 import { warmTracks } from "./warm";
 import { NativeDeck, abandonNativeAudio, nativeAudioAvailable, nativeEqSet, nativeEqUsable, nativeSetMain, type RunwayItem } from "../mobile/nativeAudio";
 import { inRoom, stopHere, useRoom } from "../stores/room";
@@ -1052,7 +1053,16 @@ async function syncRunway(): Promise<void> {
     for (const t of want.list) {
       const url = await runwayUrl(t);
       if (!url) break;
-      items.push({ id: t.id, url, vol: Math.min(1, Math.max(0, levelOf(t.id))) });
+      items.push({
+        id: t.id,
+        url,
+        vol: Math.min(1, Math.max(0, levelOf(t.id))),
+        title: t.title,
+        artist: t.artist,
+        album: (t as { album?: string }).album ?? "",
+        art: lockScreenArt(t.thumb),
+        dur: t.duration && t.duration > 0 ? t.duration : 0,
+      });
     }
     const st = usePlayer.getState();
     const moved = st.index !== startIndex || st.queue[st.index]?.id !== want.cur.id || loadedId !== want.cur.id || fade || armed || settling;
