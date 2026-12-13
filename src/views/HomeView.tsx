@@ -25,6 +25,7 @@ import { QuickPicks, buildQuickPicks } from "../mobile/QuickPicks";
 import { useStarter } from "../lib/recs/starter";
 import { HomeShortcuts } from "../mobile/HomeShortcuts";
 import { StarterShelves } from "../mobile/StarterShelves";
+import { YouMayLike } from "../mobile/YouMayLike";
 
 /** Cold-start browse chips — the honest fallback while taste is unknown. */
 function MoodChips({ moods }: { moods: string[] }) {
@@ -202,6 +203,7 @@ export function HomeView() {
       <h1 className="m-greeting font-display text-[30px] font-extrabold tracking-tight text-ink-hi leading-none mb-5">{greeting}</h1>
       <div className="relative space-y-7">
         {isAndroid && <HomeShortcuts />}
+        {isAndroid && <YouMayLike skip={quick} />}
         {isAndroid && (
           <QuickPicks
             tracks={quick}

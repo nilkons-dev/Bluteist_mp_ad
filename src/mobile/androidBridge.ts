@@ -31,6 +31,7 @@ interface NativePlugin {
   deleteAudio(opts: { path: string }): Promise<{ ok: boolean }>;
   allFilesAccess(): Promise<{ ok: boolean }>;
   requestAllFilesAccess(): Promise<void>;
+  openAppSettings(): Promise<void>;
   spectrumPermission(): Promise<{ granted: boolean }>;
   requestSpectrumPermission(): Promise<{ granted: boolean }>;
   spectrumStart(): Promise<{ granted: boolean }>;
@@ -43,16 +44,14 @@ interface NativePlugin {
 }
 const Native = registerPlugin<NativePlugin>("BlutheistNative");
 
-let audioPermOk = false;
+/** Asked every time (a cheap check): a permission switched off in Settings later is noticed, and asked for again. */
 async function ensureAudioPermission(): Promise<boolean> {
-  if (audioPermOk) return true;
   try {
     const cur = await Native.audioPermission();
-    audioPermOk = cur.granted || (await Native.requestAudioPermission()).granted;
+    return cur.granted || (await Native.requestAudioPermission()).granted;
   } catch {
-    audioPermOk = true; // plugin missing (a dev build): let the filesystem say what it says
+    return true; // plugin missing (a dev build): let the filesystem say what it says
   }
-  return audioPermOk;
 }
 
 /** Folders whose parent is already in the list add nothing (importing a folder takes its subfolders with it). */
@@ -520,6 +519,11 @@ export const androidNative = {
   keepAwake: (on: boolean) => Native.keepAwake({ on }).catch(() => undefined),
   allFilesAccess: () => Native.allFilesAccess().then((r) => r.ok).catch(() => true),
   requestAllFilesAccess: () => Native.requestAllFilesAccess().catch(() => undefined),
+  /** Is the music on the phone readable by the app right now? (true when the check itself is unavailable) */
+  audioAccess: (): Promise<boolean> => Native.audioPermission().then((r) => r.granted).catch(() => true),
+  /** Asks for it (the system question); false when refused. */
+  requestAudioAccess: (): Promise<boolean> => Native.requestAudioPermission().then((r) => r.granted).catch(() => false),
+  openAppSettings: () => Native.openAppSettings().catch(() => undefined),
   deleteAudio: (path: string) => Native.deleteAudio({ path }).then((r) => r.ok).catch(() => false),
   spectrumPermission: () => Native.spectrumPermission().then((r) => r.granted).catch(() => false),
   requestSpectrumPermission: () => Native.requestSpectrumPermission().then((r) => r.granted).catch(() => false),

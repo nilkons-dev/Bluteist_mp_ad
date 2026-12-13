@@ -526,7 +526,33 @@ async function readTrackFile(abs: string, stat: fs.Stats, stillCurrent: () => vo
   }
 }
 
+/**
+ * One scan at a time. Every visit to Local Music asks for a scan; several full scans of the same thousands of files
+ * at once starved the engine's one thread (nothing played, nothing showed) and each started from nothing. A request
+ * that arrives while a scan runs joins it; one with different settings waits for it and then runs once more.
+ */
+let scanRunning: { filterNonMusic: boolean; done: Promise<LocalLibrary> } | null = null;
 export async function scanLibrary(
+  filterNonMusic: boolean,
+  onProgress?: (done: number, total: number) => void
+): Promise<LocalLibrary> {
+  for (;;) {
+    const cur = scanRunning;
+    if (!cur) break;
+    if (cur.filterNonMusic === filterNonMusic) return cur.done;
+    await cur.done.catch(() => undefined);
+  }
+  const run = scanLibraryNow(filterNonMusic, onProgress);
+  const entry = { filterNonMusic, done: run };
+  scanRunning = entry;
+  try {
+    return await run;
+  } finally {
+    if (scanRunning === entry) scanRunning = null;
+  }
+}
+
+async function scanLibraryNow(
   filterNonMusic: boolean,
   onProgress?: (done: number, total: number) => void
 ): Promise<LocalLibrary> {
@@ -597,44 +623,92 @@ export async function scanLibrary(
   const unplayable = new Map<string, number>();
   const leaveOut = (format: string): void => void unplayable.set(format, (unplayable.get(format) ?? 0) + 1);
   let done = 0;
-  for (const f of files) {
-    checkGeneration(generation);
-    done++;
-    if (onProgress && done % 10 === 0) onProgress(done, files.length);
+  // Results sit at their file's place, so the list keeps the folder order however the parsing interleaves.
+  const results: (LocalTrack | null)[] = new Array(files.length).fill(null);
+  const visited = new Set<string>();
+  /** What one file becomes: its record, or null when it is left out. */
+  const readOne = async (f: { abs: string; rel: string }): Promise<LocalTrack | null> => {
     const prev = prevByPath.get(f.abs);
-    if (done % 25 === 0) await breathe();
     let stat: fs.Stats;
     try {
       stat = await fs.promises.stat(f.abs);
     } catch {
-      continue;
+      return null;
     }
     // Unchanged since the last scan — carry the previous record forward, unless
     // it predates the format fields (codec, ReplayGain …): those read once more.
     if (prev && prev.mtime === Math.floor(stat.mtimeMs) && prev.codec !== undefined) {
       const format = unplayableFormat(prev.path, prev.codec);
-      if (format) leaveOut(format);
-      else tracks.push(prev);
-      continue;
+      if (format) {
+        leaveOut(format);
+        return null;
+      }
+      return prev;
     }
     // WMA and AIFF show by their extension; ALAC needs its tags read (it shares .m4a with AAC).
     const byExtension = unplayableFormat(f.abs);
     if (byExtension) {
       leaveOut(byExtension);
-      continue;
+      return null;
     }
     const track = await readTrackFile(f.abs, stat, () => checkGeneration(generation));
     const byCodec = unplayableFormat(f.abs, track.codec);
     if (byCodec) {
       leaveOut(byCodec);
-      continue;
+      return null;
     }
     // Mobile parity: sub-30s clips are ineligible, and a track whose duration
     // couldn't be read at all is excluded rather than guessed about.
-    if (track.duration < MIN_DURATION_SEC) continue;
-    if (filterNonMusic && isNonMusic(f.rel.replace(/\\/g, "/"), path.basename(f.abs))) continue;
-    tracks.push(track);
-  }
+    if (track.duration < MIN_DURATION_SEC) return null;
+    if (filterNonMusic && isNonMusic(f.rel.replace(/\\/g, "/"), path.basename(f.abs))) return null;
+    return track;
+  };
+  // The library is saved while the scan runs (the first songs after a few seconds, then every few more), so a big
+  // collection shows up as it is read instead of after the very last file, and a scan cut short (the app closed, the
+  // phone's memory cleaner) is picked up again by the next one, which reuses everything already read.
+  let lastPartial = Date.now();
+  let partialBusy = false;
+  let savedOnce = false;
+  const savePartial = async (): Promise<void> => {
+    if (partialBusy || Date.now() - lastPartial < (savedOnce ? 6000 : 2500)) return;
+    partialBusy = true;
+    lastPartial = Date.now();
+    try {
+      const mine = results.filter((t): t is LocalTrack => t !== null);
+      const rest = existing.tracks.filter((t) => !visited.has(t.path));
+      const snapshot = [...mine, ...rest];
+      if (snapshot.length === 0) return;
+      savedOnce = true;
+      await mutateLibrary(async () => {
+        await saveLocalLibrary(
+          { folders: readLocalLibrary().folders, scannedAt: existing.scannedAt, tracks: snapshot, unplayable: existing.unplayable ?? [] },
+          generation
+        );
+      });
+    } catch {
+      /* the final save below is the one that counts */
+    } finally {
+      partialBusy = false;
+    }
+  };
+  let nextIndex = 0;
+  const worker = async (): Promise<void> => {
+    for (;;) {
+      const i = nextIndex++;
+      if (i >= files.length) return;
+      checkGeneration(generation);
+      const f = files[i];
+      results[i] = await readOne(f);
+      visited.add(f.abs);
+      done++;
+      if (onProgress && done % 10 === 0) onProgress(done, files.length);
+      if (done % 25 === 0) await breathe();
+      void savePartial();
+    }
+  };
+  // Three files at a time: the waits on the phone's storage overlap, and the engine's thread still has room for a song.
+  await Promise.all(Array.from({ length: Math.min(3, files.length) }, () => worker()));
+  for (const t of results) if (t) tracks.push(t);
 
   checkGeneration(generation);
   // A folder that could not be listed this time is not an empty folder: its songs from the last scan stay. Without

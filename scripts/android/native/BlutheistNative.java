@@ -361,6 +361,19 @@ public class BlutheistNative extends Plugin {
         call.resolve();
     }
 
+    /** Opens this app's page in the phone's Settings, where its permissions (Music and audio, Files) can be switched on. */
+    @PluginMethod
+    public void openAppSettings(PluginCall call) {
+        try {
+            Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getContext().getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+        } catch (Throwable ignored) {
+            // no such screen on this phone
+        }
+        call.resolve();
+    }
+
     /** The recorded crash report (empty when the last run ended normally). */
     @PluginMethod
     public void lastCrash(PluginCall call) {

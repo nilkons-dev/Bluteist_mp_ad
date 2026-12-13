@@ -129,6 +129,11 @@ export function LocalMusicView() {
   const [opened, setOpened] = useState<LocalTrack[]>([]);
   const [missing, setMissing] = useState<Set<string>>(new Set());
   const [scanning, setScanning] = useState(false);
+  /** A scan is running (quiet ones too): the list is read again every few seconds so songs show up as they are found. */
+  const [busy, setBusy] = useState(false);
+  const scanRef = useRef(false);
+  /** Whether the phone lets the app read its music ("unknown" until asked; only matters on Android). */
+  const [access, setAccess] = useState<"unknown" | "ok" | "denied">("unknown");
   const [tab, setTab] = useState<Tab>("songs");
   const [sort, setSort] = useState<Sort>("title");
   const [q, setQ] = useState("");
@@ -239,8 +244,53 @@ export function LocalMusicView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lib]);
 
+  const checkAccess = async (): Promise<boolean> => {
+    if (!isAndroid) return true;
+    const ok = await androidNative.audioAccess();
+    setAccess(ok ? "ok" : "denied");
+    return ok;
+  };
+  /** The banner's button: ask Android again; when it won't ask any more, open this app's page in Settings. */
+  const fixAccess = async (): Promise<void> => {
+    if (await androidNative.requestAudioAccess()) {
+      setAccess("ok");
+      void rescan();
+      return;
+    }
+    setAccess("denied");
+    void androidNative.openAppSettings();
+  };
+  // Back from Settings (or from the system question): look again, and read the music as soon as it is allowed.
+  useEffect(() => {
+    if (!isAndroid) return;
+    void checkAccess();
+    const onShow = (): void => {
+      if (document.hidden) return;
+      void checkAccess().then((ok) => {
+        if (ok && (libRef.current?.tracks.length ?? 0) === 0) void rescan(true);
+      });
+    };
+    document.addEventListener("visibilitychange", onShow);
+    return () => document.removeEventListener("visibilitychange", onShow);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // While a scan runs, read the saved list every 2.5 s: the engine saves the songs it has read as it goes.
+  useEffect(() => {
+    if (!isAndroid || !busy) return;
+    const t = window.setInterval(() => void refresh().catch(() => undefined), 2500);
+    return () => window.clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [busy]);
+
   const rescan = async (quiet = false): Promise<void> => {
     if (!window.bytune) return;
+    // One scan at a time from this screen; asking again while it runs only shows it.
+    if (scanRef.current) {
+      if (!quiet) setScanning(true);
+      return;
+    }
+    scanRef.current = true;
+    setBusy(true);
     if (!quiet) setScanning(true);
     try {
       // Phone: first look for music anywhere on the device (every folder Android's media index knows), then scan it.
@@ -257,8 +307,12 @@ export function LocalMusicView() {
       void refresh().catch(() => undefined);
       if (!quiet) toast("Local library scanned", "success");
     } catch (err) {
-      if (!quiet) toast(isAndroid && err instanceof Error && err.message ? err.message : "Scan failed", "error");
+      // Refused access is shown as a button on the page, whether or not the scan was a quiet one.
+      if (isAndroid && err instanceof Error && /allow access to music/i.test(err.message)) setAccess("denied");
+      else if (!quiet) toast(isAndroid && err instanceof Error && err.message ? err.message : "Scan failed", "error");
     } finally {
+      scanRef.current = false;
+      setBusy(false);
       setScanning(false);
     }
   };
@@ -426,6 +480,7 @@ export function LocalMusicView() {
   if (!lib || (lib.folders.length === 0 && opened.length === 0)) {
     return (
       <div className="pt-6">
+        {access === "denied" && <AccessBanner onFix={() => void fixAccess()} />}
         <EmptyState
           icon={FolderOpen}
           title="Play your own files"
@@ -515,7 +570,8 @@ export function LocalMusicView() {
           </button>
         </CollectionHero>
 
-        {scanning && <Scanning />}
+        {access === "denied" && <AccessBanner onFix={() => void fixAccess()} />}
+        {scanning && <Scanning found={lib.tracks.length} />}
 
         <section aria-label="Your local music" className="stack-grid mt-8">
           {lib.folders.length > 0 && (
@@ -778,7 +834,8 @@ export function LocalMusicView() {
         </button>
       )}
 
-      {scanning && <Scanning />}
+      {access === "denied" && <AccessBanner onFix={() => void fixAccess()} />}
+      {scanning && <Scanning found={lib.tracks.length} />}
 
       <div className="mt-5">
         {!scanning && tab === "songs" && (scoped.length === 0 || tracks.length === 0) && (
@@ -898,12 +955,30 @@ export function LocalMusicView() {
   );
 }
 
-/** While a scan runs: what it's doing. */
-function Scanning() {
+/** While a scan runs: what it's doing, and how many songs it has found so far. */
+function Scanning({ found }: { found: number }) {
   return (
     <div className="mt-6 flex items-center gap-3 text-[13px] text-ink-dim">
       <span className="w-4 h-4 rounded-full border-2 border-ink-hi/15 border-t-accent animate-spin" />
-      Reading tags and artwork…
+      {found > 0 ? `Reading tags and artwork… ${found} songs so far` : "Looking for music on your phone…"}
+    </div>
+  );
+}
+
+/** Shown when Android has not let the app read the phone's music: the one thing that makes a scan find nothing. */
+function AccessBanner({ onFix }: { onFix: () => void }) {
+  return (
+    <div className="mt-6 rounded-2xl border border-ink-hi/15 bg-ink-hi/[0.06] p-4 flex items-center gap-3">
+      <div className="min-w-0 flex-1">
+        <div className="text-[14px] font-semibold text-ink-hi">Allow access to your music</div>
+        <div className="text-[12.5px] text-ink-dim mt-0.5">Android hasn't let Blutheist read the songs on this phone yet.</div>
+      </div>
+      <button
+        onClick={onFix}
+        className="shrink-0 h-9 px-4 rounded-full bg-accent text-[13px] font-semibold text-on-primary active:scale-95 transition-transform"
+      >
+        Allow
+      </button>
     </div>
   );
 }
