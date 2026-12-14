@@ -7,6 +7,7 @@
  */
 import { useEffect, useId, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { usePlayer, shownTrack } from "../stores/player";
+import { useLibrary } from "../stores/library";
 import { fmtTime } from "../lib/format";
 import { EYE_ALMOND, EYE_BODY, EYE_VIEWBOX } from "./eyeBrand";
 import "./eyeTransport.css";
@@ -155,7 +156,10 @@ export function EyeTransport() {
     // Music): one transform write when the buffer grows, never a React render.
     const drawBuffered = (): void => {
       const s = usePlayer.getState();
-      const r = s.duration > 0 ? Math.min(1, Math.max(0, s.buffered, s.position / s.duration)) : 0;
+      // Only a song that is really being loaded shows it: a song on the phone (local, or downloaded) is already whole.
+      const t = shownTrack(s);
+      const onPhone = !!t && (!!t.localPath || t.id.startsWith("local:") || useLibrary.getState().downloads[t.id]?.status === "done");
+      const r = s.duration > 0 && !onPhone ? Math.min(1, Math.max(0, s.buffered, s.position / s.duration)) : 0;
       if (bufRef.current) bufRef.current.style.transform = `scaleX(${r})`;
     };
     drawBuffered();
@@ -163,8 +167,12 @@ export function EyeTransport() {
       if (s.position !== p.position || s.duration !== p.duration) draw();
       if (s.buffered !== p.buffered || s.duration !== p.duration || s.queue !== p.queue || s.index !== p.index) drawBuffered();
     });
+    const offLib = useLibrary.subscribe((s, p) => {
+      if (s.downloads !== p.downloads) drawBuffered();
+    });
     return () => {
       off();
+      offLib();
       ro?.disconnect();
       document.documentElement.classList.remove("m-seeking");
     };
