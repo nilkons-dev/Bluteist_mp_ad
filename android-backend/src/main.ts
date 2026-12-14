@@ -369,6 +369,21 @@ function registerIpc(): void {
   handle("files:take", () => openedBatches.splice(0));
   handle("library:opened", () => locallib.openedFiles());
   handle("library:forgetOpened", (id: unknown) => (typeof id === "string" && id.startsWith("local:") ? locallib.forgetOpenedFile(id) : locallib.openedFiles()));
+  // The phone's media index, sent in pieces (one message that large is slow to cross) and then put in the library at
+  // once: Local Music shows every song the moment it opens, and the scan that follows only adds what the files' own
+  // tags have beyond it.
+  let indexBuffer: unknown[] = [];
+  handle("library:seedIndex", (chunk: unknown, reset?: boolean) => {
+    if (reset === true) indexBuffer = [];
+    if (Array.isArray(chunk) && indexBuffer.length < 40_000) indexBuffer.push(...chunk.slice(0, 2000));
+    return indexBuffer.length;
+  });
+  handle("library:seedCommit", async (roots: unknown, filterNonMusic?: boolean) => {
+    const files = indexBuffer;
+    indexBuffer = [];
+    const dirs = Array.isArray(roots) ? roots.filter((d): d is string => typeof d === "string" && isApprovedPath(d)) : [];
+    return locallib.seedLibraryFromIndex(files, dirs, filterNonMusic !== false);
+  });
   handle("library:scan", async (filterNonMusic?: boolean) => locallib.scanLibrary(filterNonMusic !== false));
   handle("library:setFolders", async (folders: string[]) => locallib.setLibraryFolders(approvedFolderInputs(folders, 8)));
   handle("library:addFolders", async (paths: string[]) => {

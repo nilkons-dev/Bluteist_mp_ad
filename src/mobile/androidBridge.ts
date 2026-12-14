@@ -39,6 +39,8 @@ interface NativePlugin {
   ignoreBatteryOptimizations(): Promise<{ granted: boolean }>;
   addListener(eventName: "openFiles", fn: () => void): Promise<{ remove: () => Promise<void> }>;
   addListener(eventName: "spectrum", fn: (e: { bands: number[] }) => void): Promise<{ remove: () => Promise<void> }>;
+  /** Every song the media index knows: [path, title, artist, album, length ms, size, modified s]. */
+  audioFiles(): Promise<{ granted: boolean; files: Array<[string, string, string, string, number, number, number]> }>;
   lastCrash(): Promise<{ text: string }>;
   clearLastCrash(): Promise<void>;
 }
@@ -53,6 +55,9 @@ async function ensureAudioPermission(): Promise<boolean> {
     return true; // plugin missing (a dev build): let the filesystem say what it says
   }
 }
+
+/** When the media index was last put in the library: asking for it again within a couple of minutes adds nothing new. */
+let lastSeedAt = 0;
 
 /** Folders whose parent is already in the list add nothing (importing a folder takes its subfolders with it). */
 function dropNested(paths: string[]): string[] {
@@ -311,21 +316,49 @@ export function createAndroidBridge(): BlutheistApi {
     },
     localLibrary: () => inv("library:get"),
     /** Finds the music anywhere on the phone (the media index's folders), imports those folders, then scans. */
-    scanDevice: async (filterNonMusic = true) => {
+    scanDevice: async (filterNonMusic = true, onSeeded?: () => void) => {
       if (!(await ensureAudioPermission())) throw new Error("Allow access to music, then scan again.");
+      // Step 1, instant: the phone's media index already knows every song with its title, artist and length, so the
+      // whole collection is put in the library at once (the page is told, and shows it) before any file is opened.
+      let seeded = false;
       let folders: string[] = [];
+      // Visited again soon after: the library already holds the folders and songs, only the files are read again.
+      if (Date.now() - lastSeedAt < 120_000) return invoke("library:scan", filterNonMusic);
       try {
-        const r = await Native.audioFolders();
-        folders = dropNested(r.folders.map((f) => f.path));
+        const idx = await Native.audioFiles();
+        const files = idx.files ?? [];
+        if (files.length > 0) {
+          const parents = files.map((f) => f[0].slice(0, Math.max(0, f[0].lastIndexOf("/")))).filter(Boolean);
+          const approvedRoots = await invoke<string[]>("android:approveDirs", dropNested(parents));
+          for (let i = 0; i < files.length; i += 600) await invoke("library:seedIndex", files.slice(i, i + 600), i === 0);
+          await invoke("library:seedCommit", approvedRoots, filterNonMusic);
+          seeded = true;
+          lastSeedAt = Date.now();
+          folders = approvedRoots;
+          try {
+            onSeeded?.();
+          } catch {
+            /* the page's own business */
+          }
+        }
       } catch {
-        /* no media index */
+        /* no usable media index: the folders are found and read below */
       }
-      if (!folders.length) {
-        const root = await dirOf(Directory.ExternalStorage);
-        if (root) folders = [`${root}/Music`, `${root}/Download`];
+      // Step 2: the files themselves are read (covers, genre, ReplayGain) while the songs are already showing.
+      if (!seeded) {
+        try {
+          const r = await Native.audioFolders();
+          folders = dropNested(r.folders.map((f) => f.path));
+        } catch {
+          /* no media index */
+        }
+        if (!folders.length) {
+          const root = await dirOf(Directory.ExternalStorage);
+          if (root) folders = [`${root}/Music`, `${root}/Download`];
+        }
+        const approved = await invoke<string[]>("android:approveDirs", folders);
+        for (let i = 0; i < approved.length; i += 8) await invoke("library:addFolders", approved.slice(i, i + 8));
       }
-      const approved = await invoke<string[]>("android:approveDirs", folders);
-      for (let i = 0; i < approved.length; i += 8) await invoke("library:addFolders", approved.slice(i, i + 8));
       return invoke("library:scan", filterNonMusic);
     },
     scanLibrary: async (filterNonMusic = true) => {

@@ -5846,8 +5846,9 @@ html.is-bg *, html.is-bg *::before, html.is-bg *::after { animation-play-state: 
 
 
 /* ---------------------------------------------------------------- About logo and the Account card, light theme */
-/* The logo and wordmark are white artwork: drawn black on cream. */
-:root[data-theme="light"] :is(.fw-mark, .fw-word, .st-about-mark, .st-about-word) {
+/* The logo and wordmark are white artwork: drawn black on cream. (The floating About window's own is in
+   components/floating.css.) */
+:root[data-theme="light"] :is(.st-about-mark, .st-about-word) {
   filter: invert(1);
 }
 /* Account card: a paper card with the covers faint behind the buttons; the words and buttons are solid, never glass. */

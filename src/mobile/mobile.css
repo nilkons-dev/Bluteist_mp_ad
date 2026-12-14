@@ -2455,7 +2455,14 @@ html.perf-low .mp-collapse {
 
 /* ---- Home: "You may like" (five sideways rows under the playlists strip) ---- */
 .platform-android .m-ml-row + .m-ml-row {
-  margin-top: 14px;
+  margin-top: 8px;
+}
+/* A card that is off-screen holds the size it is told here. The desktop figure (252px tall) is far taller than a
+   phone card (about 135-180px), and the whole row grew to match it, leaving a wide empty band under every row of songs
+   (Home's song rows and "You may like"). Here it is a little under a real card, so the row is as tall as the cards
+   you can see. "auto" makes the browser remember each card's real size once it has been drawn. */
+.platform-android .song-row .shelf-scroll > * {
+  contain-intrinsic-size: auto 96px auto 128px;
 }
 .platform-android .m-ml-label {
   padding: 0 2px 8px;

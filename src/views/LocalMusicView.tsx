@@ -294,9 +294,11 @@ export function LocalMusicView() {
     if (!quiet) setScanning(true);
     try {
       // Phone: first look for music anywhere on the device (every folder Android's media index knows), then scan it.
-      const bridge = window.bytune as unknown as { scanDevice?: (f: boolean) => Promise<unknown> };
+      const bridge = window.bytune as unknown as { scanDevice?: (f: boolean, onSeeded?: () => void) => Promise<unknown> };
+      // The songs from the phone's media index land in the library before the files are read: show them at once.
+      const showSeeded = (): void => void refresh().catch(() => undefined);
       const scanOnce = (): Promise<unknown> =>
-        isAndroid && bridge.scanDevice ? bridge.scanDevice(settings.filterNonMusicAudio) : window.bytune!.scanLibrary(settings.filterNonMusicAudio);
+        isAndroid && bridge.scanDevice ? bridge.scanDevice(settings.filterNonMusicAudio, showSeeded) : window.bytune!.scanLibrary(settings.filterNonMusicAudio);
       let res = (await scanOnce()) as LibState;
       // A scan that sees no song on a phone is asked again before it is believed (storage can still be waking up).
       for (let again = 1; isAndroid && again <= 2 && res.tracks.length === 0 && !stopRef.current; again++) {

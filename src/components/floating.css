@@ -23,6 +23,8 @@
 .fw-about { display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 6px; }
 .fw-mark { width: 72px; height: 72px; }
 .fw-word { height: 30px; margin-top: 14px; object-fit: contain; }
+/* The logo and wordmark are white artwork: drawn black on the cream page. */
+:root[data-theme="light"] :is(.fw-mark, .fw-word) { filter: invert(1); }
 .fw-ver { margin: 12px 0 0; font-size: 12.5px; color: rgb(var(--ink-dim)); letter-spacing: .04em; }
 .fw-tag { margin: 6px 0 0; font-size: 15px; font-weight: 600; }
 .fw-copy { margin: 14px 0 0; font-size: 13.5px; line-height: 1.6; color: rgb(var(--ink-dim)); }

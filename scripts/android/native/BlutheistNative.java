@@ -465,6 +465,52 @@ public class BlutheistNative extends Plugin {
         call.resolve(ret);
     }
 
+    /**
+     * Every song the phone's media index knows, in one answer (path, title, artist, album, length in ms, size in bytes,
+     * modified time in seconds), so Local Music can show the whole collection the moment it opens. Reading each file's
+     * tags to learn the same things took minutes on a big collection; the index already has them.
+     */
+    @PluginMethod
+    public void audioFiles(PluginCall call) {
+        JSObject ret = new JSObject();
+        JSArray arr = new JSArray();
+        if (getPermissionState(audioAlias()) != PermissionState.GRANTED) {
+            ret.put("granted", false);
+            ret.put("files", arr);
+            call.resolve(ret);
+            return;
+        }
+        String selection = MediaStore.Audio.Media.IS_RINGTONE + "=0 AND " + MediaStore.Audio.Media.IS_NOTIFICATION + "=0 AND "
+                + MediaStore.Audio.Media.IS_ALARM + "=0";
+        String[] cols = new String[] {
+                MediaStore.Audio.Media.DATA, MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST,
+                MediaStore.Audio.Media.ALBUM, MediaStore.Audio.Media.DURATION, MediaStore.Audio.Media.SIZE,
+                MediaStore.Audio.Media.DATE_MODIFIED };
+        try (Cursor c = getContext().getContentResolver().query(
+                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cols, selection, null, null)) {
+            if (c != null) {
+                while (c.moveToNext()) {
+                    String p = c.getString(0);
+                    if (p == null || p.isEmpty()) continue;
+                    JSArray row = new JSArray();
+                    row.put(p);
+                    row.put(c.isNull(1) ? "" : c.getString(1));
+                    row.put(c.isNull(2) ? "" : c.getString(2));
+                    row.put(c.isNull(3) ? "" : c.getString(3));
+                    row.put(c.isNull(4) ? 0L : c.getLong(4));
+                    row.put(c.isNull(5) ? 0L : c.getLong(5));
+                    row.put(c.isNull(6) ? 0L : c.getLong(6));
+                    arr.put(row);
+                }
+            }
+        } catch (Exception ignored) {
+            // no media index: the page falls back to scanning the folders
+        }
+        ret.put("granted", true);
+        ret.put("files", arr);
+        call.resolve(ret);
+    }
+
     /** Holds the CPU awake while a song plays, so the screen can be off. */
     @PluginMethod
     public void keepAwake(PluginCall call) {

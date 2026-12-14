@@ -1158,8 +1158,9 @@ async function probeUrl(url: string): Promise<boolean> {
   try {
     // Only the first chunk is read; a hung connection must not pin this
     // track's resolution (and everything waiting on it) for minutes.
-    // A small first piece is proof enough that the address plays, and on a slow connection it is quick to get.
-    const res = await fetch(url, { headers: { "User-Agent": UA, Range: "bytes=0-2047" }, signal: AbortSignal.timeout(10_000) });
+    // The same open-ended request the downloader and the player make: a short range can pass on an address that
+    // then answers 403 to the real transfer. Only the first chunk is read, the rest is cancelled below.
+    const res = await fetch(url, { headers: { "User-Agent": UA, Range: "bytes=0-" }, signal: AbortSignal.timeout(10_000) });
     if (res.status !== 206 && res.status !== 200) {
       try {
         await res.arrayBuffer();

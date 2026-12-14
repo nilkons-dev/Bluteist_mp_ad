@@ -314,16 +314,22 @@ export async function createEngine({ tickMs = 20 } = {}) {
 
   const prev = {
     window: globalThis.window,
+    document: globalThis.document,
     performance: globalThis.performance,
     Audio: globalThis.Audio,
     fetch: globalThis.fetch,
   };
   globalThis.performance = { now: () => clock.now() };
+  // src/lib/background.ts toggles a class on the root element and listens for page visibility when the engine loads.
+  globalThis.document = { hidden: false, addEventListener() {}, removeEventListener() {}, documentElement: { classList: { toggle() {} } } };
   globalThis.window = {
     setTimeout: (fn, ms) => clock.setTimeout(fn, ms),
     clearTimeout: (id) => clock.clearTimeout(id),
     setInterval: (fn, ms) => clock.setInterval(fn, ms),
     clearInterval: (id) => clock.clearInterval(id),
+    // src/lib/background.ts wraps these when the engine loads.
+    requestAnimationFrame: (fn) => clock.setTimeout(() => fn(clock.now()), 16),
+    cancelAnimationFrame: (id) => clock.clearTimeout(id),
     addEventListener() {},
     removeEventListener() {},
     bytune: { mediaSetMetadata: (m) => (globalThis.__media ||= []).push(m) },
@@ -386,6 +392,7 @@ export async function createEngine({ tickMs = 20 } = {}) {
     restore() {
       globalThis.performance = prev.performance;
       globalThis.window = prev.window;
+      globalThis.document = prev.document;
       globalThis.Audio = prev.Audio;
       globalThis.fetch = prev.fetch;
     },

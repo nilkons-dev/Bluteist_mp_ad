@@ -487,7 +487,12 @@ const parsedDuration = (value: number | undefined): number =>
  * read, else what its file name says. `stillCurrent` throws when a reset ran
  * meanwhile, so a late result never extracts a cover.
  */
-async function readTrackFile(abs: string, stat: fs.Stats, stillCurrent: () => void = () => undefined): Promise<LocalTrack> {
+async function readTrackFile(
+  abs: string,
+  stat: fs.Stats,
+  stillCurrent: () => void = () => undefined,
+  hintDuration = 0
+): Promise<LocalTrack> {
   const nameParts = titleFromFile(path.basename(abs));
   const track: LocalTrack = {
     id: `local:${hashPath(abs)}`,
@@ -495,13 +500,19 @@ async function readTrackFile(abs: string, stat: fs.Stats, stillCurrent: () => vo
     title: nameParts.title || path.basename(abs),
     artist: nameParts.artist ?? "Unknown artist",
     album: "Unknown album",
-    duration: 0,
+    // The length the phone's media index gave, kept when the tags cannot say.
+    duration: hintDuration > 0 ? hintDuration : 0,
     size: stat.size,
     mtime: Math.floor(stat.mtimeMs),
   };
   try {
     const { parseFile } = await import("music-metadata");
-    const meta = await parseFile(abs, { duration: true, skipCovers: false });
+    // The length is read from the file's header first. Asking for an exact length makes the parser read an MP3 from
+    // start to finish, which is what made a big collection take minutes; it is only done when the header has no length.
+    let meta = await parseFile(abs, { duration: false, skipCovers: false });
+    if (!(typeof meta.format.duration === "number" && meta.format.duration > 0) && hintDuration <= 0) {
+      meta = await parseFile(abs, { duration: true, skipCovers: false });
+    }
     stillCurrent();
     const c = meta.common;
     // Tag text is untrusted (crafted ID3 frames can be multi-MB); bound every
@@ -514,7 +525,7 @@ async function readTrackFile(abs: string, stat: fs.Stats, stillCurrent: () => vo
       artist: bounded(c.artist?.trim()) || bounded(c.albumartist?.trim()) || track.artist,
       album: bounded(c.album?.trim()) || track.album,
       genre: bounded(c.genre?.[0]),
-      duration: parsedDuration(meta.format.duration),
+      duration: parsedDuration(meta.format.duration) || track.duration,
       codec: bounded(meta.format.codec)?.toLowerCase(),
       gainDb: Number.isFinite(c.replaygain_track_gain?.dB) ? c.replaygain_track_gain?.dB : undefined,
       // Re-parsed (mtime changed) → refresh the extracted cover too.
@@ -524,6 +535,86 @@ async function readTrackFile(abs: string, stat: fs.Stats, stillCurrent: () => vo
     stillCurrent();
     return track; // untagged or unreadable — the file name stands
   }
+}
+
+/** One song as the phone's media index lists it: path, title, artist, album, length (ms), size (bytes), modified (s). */
+type IndexedFile = [string, string, string, string, number, number, number];
+
+const MAX_SEEDED = 30000;
+
+/** The media index writes "<unknown>" where a tag is missing. */
+function indexText(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const t = value.trim().slice(0, 200);
+  return t === "<unknown>" ? "" : t;
+}
+
+/**
+ * The library from the phone's media index, with no file opened: every song the index knows appears at once with
+ * the title, artist, album and length it holds (and the folders that hold them), and the scan that follows only adds
+ * what a file's own tags have beyond that (cover, genre, ReplayGain). A song already in the library is left exactly as
+ * it is. A song of this seed has no `codec` yet, which is how the scan knows to read it properly.
+ */
+export function seedLibraryFromIndex(rawFiles: unknown, rawRoots: unknown, filterNonMusic: boolean): Promise<{ added: number; total: number }> {
+  return mutateLibrary(async () => {
+    const lib = readLocalLibrary();
+    const have = new Set(lib.tracks.map((t) => t.path));
+    const knownFolders = new Set(lib.folders.map((f) => folderKey(f.path)));
+    const roots: string[] = [];
+    for (const raw of Array.isArray(rawRoots) ? rawRoots.slice(0, MAX_FOLDERS) : []) {
+      const norm = normalizeFolderPath(typeof raw === "string" ? raw : "");
+      if (norm && isDirectory(norm) && !roots.includes(norm)) roots.push(norm);
+    }
+    // Longest first, so a file is credited to its own folder rather than a parent that was imported too.
+    const byDepth = [...roots].sort((a, b) => b.length - a.length);
+    const rootOf = (p: string): string | undefined => byDepth.find((r) => p.startsWith(r.endsWith(path.sep) ? r : r + path.sep));
+
+    const fresh: LocalTrack[] = [];
+    const subfolders = new Set<string>();
+    for (const row of Array.isArray(rawFiles) ? rawFiles.slice(0, MAX_SEEDED) : []) {
+      if (!Array.isArray(row)) continue;
+      const [p, title, artist, album, ms, size, modified] = row as IndexedFile;
+      if (typeof p !== "string" || !path.isAbsolute(p) || have.has(p)) continue;
+      const name = path.basename(p);
+      if (!isKnownAudio(name) || unplayableFormat(p)) continue;
+      const root = rootOf(p);
+      if (!root) continue;
+      const duration = Number.isFinite(ms) ? Math.round(ms / 1000) : 0;
+      if (duration < MIN_DURATION_SEC) continue;
+      const rel = path.relative(root, p).replace(/\\/g, "/");
+      if (filterNonMusic && isNonMusic(rel, name)) continue;
+      have.add(p);
+      const parts = titleFromFile(name);
+      fresh.push({
+        id: `local:${hashPath(p)}`,
+        path: p,
+        title: indexText(title) || parts.title || name,
+        artist: indexText(artist) || parts.artist || "Unknown artist",
+        album: indexText(album) || "Unknown album",
+        duration,
+        size: Number.isFinite(size) ? size : 0,
+        mtime: Number.isFinite(modified) ? Math.floor(modified * 1000) : 0,
+      });
+      // A folder directly under an imported one that holds music is its own collection too (the same thing importing
+      // a parent folder does), worked out from the paths so no folder has to be walked.
+      const slash = rel.indexOf("/");
+      if (slash > 0) subfolders.add(path.join(root, rel.slice(0, slash)));
+    }
+
+    let foldersAdded = 0;
+    const folders = [...lib.folders];
+    for (const dir of [...roots, ...[...subfolders].sort((a, b) => a.localeCompare(b))]) {
+      const key = folderKey(dir);
+      if (knownFolders.has(key) || folders.length >= MAX_FOLDERS) continue;
+      knownFolders.add(key);
+      folders.push(newFolderEntry(dir));
+      foldersAdded++;
+    }
+    if (fresh.length === 0 && foldersAdded === 0) return { added: 0, total: lib.tracks.length };
+    const tracks = [...lib.tracks, ...fresh];
+    await saveLocalLibrary({ folders, scannedAt: lib.scannedAt, tracks, unplayable: lib.unplayable ?? [] });
+    return { added: fresh.length, total: tracks.length };
+  });
 }
 
 /**
@@ -651,7 +742,7 @@ async function scanLibraryNow(
       leaveOut(byExtension);
       return null;
     }
-    const track = await readTrackFile(f.abs, stat, () => checkGeneration(generation));
+    const track = await readTrackFile(f.abs, stat, () => checkGeneration(generation), prev?.duration ?? 0);
     const byCodec = unplayableFormat(f.abs, track.codec);
     if (byCodec) {
       leaveOut(byCodec);

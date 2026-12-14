@@ -44,7 +44,7 @@ test("library: pulled from its edge, folds to a strip, Home sits in the same lis
 
 test("rows and the panel glow are grey and white, never cover colours", () => {
   const css = read("src/index.css");
-  assert.match(css, /\.tl-light::before,\s*\.tl-playing::before \{[^}]*rgb\(255 255 255 \/ 0\.12\)/);
+  assert.match(css, /\.tl-light::before,\s*\.tl-playing::before \{[^}]*rgb\((?:255 255 255|var\(--tw\)) \/ 0\.12\)/);
   assert.doesNotMatch(css.slice(css.indexOf(".tl-light::before"), css.indexOf(".tl-row {")), /blur\(30px\)/);
   const g = read("src/components/CoverGlow.tsx");
   assert.doesNotMatch(g, /tintThumb|usePlayer|backgroundImage/);
