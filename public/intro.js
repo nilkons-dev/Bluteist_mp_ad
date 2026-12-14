@@ -58,10 +58,16 @@
     const LEVEL=.85;
     // az 0 = front, +az = to the right; el = elevation; r = distance from head
     const sph=(az,el,r)=>[r*Math.cos(el)*Math.sin(az),r*Math.sin(el),-r*Math.cos(el)*Math.cos(az)];
-    function makeIR(sec){const r=ctx.sampleRate,n=r*sec|0,b=ctx.createBuffer(2,n,r);
+    // The reverb tail is random noise shaped by a fixed curve, so one generated copy is reused by every begin() call
+    // (it used to be rebuilt, ~400k samples on the main thread, each time the show started). Same maths, cubed by
+    // multiplication instead of Math.pow, and the 1/n division hoisted out of the loop.
+    let irBuf=null,irKey='';
+    function makeIR(sec){const r=ctx.sampleRate,key=r+':'+sec;
+      if(irBuf&&irKey===key)return irBuf;
+      const n=r*sec|0,b=ctx.createBuffer(2,n,r),inv=1/n;
       for(let c=0;c<2;c++){const d=b.getChannelData(c);let lp=0;
-        for(let i=0;i<n;i++){const x=i/n;lp+=((Math.random()*2-1)-lp)*(.07*(1-x)+.02);d[i]=lp*Math.pow(1-x,3)*5}}
-      return b}
+        for(let i=0;i<n;i++){const x=i*inv,q=1-x;lp+=((Math.random()*2-1)-lp)*(.07*q+.02);d[i]=lp*q*q*q*5}}
+      irBuf=b;irKey=key;return b}
     function ensure(){
       if(!AC)return false;
       if(!ctx){

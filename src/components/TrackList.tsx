@@ -1,6 +1,7 @@
-import { Fragment } from "react";
+import { Fragment, memo, useCallback, useRef } from "react";
 import { AlertCircle, Check, Heart, Loader2, MoreHorizontal, Pause, Play } from "lucide-react";
 import { useLibrary } from "../stores/library";
+import { isLikedIn } from "../lib/likedSet";
 import { usePlayer } from "../stores/player";
 import { tintHoverHandlers, useUI, type MenuItem } from "../stores/ui";
 import { trackMenuItems } from "../lib/trackActions";
@@ -48,8 +49,10 @@ interface TrackRowProps {
   onHover: (row: HTMLElement, thumb: string) => void;
 }
 
-function TrackRow({ track, index, isCurrent, isPlaying, onPlay, menuFor, showAlbum, onHover }: TrackRowProps) {
-  const liked = useLibrary((s) => s.liked.some((t) => t.id === track.id));
+// Memoised: a row only renders again when its own props change (the playing song, a new list), not for every
+// play/pause or queue change that happens elsewhere in the app.
+const TrackRow = memo(function TrackRow({ track, index, isCurrent, isPlaying, onPlay, menuFor, showAlbum, onHover }: TrackRowProps) {
+  const liked = useLibrary((s) => isLikedIn(s.liked, track.id));
   const toggleLike = useLibrary((s) => s.toggleLike);
   const openContextMenu = useUI((s) => s.openContextMenu);
   const navigate = useUI((s) => s.navigate);
@@ -177,7 +180,7 @@ function TrackRow({ track, index, isCurrent, isPlaying, onPlay, menuFor, showAlb
       </div>
     </div>
   );
-}
+});
 
 interface TrackListProps {
   tracks: Track[];
@@ -205,6 +208,10 @@ export function TrackList({
   const playing = usePlayer((s) => s.playing);
   const playQueue = usePlayer((s) => s.playQueue);
   const play = onPlay ?? ((i: number) => playQueue(tracks, i, from));
+  // One stable callback for every row, always calling the latest `play`, so memoised rows are not invalidated.
+  const playRef = useRef(play);
+  playRef.current = play;
+  const stablePlay = useCallback((i: number) => playRef.current(i), []);
   const rowLight = useRowLight();
 
   if (!tracks.length) {
@@ -231,8 +238,8 @@ export function TrackList({
               track={track}
               index={i}
               isCurrent={track.id === currentId}
-              isPlaying={playing}
-              onPlay={play}
+              isPlaying={track.id === currentId && playing}
+              onPlay={stablePlay}
               menuFor={menuFor}
               showAlbum={showAlbum}
               onHover={rowLight.hover}

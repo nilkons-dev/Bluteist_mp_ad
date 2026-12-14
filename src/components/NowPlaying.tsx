@@ -36,6 +36,7 @@ import { LyricsView } from "./SyncedLyrics";
 import { requestLyrics } from "./LyricsCenter";
 import { usePlayer, shownTrack } from "../stores/player";
 import { useLibrary } from "../stores/library";
+import { isLikedIn } from "../lib/likedSet";
 import { useSettings } from "../stores/settings";
 import { useUI } from "../stores/ui";
 import { useArtworkPalette, type ArtworkPalette } from "../lib/palette";
@@ -349,7 +350,7 @@ export function NowPlaying() {
   const shown = usePlayer(shownTrack);
   const playing = usePlayer((s) => s.playing);
 
-  const liked = useLibrary((s) => (shown ? s.liked.some((t) => t.id === shown.id) : false));
+  const liked = useLibrary((s) => (shown ? isLikedIn(s.liked, shown.id) : false));
   const toggleLike = useLibrary((s) => s.toggleLike);
 
   // Appearance switches that shape this view: full-bleed art strengthens the

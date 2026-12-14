@@ -1122,14 +1122,14 @@ function LyricsPane() {
   );
 }
 
-/** Android only: how hard this phone is asked to work. "Automatic" picks from the device's memory and cores. */
+/** Android only: how hard this phone is asked to work. "Automatic" keeps every effect on. */
 const PERF_LABEL: Record<PerfPref, string> = { auto: "Automatic", low: "Battery saver", mid: "Balanced", high: "Full effects" };
 function PerformanceGroup() {
   const [pref, setPref] = useState<PerfPref>(getPerfPref);
   const detected = detectTier();
   const note =
     pref === "auto"
-      ? `This phone is treated as ${detected === "low" ? "an entry-level device" : detected === "mid" ? "a mid-range device" : "a high-end device"}`
+      ? `Full effects, nothing is turned down automatically (this phone reads as ${detected === "low" ? "an entry-level device" : detected === "mid" ? "a mid-range device" : "a high-end device"})`
       : "Chosen by you";
   return (
     <Group title="Performance" note="Every feature and animation stays on. This only trims the costliest graphics effects (live blur, huge glows) so older phones stay smooth.">

@@ -23,6 +23,7 @@ import { upgradeArtwork } from "../lib/artwork";
 import { pageColors, prewarmCover, useArtworkPalette } from "../lib/palette";
 import { trackMenuItems } from "../lib/trackActions";
 import { useLibrary } from "../stores/library";
+import { isLikedIn } from "../lib/likedSet";
 import { usePlayer, shownTrack } from "../stores/player";
 import { useUI } from "../stores/ui";
 import { MobileSpectrum } from "./MobileSpectrum";
@@ -32,7 +33,7 @@ function PlayerBody({ track, onClose }: { track: Track; onClose: () => void }) {
   const playing = usePlayer((s) => s.playing);
   const next = usePlayer((s) => s.next);
   const prev = usePlayer((s) => s.prev);
-  const liked = useLibrary((s) => s.liked.some((t) => t.id === track.id));
+  const liked = useLibrary((s) => isLikedIn(s.liked, track.id));
   const toggleLike = useLibrary((s) => s.toggleLike);
   const dl = useLibrary((s) => s.downloads[track.id]?.status);
   const dlProgress = useLibrary((s) => s.downloads[track.id]?.progress ?? 0);

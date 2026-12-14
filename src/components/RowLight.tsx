@@ -4,7 +4,7 @@
  * Moved by hand rather than through state, so a long list doesn't re-render for every row the
  * pointer crosses. Paint and motion: index.css (.tl-light, .tl-playing, .tl-row).
  */
-import { useRef, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
 import { upgradeArtwork } from "../lib/artwork";
 import { resolveLocalArt } from "../lib/localArt";
 
@@ -26,7 +26,8 @@ export function useRowLight(): {
   leave: () => void;
 } {
   const ref = useRef<HTMLSpanElement | null>(null);
-  const hover = (row: HTMLElement, thumb: string | null | undefined): void => {
+  // Stable for the life of the list (they only touch the ref), so memoised rows are never invalidated by them.
+  const hover = useCallback((row: HTMLElement, thumb: string | null | undefined): void => {
     const el = ref.current;
     const box = el?.parentElement?.getBoundingClientRect();
     if (!el || !box) return;
@@ -45,7 +46,8 @@ export function useRowLight(): {
     }
     if (thumb) el.style.setProperty("--light", lightOf(thumb));
     el.classList.toggle("is-on", !!thumb);
-  };
-  const leave = (): void => ref.current?.classList.remove("is-on");
-  return { light: <span ref={ref} aria-hidden className="tl-light" />, hover, leave };
+  }, []);
+  const leave = useCallback((): void => ref.current?.classList.remove("is-on"), []);
+  const light = useMemo(() => <span ref={ref} aria-hidden className="tl-light" />, []);
+  return { light, hover, leave };
 }

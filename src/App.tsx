@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { Suspense, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { ContextMenu } from "./components/ContextMenu";
 import { Dialog } from "./components/primitives";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -19,6 +19,7 @@ import { listenForOpenedFiles } from "./lib/openedFiles";
 import { watchConnection } from "./lib/reconnect";
 import { watchSpotify } from "./lib/spotify";
 import { afterIntro } from "./lib/introGate";
+import { lazyView } from "./lib/lazyView";
 import { prefetchMoods } from "./views/ExploreView";
 import { watchDiscord } from "./lib/discordPresence";
 import { listenForRooms } from "./lib/rooms";
@@ -42,21 +43,22 @@ import { useUI } from "./stores/ui";
 import { AlbumView } from "./views/AlbumView";
 import { ArtistView } from "./views/ArtistView";
 import { DownloadsView } from "./views/DownloadsView";
-import { FolderView } from "./views/FolderView";
+const FolderView = lazyView(() => import("./views/FolderView").then((m) => m.FolderView));
 import { ExploreView } from "./views/ExploreView";
 import { HomeView } from "./views/HomeView";
-import { RemotePlaylistView } from "./views/RemotePlaylistView";
-import { MatchedPlaylistView } from "./views/MatchedPlaylistView";
-import { SpotifyView } from "./views/SpotifyView";
-import { LibraryView } from "./views/LibraryView";import { LocalMusicView } from "./views/LocalMusicView";
+const RemotePlaylistView = lazyView(() => import("./views/RemotePlaylistView").then((m) => m.RemotePlaylistView));
+const MatchedPlaylistView = lazyView(() => import("./views/MatchedPlaylistView").then((m) => m.MatchedPlaylistView));
+const SpotifyView = lazyView(() => import("./views/SpotifyView").then((m) => m.SpotifyView));
+import { LibraryView } from "./views/LibraryView";
+const LocalMusicView = lazyView(() => import("./views/LocalMusicView").then((m) => m.LocalMusicView));
 import { PlaylistView } from "./views/PlaylistView";
-import { ReplayView } from "./views/ReplayView";
-import { PodcastView } from "./views/PodcastView";
-import { PodcastsView } from "./views/PodcastsView";
-import { MoodView } from "./views/MoodView";
+const ReplayView = lazyView(() => import("./views/ReplayView").then((m) => m.ReplayView));
+const PodcastView = lazyView(() => import("./views/PodcastView").then((m) => m.PodcastView));
+const PodcastsView = lazyView(() => import("./views/PodcastsView").then((m) => m.PodcastsView));
+const MoodView = lazyView(() => import("./views/MoodView").then((m) => m.MoodView));
 import { SearchView } from "./views/SearchView";
 import { FloatingWindows } from "./components/FloatingWindows";
-import { SettingsView } from "./views/SettingsView";
+const SettingsView = lazyView(() => import("./views/SettingsView").then((m) => m.SettingsView));
 import { isAndroid } from "./lib/platform";
 import { MobileShell } from "./mobile/MobileShell";
 
@@ -265,12 +267,10 @@ function useAppearance(): void {
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle("reduce-motion", reduceAnimation);
-    // Older / low-end machines (4 or fewer CPU threads, or 4 GB of RAM or less) get the cheap glass and the slower
-    // decorative loops automatically: live backdrop blur is the most expensive thing the compositor does here.
-    const nav = navigator as Navigator & { deviceMemory?: number };
-    const lowEnd = (nav.hardwareConcurrency ?? 8) <= 4 || (nav.deviceMemory ?? 8) <= 4;
-    root.classList.toggle("perf-lite", lowEnd);
-    root.classList.toggle("reduce-blur", reduceDynamicBlur || lowEnd);
+    // Blur follows the person's own setting only. The app no longer guesses from CPU/RAM that a machine is weak and
+    // swaps the glass for something cheaper: the performance tier lives in mobile/env.ts and nothing is lowered by itself.
+    root.classList.remove("perf-lite");
+    root.classList.toggle("reduce-blur", reduceDynamicBlur);
     root.classList.toggle("noglass", !liquidGlass);
   }, [reduceAnimation, reduceDynamicBlur, liquidGlass]);
 
@@ -283,6 +283,27 @@ function useAppearance(): void {
       /* no storage: the sound stays on */
     }
   }, [introSound]);
+}
+
+/** Loads the split views one at a time while the app is idle (after the intro), so opening one is instant. */
+const SPLIT_VIEWS = [SettingsView, ReplayView, LocalMusicView, SpotifyView, MatchedPlaylistView, RemotePlaylistView, FolderView, PodcastsView, PodcastView, MoodView];
+function preloadSplitViews(): () => void {
+  let live = true;
+  let timer = 0;
+  let i = 0;
+  const next = (): void => {
+    if (!live || i >= SPLIT_VIEWS.length) return;
+    void SPLIT_VIEWS[i++].preload().then(() => {
+      if (live) timer = window.setTimeout(next, 400);
+    });
+  };
+  void afterIntro().then(() => {
+    if (live) timer = window.setTimeout(next, 2500);
+  });
+  return () => {
+    live = false;
+    window.clearTimeout(timer);
+  };
 }
 
 function CurrentView(): ReactNode {
@@ -352,6 +373,8 @@ export default function App() {
   const viewScrollRef = useRef<HTMLDivElement | null>(null);
   const session = useSession();
   const panelDrop = usePanelDrop();
+
+  useEffect(() => preloadSplitViews(), []);
 
   // Back/forward land the user at the scroll they left the view at. Runs as a
   // layout effect so the offset applies before the first paint of the restored
@@ -518,7 +541,9 @@ export default function App() {
                 feed without a remount). */}
             <div key={`${viewReloadNonce}:${viewName}`} className="view-page animate-rise-in px-10 pt-5 pb-6">
               <ErrorBoundary>
-                <CurrentView />
+                <Suspense fallback={null}>
+                  <CurrentView />
+                </Suspense>
               </ErrorBoundary>
             </div>
           </div>

@@ -15,6 +15,7 @@
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { DRUM, drumArt, type DrumCover } from "../lib/coverDrum";
+import { effectiveTier } from "../mobile/env";
 
 /** Rows, top to bottom: each ring of covers once, then two of them again, turned round, so the wall is tall enough. */
 const ROWS: ReadonlyArray<{ cover: ReadonlyArray<DrumCover>; dir: 1 | -1; secs: number }> = [
@@ -139,30 +140,36 @@ export function CoverWall({ turn, busy }: { turn: number; busy: boolean }) {
 
   useEffect(() => {
     const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const stage = stageRef.current;
-    let raf = 0, last = performance.now(), frame = 0, slow = 0, seen = 0;
-    const born = last;
+    // The cheaper wall (data-lite) is only for someone who picked "Battery saver" in Settings. It is never switched on
+    // by the app guessing from the device or from slow frames.
+    if (effectiveTier() === "low") stageRef.current?.setAttribute("data-lite", "");
+    let raf = 0, last = performance.now(), frame = 0;
+    // Row widths come from a ResizeObserver instead of reading offsetWidth inside the frame loop: reading layout between
+    // the transform writes forced a synchronous reflow for every row, every 30th frame.
+    const widths: number[] = ROWS.map(() => 0);
+    const ro =
+      typeof ResizeObserver === "function"
+        ? new ResizeObserver((entries) => {
+            for (const en of entries) {
+              const i = rowEls.current.indexOf(en.target as HTMLDivElement);
+              if (i >= 0) widths[i] = (en.target as HTMLElement).offsetWidth / 3;
+            }
+          })
+        : null;
+    if (ro) for (const el of rowEls.current) if (el) ro.observe(el);
     const tick = (now: number): void => {
       const raw = (now - last) / 1000;
       const dt = Math.min(0.05, Math.max(0.001, raw));
       last = now;
-      // Frames that keep arriving slowly (after the first seconds, while the covers load): drop the costly extras.
-      if (now - born > 3000 && stage && !stage.hasAttribute("data-lite")) {
-        seen++;
-        if (raw > 0.036) slow++;
-        if (seen >= 90) {
-          if (slow > 40) stage.setAttribute("data-lite", "");
-          seen = slow = 0;
-        }
-      }
-      const measure = frame++ % 30 === 0;
+      // Without ResizeObserver (very old WebViews) fall back to the old periodic measurement.
+      const measure = !ro && frame++ % 30 === 0;
       const rows = sim.current;
       for (let i = 0; i < rows.length; i++) {
         const r = rows[i];
         const el = rowEls.current[i];
         if (!el) continue;
-        if (measure || r.w === 0) {
-          const w = el.offsetWidth / 3;
+        if (measure || r.w === 0 || (ro && widths[i] > 0 && widths[i] !== r.w)) {
+          const w = ro ? widths[i] : el.offsetWidth / 3;
           if (w > 0) {
             // A fraction until the width is known, then pixels.
             if (r.w === 0) r.off = r.off * w;
@@ -186,7 +193,10 @@ export function CoverWall({ turn, busy }: { turn: number; busy: boolean }) {
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro?.disconnect();
+    };
   }, []);
 
   /* ---- the cover under the pointer: all straight on the elements, never through React ---- */

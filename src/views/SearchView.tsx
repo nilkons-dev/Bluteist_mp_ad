@@ -21,6 +21,7 @@ import { isAndroid, isMac } from "../lib/platform";
 import { PhoneSearchHome } from "../mobile/PhoneSearchHome";
 import { usePlayer, useTrackPlayback } from "../stores/player";
 import { useLibrary } from "../stores/library";
+import { isLikedIn } from "../lib/likedSet";
 import { useRecents } from "../stores/recents";
 import { useRecentItems, type RecentItem } from "../stores/recentItems";
 import { searchPageOnce } from "../lib/searchOnce";
@@ -562,7 +563,7 @@ function LinkResult({ link }: { link: YouTubeLink }) {
 function LinkSong({ song }: { song: Track }) {
   const playQueue = usePlayer((s) => s.playQueue);
   const openContextMenu = useUI((s) => s.openContextMenu);
-  const liked = useLibrary((s) => s.liked.some((t) => t.id === song.id));
+  const liked = useLibrary((s) => isLikedIn(s.liked, song.id));
   const drag = useDrag({ track: song });
   const playing = useTrackPlayback(song.id);
   const play = (): void => {

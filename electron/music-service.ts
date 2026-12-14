@@ -1192,13 +1192,20 @@ export async function resolveVideo(videoId: string): Promise<Track> {
  * first chunk. SABR-gated URLs answer tiny ranges with 206 but 403 real
  * streaming requests, so this catches them.
  */
-async function probeUrl(url: string): Promise<boolean> {
+async function probeUrl(url: string, outer?: AbortSignal): Promise<boolean> {
+  // Aborted by its own 10 s limit, or by the caller (a racing client that lost). Combined by hand because
+  // AbortSignal.any is missing on the older Node the phone build runs on.
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 10_000);
+  const onOuter = (): void => ctl.abort();
+  if (outer?.aborted) ctl.abort();
+  else outer?.addEventListener("abort", onOuter, { once: true });
   try {
     // Only the first chunk is read; a hung connection must not pin this
     // track's resolution (and everything waiting on it) for minutes.
     // The same open-ended request the downloader and the player make: a short range can pass on an address that
     // then answers 403 to the real transfer. Only the first chunk is read, the rest is cancelled below.
-    const res = await fetch(url, { headers: { "User-Agent": UA, Range: "bytes=0-" }, signal: AbortSignal.timeout(10_000) });
+    const res = await fetch(url, { headers: { "User-Agent": UA, Range: "bytes=0-" }, signal: ctl.signal });
     if (res.status !== 206 && res.status !== 200) {
       try {
         await res.arrayBuffer();
@@ -1219,6 +1226,9 @@ async function probeUrl(url: string): Promise<boolean> {
     return got > 0;
   } catch {
     return false;
+  } finally {
+    clearTimeout(timer);
+    outer?.removeEventListener("abort", onOuter);
   }
 }
 
@@ -1367,25 +1377,36 @@ function resolveStreamNow(
     for (let round = 0; round < 2; round++) {
       const yt = await getYT();
       const poToken: string | undefined = (yt as any).__poToken;
+      // The first client to prove a playable URL is the winner. A client that finishes later must not overwrite the
+      // winner's cache entry or the preferred client (it used to, so the slowest client could become the favourite),
+      // and the others' probe downloads are cancelled so they stop competing with the song that is about to play.
+      let winner: ResolvedStream | null = null;
+      const losers = new AbortController();
+      const superseded = (): Error => new Error("superseded by a faster client");
       // One client's whole attempt: info → pick a rendition → prove the URL plays. Throws if any step fails.
       const attempt = async (idx: number): Promise<ResolvedStream> => {
         const client = STREAM_CLIENTS[idx];
         const info = await yt.getBasicInfo(videoId, { client, po_token: poToken });
+        if (winner) throw superseded();
         const sd: any = info?.streaming_data;
         const audioOnly: any[] = (sd?.adaptive_formats ?? []).filter((f: any) => f?.has_audio && !f?.has_video);
         console.log(
           `[blutheist] stream ${client}: playability=${String((info as any)?.playability_status?.status ?? "?")} audio=${audioOnly.length} plainUrl=${audioOnly.filter((f: any) => f?.url).length}`
         );
         const picked = await pickAudio(info, yt, maxKbps, mp4Only, pin);
+        if (winner) throw superseded();
         if (!picked) throw new Error(`no audio format for client ${client}`);
         // Validate from the same network path the proxy will use; a bad URL (e.g. SABR-gated) moves us to the
         // next client instead of failing at the media element.
-        if (!(await probeUrl(picked.url))) throw new Error(`stream rejected for client ${client}`);
+        if (!(await probeUrl(picked.url, losers.signal))) throw new Error(`stream rejected for client ${client}`);
+        if (winner) throw superseded();
         preferredClientIdx = idx;
         const value: ResolvedStream = { url: picked.url, mime: picked.mime, lufs: picked.lufs, itag: picked.itag, clen: picked.clen };
+        winner = value;
         const ts = Date.now();
         resolveCache.set(key, { value, ts, expiresAt: ts + streamTtlMs(value.url, ts) });
         evictOldest(resolveCache, RESOLVE_CACHE_MAX);
+        losers.abort();
         return value;
       };
       const order = Array.from({ length: STREAM_CLIENTS.length }, (_, i) => (preferredClientIdx + i) % STREAM_CLIENTS.length);

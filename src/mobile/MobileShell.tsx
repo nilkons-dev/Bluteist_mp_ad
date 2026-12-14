@@ -28,6 +28,7 @@ import { FitText } from "../components/FitText";
 import { usePlayer, shownTrack } from "../stores/player";
 import { useUI } from "../stores/ui";
 import { useLibrary } from "../stores/library";
+import { isLikedIn } from "../lib/likedSet";
 import { upgradeArtwork } from "../lib/artwork";
 import { prewarmCover } from "../lib/palette";
 import { fmtTime, shortTitle } from "../lib/format";
@@ -75,7 +76,7 @@ function MiniPlayer() {
   const barRef = useRef<HTMLDivElement>(null);
   const [scrub, setScrub] = useState<number | null>(null); // 0..1 while the slider is being dragged
   const trackId = track?.id ?? "";
-  const liked = useLibrary((s) => (trackId ? s.liked.some((t) => t.id === trackId) : false));
+  const liked = useLibrary((s) => (trackId ? isLikedIn(s.liked, trackId) : false));
   const toggleLike = useLibrary((s) => s.toggleLike);
   const hiddenFor = useMobileUI((s) => s.miniHiddenFor);
   const hideMini = useMobileUI((s) => s.hideMini);

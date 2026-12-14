@@ -1,0 +1,17 @@
+# Blutheist v17 optimization pass: notes
+
+Nothing here removes a feature, animation or visual effect. Not yet verified by a real build or on-device run.
+
+## Changes
+- public/intro.js: reverb tail generated once and reused (same maths, cheaper); fewer main-thread samples per launch.
+- src/components/CoverWall.tsx: row widths from a ResizeObserver (no forced reflow in the frame loop); automatic frame-time downgrade removed. data-lite only for an explicit Battery saver choice.
+- src/mobile/env.ts, src/App.tsx, src/views/SettingsView.tsx: one performance manager. "Automatic" = full effects; the hardware (CPU/RAM) downgrade is gone. Settings choice and the post-crash fallback in preboot.ts are unchanged.
+- src/components/TrackList.tsx, RowLight.tsx: memoised rows, stable handlers; only the playing row follows play state.
+- src/lib/likedSet.ts (new): set-based liked lookup used by every row and player.
+- src/lib/lazyView.tsx (new) + src/App.tsx: heavy views are split into chunks and preloaded while idle after the intro; once loaded they render synchronously (no Suspense flash).
+- src/views/ReplayView.tsx: selectors instead of the whole library store.
+- electron/music-service.ts: when YouTube clients race, only the winner writes the stream cache / preferred client; losing clients' probes are aborted.
+- scripts/android/blutheist-sideload.jks removed from the source package (keep it in the repo / use GitHub secrets).
+
+## First things to check after a build
+npm run typecheck, npm test, npm run build (confirm the split view chunks load), then open Settings, Replay, Local music, Podcasts, Spotify and a folder on a phone, including right after launch.

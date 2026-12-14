@@ -27,6 +27,7 @@ import { SpCheck, SpCoverNote, SpPlus } from "./SpotifyIcons";
 import { EyeExtras } from "./EyeExtras";
 import { EyeTransport } from "./EyeTransport";
 import { useLibrary } from "../stores/library";
+import { isLikedIn } from "../lib/likedSet";
 import { usePlayer, shownTrack } from "../stores/player";
 import { useUI, type MenuItem } from "../stores/ui";
 import { upgradeArtwork } from "../lib/artwork";
@@ -38,7 +39,7 @@ import { FitText } from "./FitText";
 export function PlayerBar() {
   const track = usePlayer(shownTrack);
 
-  const liked = useLibrary((s) => (track ? s.liked.some((t) => t.id === track.id) : false));
+  const liked = useLibrary((s) => (track ? isLikedIn(s.liked, track.id) : false));
   const coverDrag = useDrag({ track: track ?? { id: "", title: "", artist: "", duration: 0, thumb: "" } });
 
   /** The "+" beside the track — two top-level options: liked, and the

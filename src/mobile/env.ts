@@ -42,9 +42,15 @@ export function setPerfPref(p: PerfPref): void {
   applyPerf();
 }
 
+/**
+ * The one place that decides how much graphics work the app does. "Automatic" means full effects: the app never turns
+ * visual effects or animations down on its own because a device looks weak (the work is made cheaper in how it is
+ * drawn and scheduled instead). Only a tier the person picks in Settings (or the safe fallback after a memory crash,
+ * see preboot.ts) lowers it. detectTier() stays for showing the device class in Settings.
+ */
 export function effectiveTier(): PerfTier {
   const p = getPerfPref();
-  return p === "auto" ? detectTier() : p;
+  return p === "auto" ? "high" : p;
 }
 
 /** Puts perf-low / perf-mid / perf-high on <html>; mobile.css trims only the costliest GPU effects on low. */

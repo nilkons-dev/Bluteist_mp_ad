@@ -21,6 +21,7 @@ import { collectionFacts } from "../lib/collection";
 import { fmtTime, shortTitle } from "../lib/format";
 import { FitText } from "../components/FitText";
 import { useLibrary, type Playlist } from "../stores/library";
+import { isLikedIn } from "../lib/likedSet";
 import { isLocalSong, staysOnDevice } from "../lib/devicePlaylists";
 import { usePlayer } from "../stores/player";
 import { useUI } from "../stores/ui";
@@ -227,7 +228,7 @@ function PlaylistTrackRow({
   const openContextMenu = useUI((s) => s.openContextMenu);
   const currentId = usePlayer((s) => s.queue[s.index]?.id ?? null);
   const playing = usePlayer((s) => s.playing);
-  const liked = useLibrary((s) => s.liked.some((t) => t.id === track.id));
+  const liked = useLibrary((s) => isLikedIn(s.liked, track.id));
   const toggleLike = useLibrary((s) => s.toggleLike);
   const drag = useDrag({ track, fromPlaylist: playlist.id });
   const isCurrent = currentId === track.id;

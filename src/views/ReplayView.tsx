@@ -187,7 +187,10 @@ export function ReplayView() {
   const [sharing, setSharing] = useState(false);
   const journal = useJournal((s) => s.entries);
   const playQueue = usePlayer((s) => s.playQueue);
-  const { history, liked, playlists } = useLibrary();
+  // Selectors, not the whole store: this page no longer redraws for every download-progress tick or unrelated change.
+  const history = useLibrary((s) => s.history);
+  const liked = useLibrary((s) => s.liked);
+  const playlists = useLibrary((s) => s.playlists);
 
   useEffect(() => {
     if (period === "week") {

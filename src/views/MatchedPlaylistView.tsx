@@ -25,6 +25,7 @@ import { ipcMessage, spotifyUrl, useSpotify } from "../lib/spotify";
 import { trackMenuItems } from "../lib/trackActions";
 import { useSongMatches, type MatchState } from "../lib/useSongMatches";
 import { useLibrary } from "../stores/library";
+import { isLikedIn } from "../lib/likedSet";
 import { usePlayer } from "../stores/player";
 import { useSettings } from "../stores/settings";
 import { useUI } from "../stores/ui";
@@ -86,7 +87,7 @@ function MatchRow({
   const track = state?.state === "matched" ? state.track : null;
   const currentId = usePlayer((s) => s.queue[s.index]?.id ?? null);
   const playing = usePlayer((s) => s.playing);
-  const liked = useLibrary((s) => !!track && s.liked.some((t) => t.id === track.id));
+  const liked = useLibrary((s) => !!track && isLikedIn(s.liked, track.id));
   const toggleLike = useLibrary((s) => s.toggleLike);
   // An unmatched row has nothing to drag: its props are never spread.
   const drag = useDrag({ track: track ?? NO_TRACK });

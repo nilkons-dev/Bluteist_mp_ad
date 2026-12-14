@@ -12,6 +12,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { usePlayer } from "../stores/player";
 import { useLibrary } from "../stores/library";
+import { isLikedIn } from "../lib/likedSet";
 import { useSettings } from "../stores/settings";
 import { useUI } from "../stores/ui";
 import { getSpectrumAnalyser } from "../lib/audio";
@@ -30,7 +31,7 @@ export function Turntable({ track }: { track: Track }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const playing = usePlayer((s) => s.playing);
   const toggle = usePlayer((s) => s.toggle);
-  const liked = useLibrary((s) => s.liked.some((t) => t.id === track.id));
+  const liked = useLibrary((s) => isLikedIn(s.liked, track.id));
   const eqEnabled = useSettings((s) => s.eqEnabled);
 
   const [disc, setDisc] = useState(currentDisc);
