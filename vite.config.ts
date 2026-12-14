@@ -12,7 +12,12 @@ export default defineConfig({
   base: "./",
   clearScreen: false,
   resolve: {
-    alias: android ? {} : { "@jofr/capacitor-media-session": fileURLToPath(new URL("./src/mobile/empty.ts", import.meta.url)) },
+    alias: android
+      ? {}
+      : {
+          "@jofr/capacitor-media-session": fileURLToPath(new URL("./src/mobile/empty.ts", import.meta.url)),
+          "capacitor-nodejs": fileURLToPath(new URL("./src/mobile/empty.ts", import.meta.url)),
+        },
   },
   server: {
     host: "127.0.0.1",

@@ -12,6 +12,7 @@ Nothing here removes a feature, animation or visual effect. Not yet verified by 
 - src/views/ReplayView.tsx: selectors instead of the whole library store.
 - electron/music-service.ts: when YouTube clients race, only the winner writes the stream cache / preferred client; losing clients' probes are aborted.
 - scripts/android/blutheist-sideload.jks removed from the source package (keep it in the repo / use GitHub secrets).
+- tsconfig.json, tsconfig.android.json, vite.config.ts, src/mobile/empty.ts: desktop typecheck/build no longer needs the Android-only capacitor-nodejs plugin (stubbed for desktop; Android keeps the real plugin and real types). This fixed the Windows workflow failing at `tsc` with TS2307.
 
 ## First things to check after a build
 npm run typecheck, npm test, npm run build (confirm the split view chunks load), then open Settings, Replay, Local music, Podcasts, Spotify and a folder on a phone, including right after launch.

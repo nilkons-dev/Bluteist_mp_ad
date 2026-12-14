@@ -8,6 +8,7 @@
     "types": ["node"],
     "skipLibCheck": true,
     "resolveJsonModule": true,
+    "paths": { "capacitor-nodejs": ["./src/mobile/empty.ts"] },
     "isolatedModules": true,
     "noEmit": true,
     "jsx": "react-jsx",
