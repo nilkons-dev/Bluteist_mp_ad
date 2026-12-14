@@ -20,6 +20,7 @@
  * search, a new favourite, a changed playlist — rather than on every play.
  */
 import { useEffect, useRef, useState } from "react";
+import { create } from "zustand";
 import { getArtistBundle, peekBundle } from "./candidates";
 import { useTasteProfile, type TasteProfile } from "./profile";
 import { latestQueries, loadQuerySongs, peekQuerySongs, usableQuery } from "./queries";
@@ -180,19 +181,23 @@ async function spotifyArtists(): Promise<Array<{ key: string; name: string; n: n
   if (cached && Date.now() - cached.at < SP_TTL_MS) return cached.artists.map(([key, name, n]) => ({ key, name, n }));
   const out = new Map<string, { key: string; name: string; n: number }>();
   if (!navigator.onLine) return [];
-  for (const id of sp.playlists.slice(0, 4).map((p) => p.id)) {
-    try {
-      const pl = await requireBridge().spotifyPlaylist(id);
-      for (const song of pl.songs.slice(0, 150)) {
-        const name = leadArtist(song.artist);
-        const key = keyOf(name);
-        if (!isArtistName(name)) continue;
-        const cur = out.get(key);
-        if (cur) cur.n++;
-        else out.set(key, { key, name, n: 1 });
-      }
-    } catch {
-      /* one playlist that won't open is skipped */
+  // The first playlists are opened together, not one after another.
+  const lists = await Promise.all(
+    sp.playlists.slice(0, 4).map((p) =>
+      requireBridge()
+        .spotifyPlaylist(p.id)
+        .catch(() => null)
+    )
+  );
+  for (const pl of lists) {
+    if (!pl) continue; // one playlist that won't open is skipped
+    for (const song of pl.songs.slice(0, 150)) {
+      const name = leadArtist(song.artist);
+      const key = keyOf(name);
+      if (!isArtistName(name)) continue;
+      const cur = out.get(key);
+      if (cur) cur.n++;
+      else out.set(key, { key, name, n: 1 });
     }
   }
   const list = [...out.values()];
@@ -220,12 +225,16 @@ function row(id: string, title: string, tracks: Track[]): MayLikeRow {
 async function build(input: BuildInput, alive: () => boolean): Promise<MayLikeRow[]> {
   const { profile, avoid, hidden } = input;
 
-  // What the latest searches found: fetched first, so a search made a moment ago already counts.
-  await loadQuerySongs(input.searches).catch(() => undefined);
+  // What the latest searches found, and the Spotify library, are read at the same time. A search made a moment ago
+  // already counts; a Spotify library that is slow to answer is not waited for past 2.5 seconds (it is kept for the
+  // next build).
+  const spotifyTask = spotifyArtists().catch(() => []);
+  const [, sp] = await Promise.all([
+    loadQuerySongs(input.searches).catch(() => undefined),
+    Promise.race([spotifyTask, new Promise<Array<{ key: string; name: string; n: number }>>((r) => window.setTimeout(() => r([]), 2500))]),
+  ]);
   if (!alive()) return [];
   const searched: SearchedSongs[] = peekQuerySongs(input.searches);
-
-  const sp = await spotifyArtists();
   const seeds = collectSeeds({
     artists: profile.artists.map((a) => ({ key: a.key, name: a.name, artistId: a.artistId, score: a.score, lately: a.lately, skips: a.skips })),
     searches: searched,
@@ -257,7 +266,7 @@ async function build(input: BuildInput, alive: () => boolean): Promise<MayLikeRo
   const lead = seeds.slice(0, ARTIST_ROWS + 4);
   const pages = await pool(
     lead,
-    4,
+    6,
     async (seed) => {
       const id = seed.id ?? (await artistIdFor(seed.name));
       return id ? artistLite(id) : null;
@@ -370,6 +379,25 @@ async function build(input: BuildInput, alive: () => boolean): Promise<MayLikeRo
   if (sharedRow) rows.push(sharedRow);
   rows.push(...artistRows.slice(2));
   rows.push(...moodRows.filter((m) => m !== first));
+
+  // A search must always be answered: when the neighbours gave too little (a small or unusual artist), the songs the
+  // search itself found beyond the ones already shown make a row, so the section never stays empty after a search.
+  if (rows.length < 2) {
+    for (const s of searched.slice(0, 2)) {
+      if (rows.some((r) => r.id === `ml-q-${qKey(s.q)}`)) continue;
+      const tracks = weaveRow({
+        lists: [s.songs.slice(10)],
+        size: PER_ROW,
+        perArtist: 3,
+        used,
+        blocked,
+        artistCount,
+      });
+      if (tracks.length < 4) continue;
+      count(tracks);
+      rows.push(row(`ml-q-${qKey(s.q)}`, `More like ${s.q}`, tracks));
+    }
+  }
   return rows;
 }
 
@@ -380,24 +408,43 @@ function hasSignal(profile: TasteProfile, playlistSongs: number, searches: strin
   return profile.artists.length > 0 || profile.liked.length > 0 || playlistSongs > 0 || searches.length > 0 || spotifyOn;
 }
 
-/** The rows for the listener, from the phone's copy at once and rebuilt in the background when what they follow moves. */
+/* The rows live in a store of their own and are built by a runner that is always mounted (MobileShell), not by the
+   Home screen: the analysis starts the moment a search is made or a playlist changes, whichever screen is open, and
+   keeps going when the listener leaves Home or starts a song. Home only reads the finished rows. */
+
+interface RowsState {
+  rows: MayLikeRow[];
+}
+
+const useRows = create<RowsState>(() => {
+  for (const old of OLD_KEYS) {
+    try {
+      localStorage.removeItem(old);
+    } catch {
+      /* unavailable: nothing to drop */
+    }
+  }
+  return { rows: readJSON<Saved>(KEY)?.rows ?? [] };
+});
+
+/** The rows for the listener: the phone's copy at once, replaced as a whole when a rebuild finishes. */
 export function useMayLike(): MayLikeRow[] {
+  return useRows((s) => s.rows);
+}
+
+/** Which build is the current one, and what it is following. A new search replaces a build; a play does not. */
+let buildToken = 0;
+let running: { token: number; searchSig: string } | null = null;
+
+function useMayLikeEngine(): void {
   const profile = useTasteProfile();
   const reload = useUI((s) => s.homeReloadNonce);
   const spotifyOn = useSpotify((s) => s.status.connected);
   const playlists = useLibrary((s) => s.playlists);
   const hiddenVersion = useHomeEngagement((s) => s.hiddenVersion);
-  const [rows, setRows] = useState<MayLikeRow[]>(() => {
-    for (const old of OLD_KEYS) {
-      try {
-        localStorage.removeItem(old);
-      } catch {
-        /* unavailable: nothing to drop */
-      }
-    }
-    return readJSON<Saved>(KEY)?.rows ?? [];
-  });
+  const [tick, setTick] = useState(0);
   const lastReload = useRef(reload);
+  const latestSig = useRef("");
 
   const playlistSongs = playlists.reduce((n, p) => n + p.tracks.length, 0);
   const searches = profile ? latestQueries(profile.searches.filter(usableQuery)) : [];
@@ -415,6 +462,7 @@ export function useMayLike(): MayLikeRow[] {
     profile ? Math.floor(profile.liked.length / 3) : 0,
     hiddenVersion,
   ].join(";");
+  latestSig.current = sig;
 
   useEffect(() => {
     if (!profile) return;
@@ -430,7 +478,9 @@ export function useMayLike(): MayLikeRow[] {
           /* nothing to clear */
         }
       }
-      setRows((cur) => (cur.length ? [] : cur));
+      buildToken++;
+      running = null;
+      useRows.setState((cur) => (cur.rows.length ? { rows: [] } : cur));
       return;
     }
     const age = saved ? Date.now() - saved.at : Infinity;
@@ -441,38 +491,49 @@ export function useMayLike(): MayLikeRow[] {
     const fresh = !!saved && saved.rows.length >= 2 && age < REFRESH_MS && (!moved || (!searchMoved && age < 120_000));
     if (fresh && !forced) return;
     if (!navigator.onLine) return;
-    let alive = true;
-    // After the first screen has settled: this work is never in the way of what the listener is looking at. A fresh
-    // search is answered sooner, since it is what the listener wants to see change.
+    // A build already following these searches is left to finish (a play must not throw its work away).
+    if (running && running.searchSig === searchSig && !forced) return;
+
+    const token = ++buildToken;
+    const kept = saved?.rows.length ?? 0;
+    // After the first screen has settled, so the work is never in the way of what the listener is looking at; a new
+    // search starts almost at once, since it is what the listener wants to see change.
     const timer = window.setTimeout(
       () => {
-        const kept = saved?.rows.length ?? 0;
+        if (token !== buildToken) return;
+        running = { token, searchSig };
         const hiddenState = useHomeEngagement.getState();
         const now = Date.now();
         const avoid = new Set<string>();
         for (const a of profile.artists) if ((a.skips >= 3 && a.lately <= 0) || a.lately < -1) avoid.add(a.key);
         for (const [k, h] of Object.entries(hiddenState.hiddenArtists)) if (fadedCount(h, now, 30 * DAY_MS) >= 2) avoid.add(k);
         // All the rows arrive together: nothing is drawn until the whole set is made, then it replaces the old one at once.
-        void build(
+        build(
           { profile, playlists: useLibrary.getState().playlists, searches, avoid, hidden: hiddenNow(hiddenState.hiddenTracks, now) },
-          () => alive
+          () => token === buildToken
         )
           .then((done) => {
-            if (!alive || done.length < (kept ? 2 : 1)) return;
-            setRows(done);
+            if (token !== buildToken || done.length < (kept ? 2 : 1)) return;
+            useRows.setState({ rows: done });
             writeJSON(KEY, { at: Date.now(), sig, searchSig, rows: done } satisfies Saved);
           })
-          .catch(() => undefined);
+          .catch(() => undefined)
+          .finally(() => {
+            if (running?.token === token) running = null;
+            // Something the rows follow moved while they were being made: look again (the pages are kept, so it is quick).
+            if (token === buildToken && latestSig.current !== sig) setTick((n) => n + 1);
+          });
       },
-      searchMoved && searches.length ? 900 : 2500
+      searchMoved && searches.length ? 120 : 2500
     );
-    return () => {
-      alive = false;
-      window.clearTimeout(timer);
-    };
+    return () => window.clearTimeout(timer);
     // The profile object changes with every play; what the rows follow (the signature) and a refresh are what matter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sig, signal, reload, !!profile]);
+  }, [sig, signal, reload, tick, !!profile]);
+}
 
-  return rows;
+/** Mounted once for the whole app: keeps "You may like" up to date wherever the listener is. */
+export function MayLikeRunner(): null {
+  useMayLikeEngine();
+  return null;
 }

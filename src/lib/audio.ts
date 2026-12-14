@@ -794,7 +794,13 @@ function updateBuffered(): void {
   if (!a) return;
   try {
     if (a.buffered.length > 0 && Number.isFinite(a.duration) && a.duration > 0) {
-      usePlayer.getState()._setBuffered(a.buffered.end(a.buffered.length - 1) / a.duration);
+      // The stretch that holds the playhead (after a seek the song may be buffered in several pieces); the last one
+      // when the playhead sits in none.
+      let end = a.buffered.end(a.buffered.length - 1);
+      for (let i = 0; i < a.buffered.length; i++) {
+        if (a.currentTime >= a.buffered.start(i) - 0.25 && a.currentTime <= a.buffered.end(i) + 0.25) end = a.buffered.end(i);
+      }
+      usePlayer.getState()._setBuffered(Math.min(1, end / a.duration));
     }
   } catch {
     /* ignore */
@@ -1672,6 +1678,9 @@ export function initAudioEngine(): void {
       disarmStallRecovery();
     });
     for (const ev of ["playing", "pause", "emptied", "ended", "seeked"] as const) e.addEventListener(ev, disarmStallRecovery);
+    e.addEventListener("seeked", () => {
+      if (i === mainIdx) updateBuffered();
+    });
     if (nativeMode) {
       // The native side can pause / resume by itself (notification button, a call, headphones pulled out): the
       // player screen follows it.

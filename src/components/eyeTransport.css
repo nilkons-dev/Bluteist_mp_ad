@@ -162,6 +162,19 @@
   background: rgb(var(--tw) / 0.18);
   border-radius: 2px;
 }
+.et-buf {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  background: rgb(var(--tw) / 0.38);
+  border-radius: 2px;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 0.35s ease-out;
+  will-change: transform;
+}
 .et-fill {
   position: absolute;
   left: 0;
@@ -173,6 +186,7 @@
   transform: scaleX(0);
   transform-origin: 0 50%;
   will-change: transform;
+  z-index: 1;
 }
 .et-knob {
   position: absolute;

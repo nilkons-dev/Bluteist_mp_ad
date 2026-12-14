@@ -122,6 +122,7 @@ export function EyeTransport() {
   const barLeft = useRef(0);
   const fillRef = useRef<HTMLDivElement>(null);
   const knobRef = useRef<HTMLDivElement>(null);
+  const bufRef = useRef<HTMLDivElement>(null);
   const dragRaf = useRef(0);
   const known = duration > 0;
   const lastShown = useRef(-1);
@@ -150,8 +151,17 @@ export function EyeTransport() {
     const ro = typeof ResizeObserver !== "undefined" && barRef.current ? new ResizeObserver(() => { barW.current = barRef.current?.clientWidth ?? 0; draw(); }) : null;
     if (ro && barRef.current) ro.observe(barRef.current);
     draw();
+    // The part of the song already downloaded, shown as a lighter stretch ahead of the played part (as in YouTube
+    // Music): one transform write when the buffer grows, never a React render.
+    const drawBuffered = (): void => {
+      const s = usePlayer.getState();
+      const r = s.duration > 0 ? Math.min(1, Math.max(0, s.buffered, s.position / s.duration)) : 0;
+      if (bufRef.current) bufRef.current.style.transform = `scaleX(${r})`;
+    };
+    drawBuffered();
     const off = usePlayer.subscribe((s, p) => {
       if (s.position !== p.position || s.duration !== p.duration) draw();
+      if (s.buffered !== p.buffered || s.duration !== p.duration || s.queue !== p.queue || s.index !== p.index) drawBuffered();
     });
     return () => {
       off();
@@ -333,7 +343,10 @@ export function EyeTransport() {
           onPointerUp={() => endDrag(true)}
           onPointerCancel={() => endDrag(false)}
         >
-          <div className="et-rail"><div ref={fillRef} className="et-fill" /></div>
+          <div className="et-rail">
+            <div ref={bufRef} className="et-buf" />
+            <div ref={fillRef} className="et-fill" />
+          </div>
           <div ref={knobRef} className="et-knob">
             <svg viewBox="0 0 48 48"><path fill="currentColor" d="M24 2C24 15 33 24 46 24C33 24 24 33 24 46C24 33 15 24 2 24C15 24 24 15 24 2Z" /></svg>
           </div>

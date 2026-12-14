@@ -7,6 +7,7 @@
  *   bottom tabs     Home · Search · Library · Menu (Menu opens the full "Your Library" panel as a drawer)
  *   queue / room    the right rail, as a bottom sheet
  */
+import { MayLikeRunner } from "../lib/recs/mayLike";
 import { whenSongStarted } from "../lib/audio";
 import { SmoothImg } from "../components/primitives";
 import { PullToRefresh } from "./PullToRefresh";
@@ -446,6 +447,7 @@ export function MobileShell({ children, shellRef }: { children: ReactNode; shell
   useWarmUpcomingCovers();
   return (
     <div ref={shellRef} className={`m-shell ambient-root text-ink select-none${keyboard ? " kb-open" : ""}${hasTrack ? " has-mini" : ""}${showSearch ? " m-has-search" : ""}`}>
+      <MayLikeRunner />
       <TopBar />
       <div className="m-body">
         <PullToRefresh />
