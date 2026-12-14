@@ -19,6 +19,35 @@ public class SpotifyLoginActivity extends Activity {
     private WebView web;
     private boolean done = false;
 
+    /**
+     * Signs the phone's web view out of Spotify. The web view keeps its cookies between visits, so without this the
+     * sign-in screen recognised the old account and handed back the same session: "Disconnect" changed nothing.
+     * Only Spotify's own cookies are removed (the cookie jar is shared with the rest of the app).
+     */
+    static void clearSpotifyCookies() {
+        try {
+            CookieManager cm = CookieManager.getInstance();
+            String[] urls = new String[] {
+                    "https://open.spotify.com", "https://accounts.spotify.com", "https://www.spotify.com",
+                    "https://spotify.com", "https://api.spotify.com", "https://spclient.wg.spotify.com" };
+            for (String url : urls) {
+                String all = cm.getCookie(url);
+                if (all == null) continue;
+                for (String part : all.split(";")) {
+                    int eq = part.indexOf('=');
+                    String name = (eq > 0 ? part.substring(0, eq) : part).trim();
+                    if (name.isEmpty()) continue;
+                    String gone = name + "=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/";
+                    cm.setCookie(url, gone);
+                    cm.setCookie(url, gone + "; Domain=.spotify.com");
+                    cm.setCookie(url, gone + "; Domain=" + url.replace("https://", ""));
+                }
+            }
+            cm.flush();
+        } catch (Throwable ignored) {
+        }
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -34,6 +63,8 @@ public class SpotifyLoginActivity extends Activity {
         // Some sign-in providers refuse an embedded "wv" browser; present as the plain mobile Chrome it is.
         s.setUserAgentString(s.getUserAgentString().replace("; wv", "").replace(" Version/4.0", ""));
 
+        // A sign-in is always a fresh one: a session left over from before is never taken for it.
+        clearSpotifyCookies();
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
         cm.setAcceptThirdPartyCookies(web, true);

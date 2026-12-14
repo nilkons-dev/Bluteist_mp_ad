@@ -25,6 +25,8 @@ interface NativePlugin {
   requestAudioPermission(): Promise<{ granted: boolean }>;
   requestNotifications(): Promise<{ granted: boolean }>;
   spotifyLogin(): Promise<{ cookie: string }>;
+  /** Removes Spotify's cookies from the sign-in web view, so the next Connect asks for a password again. */
+  spotifyLogout(): Promise<void>;
   audioFolders(): Promise<{ granted: boolean; folders: Array<{ path: string; count: number }> }>;
   takeOpenFiles(): Promise<{ paths: string[] }>;
   keepAwake(opts: { on: boolean }): Promise<void>;
@@ -510,7 +512,17 @@ export function createAndroidBridge(): BlutheistApi {
     spotifyWarm: (): void => {
       void inv("spotify:warm").catch(() => undefined);
     },
-    spotifyDisconnect: () => inv("spotify:disconnect"),
+    spotifyDisconnect: async () => {
+      // The engine forgets the account, and the sign-in web view is signed out too: otherwise Connect would find the
+      // old session still there and reconnect the same account without asking.
+      const status = await inv("spotify:disconnect");
+      try {
+        await Native.spotifyLogout();
+      } catch {
+        /* an older build without it: the engine side is done all the same */
+      }
+      return status;
+    },
     spotifyPlaylists: () => inv("spotify:playlists"),
     spotifyPlaylist: (id: string) => inv("spotify:playlist", id),
     matchSong: (song: unknown, prefer: string) => inv("match:song", song, prefer),

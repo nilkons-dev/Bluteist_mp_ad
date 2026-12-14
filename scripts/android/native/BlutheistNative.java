@@ -407,6 +407,13 @@ public class BlutheistNative extends Plugin {
         startActivityForResult(call, intent, "spotifyLoginResult");
     }
 
+    /** Signs the sign-in web view out of Spotify (called by Disconnect). */
+    @PluginMethod
+    public void spotifyLogout(PluginCall call) {
+        SpotifyLoginActivity.clearSpotifyCookies();
+        call.resolve();
+    }
+
     @ActivityCallback
     private void spotifyLoginResult(PluginCall call, ActivityResult result) {
         if (call == null) return;

@@ -174,11 +174,12 @@ async function artistIdFor(name: string): Promise<string | null> {
 
 /** Artists in the listener's Spotify library (Liked Songs and the first playlists), counted by songs. */
 async function spotifyArtists(): Promise<Array<{ key: string; name: string; n: number }>> {
+  const sp = useSpotify.getState();
+  if (!sp.status.connected) return [];
   const cached = readJSON<{ at: number; artists: Array<[string, string, number]> }>(SP_KEY);
   if (cached && Date.now() - cached.at < SP_TTL_MS) return cached.artists.map(([key, name, n]) => ({ key, name, n }));
-  const sp = useSpotify.getState();
   const out = new Map<string, { key: string; name: string; n: number }>();
-  if (!sp.status.connected || !navigator.onLine) return [];
+  if (!navigator.onLine) return [];
   for (const id of sp.playlists.slice(0, 4).map((p) => p.id)) {
     try {
       const pl = await requireBridge().spotifyPlaylist(id);
@@ -216,7 +217,7 @@ function row(id: string, title: string, tracks: Track[]): MayLikeRow {
   return { id, title, tracks };
 }
 
-async function build(input: BuildInput, onRows: (rows: MayLikeRow[]) => void, alive: () => boolean): Promise<MayLikeRow[]> {
+async function build(input: BuildInput, alive: () => boolean): Promise<MayLikeRow[]> {
   const { profile, avoid, hidden } = input;
 
   // What the latest searches found: fetched first, so a search made a moment ago already counts.
@@ -252,11 +253,11 @@ async function build(input: BuildInput, onRows: (rows: MayLikeRow[]) => void, al
   // Every artist the listener already has is "taste": the neighbours are what is new to them.
   const taste = new Set<string>([...profile.artists.map((a) => a.key), ...seeds.map((s) => s.key)]);
 
-  // The artists to follow: their pages (songs and neighbours), a few at a time.
+  // The artists to follow: their pages (songs and neighbours), several at a time.
   const lead = seeds.slice(0, ARTIST_ROWS + 4);
   const pages = await pool(
     lead,
-    3,
+    4,
     async (seed) => {
       const id = seed.id ?? (await artistIdFor(seed.name));
       return id ? artistLite(id) : null;
@@ -277,33 +278,35 @@ async function build(input: BuildInput, onRows: (rows: MayLikeRow[]) => void, al
   );
   const nbScore = new Map(nb.map((n) => [keyOf(n.name), n.score]));
 
-  const artistRows: Array<MayLikeRow | null> = [];
-  const moodRows: MayLikeRow[] = [];
-  let sharedRow: MayLikeRow | null = null;
-  const ordered = (): MayLikeRow[] => {
-    const rows: MayLikeRow[] = [];
-    const a = artistRows.filter((r): r is MayLikeRow => !!r);
-    // The newest search leads when it is a mood: that is what the listener is asking for right now.
-    const newest = input.searches[0] ? qKey(input.searches[0]) : "";
-    const first = moodRows.find((m) => m.id === `ml-q-${newest}`);
-    if (first) rows.push(first);
-    rows.push(...a.slice(0, 2));
-    if (sharedRow) rows.push(sharedRow);
-    rows.push(...a.slice(2));
-    rows.push(...moodRows.filter((m) => m !== first));
-    return rows;
-  };
-
-  // Rows around the strongest artists, each from the neighbours the listener's taste agrees on.
-  const usedNeighbours = new Set<string>();
+  // Which neighbours every row will need, worked out first, so all of their pages are fetched in one go (nothing waits
+  // on an earlier row) and every row is made from the same moment's data.
   const wanted = followed.slice(0, ARTIST_ROWS);
-  for (const { seed, page } of wanted) {
-    if (!alive()) return [];
-    const candidates = page.related
+  const plans = wanted.map(({ seed, page }) => ({
+    seed,
+    page,
+    candidates: page.related
       .filter((n) => !taste.has(keyOf(n.name)) && !avoid.has(keyOf(n.name)) && isArtistName(n.name))
       .sort((a, b) => (nbScore.get(keyOf(b.name)) ?? 0) - (nbScore.get(keyOf(a.name)) ?? 0))
-      .slice(0, 5);
-    const neighbourPages = (await pool(candidates, 3, (n) => artistLite(n.id), alive)).filter((p): p is Lite => !!p);
+      .slice(0, 5),
+  }));
+  const sharedCandidates = nb.filter((n) => n.votes >= 2).slice(0, 10);
+  const need = new Map<string, Neighbour>();
+  for (const p of plans) for (const n of p.candidates) need.set(n.id, n);
+  for (const n of sharedCandidates) need.set(n.id, n);
+  const ids = [...need.keys()];
+  const fetched = await pool(ids, 6, (id) => artistLite(id), alive);
+  if (!alive()) return [];
+  const pageOf = new Map<string, Lite>();
+  ids.forEach((id, i) => {
+    const l = fetched[i];
+    if (l) pageOf.set(id, l);
+  });
+
+  // The rows, made in order from what was fetched.
+  const artistRows: MayLikeRow[] = [];
+  const usedNeighbours = new Set<string>();
+  for (const { seed, page, candidates } of plans) {
+    const neighbourPages = candidates.map((n) => pageOf.get(n.id)).filter((p): p is Lite => !!p);
     const own = page.songs.filter((t) => !blocked.has(t.id));
     const tracks = weaveRow({
       lists: neighbourPages.map((p) => p.songs.slice(0, 6)),
@@ -318,13 +321,16 @@ async function build(input: BuildInput, onRows: (rows: MayLikeRow[]) => void, al
     count(tracks);
     for (const p of neighbourPages) usedNeighbours.add(keyOf(p.name));
     artistRows.push(row(`ml-${seed.key}`, `More like ${seed.name}`, tracks));
-    if (alive()) onRows(ordered());
   }
 
   // The artists several of the listener's favourites share, that no row above used.
-  const shared = nb.filter((n) => n.votes >= 2 && !usedNeighbours.has(keyOf(n.name))).slice(0, 6);
-  if (shared.length >= 3 && alive()) {
-    const sharedPages = (await pool(shared, 3, (n) => artistLite(n.id), alive)).filter((p): p is Lite => !!p);
+  let sharedRow: MayLikeRow | null = null;
+  const sharedPages = sharedCandidates
+    .filter((n) => !usedNeighbours.has(keyOf(n.name)))
+    .slice(0, 6)
+    .map((n) => pageOf.get(n.id))
+    .filter((p): p is Lite => !!p);
+  if (sharedPages.length >= 3) {
     const tracks = weaveRow({
       lists: sharedPages.map((p) => p.songs.slice(0, 6)),
       size: PER_ROW,
@@ -336,11 +342,11 @@ async function build(input: BuildInput, onRows: (rows: MayLikeRow[]) => void, al
     if (tracks.length >= 6) {
       count(tracks);
       sharedRow = row("ml-shared", "Artists your favourites share", tracks);
-      if (alive()) onRows(ordered());
     }
   }
 
   // A search for a kind of music: the songs it found beyond the ones already shown.
+  const moodRows: MayLikeRow[] = [];
   for (const m of moods) {
     const tracks = weaveRow({
       lists: [m.songs.slice(10)],
@@ -353,9 +359,18 @@ async function build(input: BuildInput, onRows: (rows: MayLikeRow[]) => void, al
     if (tracks.length < 6) continue;
     count(tracks);
     moodRows.push(row(`ml-q-${qKey(m.q)}`, `More ${m.q}`, tracks));
-    if (alive()) onRows(ordered());
   }
-  return ordered();
+
+  // The newest search leads when it is a mood: that is what the listener is asking for right now.
+  const newest = input.searches[0] ? qKey(input.searches[0]) : "";
+  const first = moodRows.find((m) => m.id === `ml-q-${newest}`);
+  const rows: MayLikeRow[] = [];
+  if (first) rows.push(first);
+  rows.push(...artistRows.slice(0, 2));
+  if (sharedRow) rows.push(sharedRow);
+  rows.push(...artistRows.slice(2));
+  rows.push(...moodRows.filter((m) => m !== first));
+  return rows;
 }
 
 /* -------------------------------------------------------------------------- the hook */
@@ -437,12 +452,9 @@ export function useMayLike(): MayLikeRow[] {
         const avoid = new Set<string>();
         for (const a of profile.artists) if ((a.skips >= 3 && a.lately <= 0) || a.lately < -1) avoid.add(a.key);
         for (const [k, h] of Object.entries(hiddenState.hiddenArtists)) if (fadedCount(h, now, 30 * DAY_MS) >= 2) avoid.add(k);
+        // All the rows arrive together: nothing is drawn until the whole set is made, then it replaces the old one at once.
         void build(
           { profile, playlists: useLibrary.getState().playlists, searches, avoid, hidden: hiddenNow(hiddenState.hiddenTracks, now) },
-          // Rows that were kept stay until the new ones are as many (never a list that shrinks while it builds).
-          (next) => {
-            if (alive && next.length >= Math.min(kept, 3)) setRows(next);
-          },
           () => alive
         )
           .then((done) => {

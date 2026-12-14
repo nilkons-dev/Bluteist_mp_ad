@@ -93,6 +93,12 @@ export const useSpotify = create<SpotifyState>((set, get) => ({
   disconnect: async () => {
     set({ status: await requireBridge().spotifyDisconnect(), playlists: [] });
     writeCache({ connected: false }, []);
+    // The artists of that library no longer steer "You may like".
+    try {
+      localStorage.removeItem("blutheist.mayLike.spArtists");
+    } catch {
+      /* nothing kept */
+    }
   },
 }));
 
