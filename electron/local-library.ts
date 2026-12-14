@@ -39,6 +39,8 @@ export interface LocalTrack {
   mtime: number;
   /** localart:// URL for the extracted cover, when one was found */
   art?: string;
+  /** the fast cover pass (phone's media index) looked and found none: not asked again until the file changes */
+  noArt?: boolean;
   /** the file's own codec (filled in by a scan; also marks an entry as read with these fields) */
   codec?: string;
   /** ReplayGain track gain from the tags, dB */
@@ -436,6 +438,20 @@ async function setLibraryFoldersExclusive(folders: string[]): Promise<LocalLibra
   return lib;
 }
 
+/** The cover already on disk for this file when it is newer than the file itself (so it is not stale). */
+function freshArt(hash: string, fileMtimeMs: number): string | undefined {
+  try {
+    const dir = path.join(app.getPath("userData"), "local-art");
+    for (const ext of ["jpg", "png"]) {
+      const st = fs.statSync(path.join(dir, `${hash}.${ext}`));
+      if (st.size > 0 && st.mtimeMs >= fileMtimeMs) return `localart://${hash}.${ext}`;
+    }
+  } catch {
+    /* none yet */
+  }
+  return undefined;
+}
+
 /** Extract the cover; a changed file re-extracts instead of reusing stale art. */
 let artDirEnsured = false;
 function extractArt(
@@ -505,13 +521,16 @@ async function readTrackFile(
     size: stat.size,
     mtime: Math.floor(stat.mtimeMs),
   };
+  // A cover already on disk that is newer than the file (the phone's fast pass wrote a small thumbnail) is kept: the
+  // file's own picture is not read at all, which is most of what makes a tag read slow.
+  const keptArt = freshArt(hashPath(abs), stat.mtimeMs);
   try {
     const { parseFile } = await import("music-metadata");
     // The length is read from the file's header first. Asking for an exact length makes the parser read an MP3 from
     // start to finish, which is what made a big collection take minutes; it is only done when the header has no length.
-    let meta = await parseFile(abs, { duration: false, skipCovers: false });
+    let meta = await parseFile(abs, { duration: false, skipCovers: !!keptArt });
     if (!(typeof meta.format.duration === "number" && meta.format.duration > 0) && hintDuration <= 0) {
-      meta = await parseFile(abs, { duration: true, skipCovers: false });
+      meta = await parseFile(abs, { duration: true, skipCovers: !!keptArt });
     }
     stillCurrent();
     const c = meta.common;
@@ -529,7 +548,7 @@ async function readTrackFile(
       codec: bounded(meta.format.codec)?.toLowerCase(),
       gainDb: Number.isFinite(c.replaygain_track_gain?.dB) ? c.replaygain_track_gain?.dB : undefined,
       // Re-parsed (mtime changed) → refresh the extracted cover too.
-      art: extractArt(hashPath(abs), c.picture?.[0], true),
+      art: keptArt ?? extractArt(hashPath(abs), c.picture?.[0], true),
     };
   } catch {
     stillCurrent();
@@ -772,7 +791,7 @@ async function scanLibraryNow(
       savedOnce = true;
       await mutateLibrary(async () => {
         await saveLocalLibrary(
-          { folders: readLocalLibrary().folders, scannedAt: existing.scannedAt, tracks: snapshot, unplayable: existing.unplayable ?? [] },
+          { folders: readLocalLibrary().folders, scannedAt: existing.scannedAt, tracks: withLiveArt(snapshot), unplayable: existing.unplayable ?? [] },
           generation
         );
       });
@@ -837,11 +856,72 @@ async function scanLibraryNow(
   // mutations, and the folder list is re-read at commit time — the scan
   // contributes its tracks, never a stale folder snapshot.
   await mutateLibrary(async () => {
-    await saveLocalLibrary({ ...lib, folders: readLocalLibrary().folders }, generation);
+    await saveLocalLibrary({ ...lib, tracks: withLiveArt(lib.tracks), folders: readLocalLibrary().folders }, generation);
   });
   checkGeneration(generation);
   onProgress?.(files.length, files.length);
   return lib;
+}
+
+/**
+ * A scan reads the library once and saves its own list at the end; covers the phone's fast pass recorded in the
+ * meantime are carried over into it rather than lost. (A "no cover" verdict only for a file that has not changed.)
+ */
+function withLiveArt(tracks: LocalTrack[]): LocalTrack[] {
+  const live = new Map<string, LocalTrack>();
+  for (const t of readLocalLibrary().tracks) if (t.art || t.noArt) live.set(t.path, t);
+  if (live.size === 0) return tracks;
+  return tracks.map((t) => {
+    if (t.art) return t;
+    const l = live.get(t.path);
+    if (!l) return t;
+    if (l.art) return { ...t, art: l.art };
+    return Math.abs(l.mtime - t.mtime) < 2000 ? { ...t, noArt: true } : t;
+  });
+}
+
+/**
+ * Songs that still lack a cover, as [path, name] pairs for the phone's fast cover pass (it writes small thumbnails
+ * to userData/local-art/<name>.jpg). Songs it already looked at and found nothing for are not asked again.
+ */
+export function artTargets(): Array<[string, string]> {
+  const out: Array<[string, string]> = [];
+  for (const t of readLocalLibrary().tracks) {
+    if (t.art || t.noArt) continue;
+    out.push([t.path, t.id.slice("local:".length)]);
+  }
+  return out;
+}
+
+/** Records the covers the fast pass wrote (by name) and the songs it found none for. Saved once. */
+export function attachArt(rawNames: unknown, rawMissed: unknown): Promise<number> {
+  const names = new Map<string, string>();
+  for (const n of Array.isArray(rawNames) ? rawNames.slice(0, 5000) : []) {
+    const m = typeof n === "string" ? /^([a-f0-9]{16})\.(jpg|png)$/.exec(n) : null;
+    if (m) names.set(m[1], `localart://${m[1]}.${m[2]}`);
+  }
+  const missed = new Set<string>();
+  for (const n of Array.isArray(rawMissed) ? rawMissed.slice(0, 5000) : []) if (typeof n === "string" && /^[a-f0-9]{16}$/.test(n)) missed.add(n);
+  if (names.size === 0 && missed.size === 0) return Promise.resolve(0);
+  return mutateLibrary(async () => {
+    const lib = readLocalLibrary();
+    let changed = 0;
+    const tracks = lib.tracks.map((t) => {
+      const h = t.id.slice("local:".length);
+      const art = names.get(h);
+      if (art && t.art !== art) {
+        changed++;
+        return { ...t, art, noArt: undefined };
+      }
+      if (!t.art && missed.has(h) && !t.noArt) {
+        changed++;
+        return { ...t, noArt: true };
+      }
+      return t;
+    });
+    if (changed > 0) await saveLocalLibrary({ ...lib, tracks });
+    return changed;
+  });
 }
 
 /** Read one extracted cover off disk for the localart:// protocol. */

@@ -1,7 +1,8 @@
 /**
- * "You may like": five rows of ten songs under the playlists strip, chosen from the listener's own taste
- * (lib/recs/mayLike). Each row scrolls sideways and says whose neighbourhood it comes from. Songs Quick picks already
- * shows are left out, so the two never repeat each other. Nothing is drawn until there is something to show.
+ * "You may like": rows of ten songs under the playlists strip, chosen from the listener's own taste
+ * (lib/recs/mayLike). Each row scrolls sideways. There is no caption under the heading and none above a row: the songs
+ * speak for themselves, and the screen space goes to music. Songs Quick picks already shows are left out, so the two
+ * never repeat each other. Nothing is drawn until there is something to show.
  */
 import { useMemo } from "react";
 import { TrackCard } from "../components/Cards";
@@ -32,11 +33,10 @@ export function YouMayLike({ skip }: { skip: readonly Track[] }) {
   if (shown.length === 0) return null;
   return (
     <section className="animate-slide-up m-ml">
-      <Shelf title="You may like" subtitle="Picked from what you play and your playlists">
+      <Shelf title="You may like">
         <div className="song-rows">
           {shown.map((row) => (
-            <div key={row.id} className="m-ml-row">
-              <div className="m-ml-label">{row.title}</div>
+            <div key={row.id} className="m-ml-row" aria-label={row.title}>
               <ShelfScroller className="song-row">
                 {row.tracks.map((t) => (
                   <TrackCard key={`${row.id}-${t.id}`} track={t} menu={() => homeTrackMenu(t)} />

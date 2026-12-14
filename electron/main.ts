@@ -622,7 +622,7 @@ function registerIpc(): void {
     },
   };
   pip.registerPipIpc();
-  ipc.handle("music:search", (_e, query: string, light?: boolean) => music.searchAll(query, light === true));
+  ipc.handle("music:search", (_e, query: string, light?: boolean, discovery?: boolean) => music.searchAll(query, light === true, discovery === true));
   ipc.handle("music:searchPage", (_e, query: string, filter: music.SearchFilter) =>
     music.searchPage(String(query ?? ""), filter as music.SearchFilter)
   );
@@ -689,6 +689,11 @@ function registerIpc(): void {
   ipc.handle("music:moodCovers", (_e, browseId: unknown, params: unknown) => music.getMoodCovers(...moodArgs(browseId, params)));
   ipc.handle("music:moodPage", (_e, browseId: unknown, params: unknown) => music.getMoodPage(...moodArgs(browseId, params)));
   ipc.handle("market:current", () => music.currentMarket());
+  // Whether Home, Charts and Explore read the worldwide pages (true) or the device's own region's (false).
+  ipc.handle("market:discovery", (_e, global: unknown) => {
+    music.setDiscoveryGlobal(global !== false);
+    return true;
+  });
   ipc.handle("music:lyrics", (_e, meta: music.LyricsMeta) => music.getLyrics(meta));
   ipc.handle("music:podcast", (_e, id: unknown) => {
     if (typeof id !== "string" || !/^MPSP[A-Za-z0-9_-]{8,80}$/.test(id)) throw new Error("Not a podcast");

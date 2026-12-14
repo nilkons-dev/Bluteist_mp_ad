@@ -35,7 +35,7 @@ const api = {
   },
 
   // Music (main process runs youtubei.js)
-  search: (query: string, light = false) => ipcRenderer.invoke("music:search", query, light),
+  search: (query: string, light = false, discovery = false) => ipcRenderer.invoke("music:search", query, light, discovery),
   searchPage: (query: string, filter: string) => ipcRenderer.invoke("music:searchPage", query, filter),
   searchMore: (token: string, filter: string) => ipcRenderer.invoke("music:searchMore", token, filter),
   resolveVideo: (videoId: string): Promise<{ ok: true; track: Track } | { ok: false; error: string }> =>
@@ -65,6 +65,8 @@ const api = {
   getMoodPage: (browseId: string, params: string): Promise<MoodPage> => ipcRenderer.invoke("music:moodPage", browseId, params),
   /** The resolved device market + the signal it came from (diagnostics). */
   marketInfo: () => ipcRenderer.invoke("market:current"),
+  /** Home / Charts / Explore read the worldwide pages (true) or the device region's own (false). */
+  setDiscoveryGlobal: (global: boolean): Promise<boolean> => ipcRenderer.invoke("market:discovery", global),
   getLyrics: (track: { id: string; title: string; artist: string; album?: string; duration?: number }) =>
     ipcRenderer.invoke("music:lyrics", track),
   enrichDurations: (ids: string[]) => ipcRenderer.invoke("music:enrich", ids),

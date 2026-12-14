@@ -2,17 +2,22 @@
  * Starter content — what Home and Search offer before the app knows a listener's taste.
  *
  * A fresh install has no history, so the personalised shelves are thin. This gathers a dozen shelves from searches
- * seeded by the device's market (Bangla and Hindi hits for Bangladesh, Bollywood for India, charts for the rest) —
- * a row of songs per seed, plus albums, artists and playlists found along the way — and caches them for six hours so
- * reopening the app is instant. The taste engine takes over as listening builds a profile: Home puts what you play
- * first and uses these only to keep the screen full.
+ * seeded by the device's market (Bollywood for India, Pakistani hits for Pakistan, worldwide charts for the rest —
+ * Bangladesh included: it carries no Bangla seeds, so nothing in the language is suggested until the listener plays,
+ * searches or saves it themselves; the taste engine then follows them there) — a row of songs per seed, plus albums,
+ * artists and playlists found along the way — and caches them for six hours so reopening the app is instant. The taste
+ * engine takes over as listening builds a profile: Home puts what you play first and uses these only to keep the
+ * screen full.
  */
 import { useEffect, useState } from "react";
 import { requireBridge } from "../bridge";
 import { afterIntro } from "../introGate";
+import { syncDiscoveryRegion } from "./region";
 import type { Album, Artist, PlaylistCard, Track } from "../../types";
 
-const KEY = "blutheist.starter.v3";
+// v4: the shelves kept by v3 on a Bangladesh phone were the Bangla ones; they are never read again (and are dropped below).
+const KEY = "blutheist.starter.v4";
+const OLD_KEYS = ["blutheist.starter.v3"];
 const TTL_MS = 6 * 3_600_000;
 
 export interface StarterShelf {
@@ -42,21 +47,6 @@ interface Seed {
 /** Search seeds per market: local and global mixed, so the shelves are varied from the first launch. */
 export function seedsFor(country: string): Seed[] {
   switch (country) {
-    case "BD":
-      return [
-        { q: "Bangla new songs", title: "New Bangla songs" },
-        { q: "Bangla hit songs", title: "Bangla hits" },
-        { q: "Hindi hit songs", title: "Hindi hits" },
-        { q: "Bangla romantic songs", title: "Bangla romance" },
-        { q: "Arijit Singh best songs", title: "Arijit Singh essentials" },
-        { q: "Bangla band songs", title: "Bangla band music" },
-        { q: "Hindi sad songs", title: "Sad songs" },
-        { q: "Top global hits", title: "Global top hits" },
-        { q: "Lofi chill songs", title: "Chill and lofi" },
-        { q: "Old Bangla songs", title: "Golden-era Bangla" },
-        { q: "Rabindra Sangeet", title: "Rabindra Sangeet" },
-        { q: "Punjabi hit songs", title: "Punjabi beats" },
-      ];
     case "IN":
       return [
         { q: "Bollywood hit songs", title: "Bollywood hits" },
@@ -110,6 +100,7 @@ const listeners = new Set<(d: StarterData) => void>();
 function readStored(): Stored | null {
   if (memory) return memory;
   try {
+    for (const old of OLD_KEYS) localStorage.removeItem(old);
     const raw = localStorage.getItem(KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Stored;
@@ -194,6 +185,7 @@ function assemble(seeds: Seed[], results: Array<Awaited<ReturnType<ReturnType<ty
 
 export async function loadStarter(): Promise<StarterData> {
   const bridge = requireBridge();
+  await syncDiscoveryRegion();
   let country = "US";
   try {
     country = ((await bridge.marketInfo()) as { country?: string }).country ?? "US";
@@ -212,7 +204,7 @@ export async function loadStarter(): Promise<StarterData> {
       while (next < seeds.length) {
         const i = next++;
         try {
-          results[i] = await bridge.search(seeds[i].q, true);
+          results[i] = await bridge.search(seeds[i].q, true, true);
           const partial = assemble(seeds, results);
           if (partial.shelves.length) for (const l of listeners) l(partial);
         } catch {

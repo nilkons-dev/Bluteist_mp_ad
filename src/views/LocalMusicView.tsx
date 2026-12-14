@@ -296,7 +296,11 @@ export function LocalMusicView() {
       // Phone: first look for music anywhere on the device (every folder Android's media index knows), then scan it.
       const bridge = window.bytune as unknown as { scanDevice?: (f: boolean, onSeeded?: () => void) => Promise<unknown> };
       // The songs from the phone's media index land in the library before the files are read: show them at once.
-      const showSeeded = (): void => void refresh().catch(() => undefined);
+      // From here the rest (tags, covers) is background work: the page is free, the buttons work, the list fills in.
+      const showSeeded = (): void => {
+        setScanning(false);
+        void refresh().catch(() => undefined);
+      };
       const scanOnce = (): Promise<unknown> =>
         isAndroid && bridge.scanDevice ? bridge.scanDevice(settings.filterNonMusicAudio, showSeeded) : window.bytune!.scanLibrary(settings.filterNonMusicAudio);
       let res = (await scanOnce()) as LibState;
@@ -957,12 +961,16 @@ export function LocalMusicView() {
   );
 }
 
-/** While a scan runs: what it's doing, and how many songs it has found so far. */
+/**
+ * While nothing has been found yet: a line saying the phone is being searched. Once songs are listed the rest of the
+ * work (tags, covers) goes on in the background and says nothing: the list simply fills in.
+ */
 function Scanning({ found }: { found: number }) {
+  if (found > 0) return null;
   return (
     <div className="mt-6 flex items-center gap-3 text-[13px] text-ink-dim">
       <span className="w-4 h-4 rounded-full border-2 border-ink-hi/15 border-t-accent animate-spin" />
-      {found > 0 ? `Reading tags and artwork… ${found} songs so far` : "Looking for music on your phone…"}
+      Looking for music on your phone…
     </div>
   );
 }

@@ -1,20 +1,44 @@
 /**
- * "You may like": five rows of ten songs picked for the listener, in the way Spotify's discovery rows are.
+ * "You may like": rows of songs picked for the listener, the way the big streaming apps' discovery rows are.
  *
- * Taste comes from three places, strongest first: what is played lately and most (the taste profile: plays, finishes,
- * early skips, likes, searches), the songs in the listener's own playlists (the profile reads those too), and the songs
- * in their Spotify playlists and Liked Songs (read here, a few at a time, and kept for a day). Each row follows one
- * artist from that taste, and is made of what that artist's neighbours play (their "fans also like" artists, skipping
- * artists already in the listener's taste) plus a few of the artist's own songs not heard yet. Songs already played,
- * liked, or placed in an earlier row never come back.
+ * Taste is read from everything the listener does (lib/recs/mayLikeSeeds): the songs they play, finish, like and skip,
+ * the artists in their playlists and Spotify library, and — from the very first one — what they search for. A single
+ * search is enough to start: look for "kaavish" and the next time Home opens there is a row from that artist's
+ * neighbourhood; look for "lofi" and a row of the songs that found. The taste moves as the listener does: newer
+ * searches count more, a song played or skipped today changes the order of the artists, and an artist they keep
+ * leaving stops being followed. Nothing is suggested before there is something to follow: a new install shows no rows
+ * (and no language the listener never chose).
  *
- * Everything is fetched in the background, a few requests at a time, from the same artist pages Home already reads (and
- * caches for twelve hours), and the finished rows are kept on the phone, so the section paints the moment Home opens.
+ * Each artist row is made of what that artist's neighbours play ("fans also like"), ranked by how many of the
+ * listener's artists point at them, with a few of the artist's own songs not yet heard woven in. One more row gathers
+ * the artists that several of the listener's favourites share. Songs already played, liked, hidden, seen in a search or
+ * placed in an earlier row never come back, and no artist fills a row.
+ *
+ * Everything is fetched in the background, a few requests at a time, from the same artist pages Home already reads, and
+ * the finished rows are kept on the phone, so the section paints the moment Home opens. A finished build replaces what
+ * was kept in one step (never a half-built list), and a rebuild happens when what the rows follow has moved — a new
+ * search, a new favourite, a changed playlist — rather than on every play.
  */
 import { useEffect, useRef, useState } from "react";
-import { getArtistBundle, type ArtistBundle } from "./candidates";
+import { getArtistBundle, peekBundle } from "./candidates";
 import { useTasteProfile, type TasteProfile } from "./profile";
+import { latestQueries, loadQuerySongs, peekQuerySongs, usableQuery } from "./queries";
+import {
+  collectSeeds,
+  consensusNeighbours,
+  isArtistName,
+  keyOf,
+  leadArtist,
+  moodSearches,
+  usableSong,
+  weaveRow,
+  type Neighbour,
+  type SearchedSongs,
+  type Seed,
+} from "./mayLikeSeeds";
+import { DAY_MS, fadedCount } from "./taste";
 import { requireBridge } from "../bridge";
+import { useHomeEngagement, hiddenNow } from "../../stores/homeEngagement";
 import { useLibrary } from "../../stores/library";
 import { useSpotify } from "../spotify";
 import { useUI } from "../../stores/ui";
@@ -22,23 +46,32 @@ import type { SearchResults, Track } from "../../types";
 
 export interface MayLikeRow {
   id: string;
-  /** "Because you listen to …" */
+  /** what the row follows ("More like Kaavish"): read out by screen readers, never drawn */
   title: string;
   tracks: Track[];
 }
 
-const KEY = "blutheist.mayLike.v1";
+const KEY = "blutheist.mayLike.v2";
+const OLD_KEYS = ["blutheist.mayLike.v1"];
 const SP_KEY = "blutheist.mayLike.spArtists";
 const IDS_KEY = "blutheist.mayLike.artistIds";
-const ROWS = 5;
+const LITE_KEY = "blutheist.mayLike.artists.v1";
+/** Artist rows built (the shared-neighbours row and the mood rows come on top). */
+const ARTIST_ROWS = 5;
+const MOOD_ROWS = 2;
 /** Built a little over what is shown, so filtering out what Quick picks already holds still leaves ten. */
-const PER_ROW = 13;
+const PER_ROW = 14;
+const PER_ARTIST_IN_ROW = 2;
 const REFRESH_MS = 6 * 3_600_000;
 const SP_TTL_MS = 24 * 3_600_000;
+const LITE_TTL_MS = 12 * 3_600_000;
+const LITE_MAX = 64;
 
 interface Saved {
   at: number;
   sig: string;
+  /** the newest searches the rows were built from (a new search is answered at once, a play waits) */
+  searchSig: string;
   rows: MayLikeRow[];
 }
 
@@ -58,44 +91,68 @@ function writeJSON(key: string, value: unknown): void {
   }
 }
 
-const keyOf = (name: string): string => name.trim().toLowerCase();
-/** The first credited artist of "A, B & C". */
-function leadArtist(credit: string): string {
-  return credit.split(/\s*(?:,|&|\bfeat\.?\b|\bft\.?\b|\bx\b|;|\/)\s*/i)[0]?.trim() ?? "";
-}
-
-interface Seed {
-  key: string;
-  name: string;
-  id: string | null;
-  score: number;
-}
-
-/** Artists in the listener's Spotify library (Liked Songs and the first playlists), counted by songs. */
-async function spotifyArtists(): Promise<Map<string, { name: string; n: number }>> {
-  const cached = readJSON<{ at: number; artists: Array<[string, string, number]> }>(SP_KEY);
-  if (cached && Date.now() - cached.at < SP_TTL_MS) return new Map(cached.artists.map(([k, name, n]) => [k, { name, n }]));
-  const sp = useSpotify.getState();
-  const out = new Map<string, { name: string; n: number }>();
-  if (!sp.status.connected || !navigator.onLine) return out;
-  const ids = sp.playlists.slice(0, 4).map((p) => p.id);
-  for (const id of ids) {
-    try {
-      const pl = await requireBridge().spotifyPlaylist(id);
-      for (const song of pl.songs.slice(0, 150)) {
-        const name = leadArtist(song.artist);
-        const k = keyOf(name);
-        if (!k) continue;
-        const cur = out.get(k);
-        if (cur) cur.n++;
-        else out.set(k, { name, n: 1 });
+/** Up to `limit` of these at a time, results in order. A failed one is null. */
+async function pool<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>, alive: () => boolean): Promise<Array<R | null>> {
+  const out: Array<R | null> = items.map(() => null);
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (alive()) {
+      const i = next++;
+      if (i >= items.length) return;
+      try {
+        out[i] = await fn(items[i]);
+      } catch {
+        out[i] = null;
       }
-    } catch {
-      /* one playlist that won't open is skipped */
     }
-  }
-  if (out.size) writeJSON(SP_KEY, { at: Date.now(), artists: [...out].map(([k, v]) => [k, v.name, v.n]) });
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, () => worker()));
   return out;
+}
+
+/* ------------------------------------------------------------ the artists' pages, kept light */
+
+interface Lite {
+  id: string;
+  name: string;
+  songs: Track[];
+  related: Neighbour[];
+  at: number;
+}
+
+let liteMem: Map<string, Lite> | null = null;
+function lites(): Map<string, Lite> {
+  if (!liteMem) liteMem = new Map(Object.entries(readJSON<Record<string, Lite>>(LITE_KEY) ?? {}));
+  return liteMem;
+}
+function keepLite(lite: Lite): void {
+  const map = lites();
+  map.set(lite.id, lite);
+  if (map.size > LITE_MAX) {
+    [...map.values()]
+      .sort((a, b) => a.at - b.at)
+      .slice(0, map.size - LITE_MAX)
+      .forEach((l) => map.delete(l.id));
+  }
+  writeJSON(LITE_KEY, Object.fromEntries(map));
+}
+
+/** An artist's best songs and neighbours: from this module's copy, Home's artist pages, or the artist's page itself. */
+async function artistLite(id: string): Promise<Lite | null> {
+  const hit = lites().get(id);
+  if (hit && Date.now() - hit.at < LITE_TTL_MS) return hit;
+  const peek = peekBundle(id);
+  const bundle = peek && Date.now() - peek.fetchedAt < LITE_TTL_MS ? peek : await getArtistBundle(id).catch(() => peek ?? null);
+  if (!bundle) return hit ?? null;
+  const lite: Lite = {
+    id,
+    name: bundle.name,
+    songs: bundle.topSongs.filter(usableSong).slice(0, 8),
+    related: bundle.related.slice(0, 14).map((a) => ({ id: a.id, name: a.name })),
+    at: Date.now(),
+  };
+  keepLite(lite);
+  return lite;
 }
 
 /** An artist's YouTube Music page id from a name (searched once, then remembered). */
@@ -115,139 +172,295 @@ async function artistIdFor(name: string): Promise<string | null> {
   }
 }
 
-/** The artists to build rows around, strongest taste first. */
-async function seedsFrom(profile: TasteProfile): Promise<Seed[]> {
-  const byKey = new Map<string, Seed>();
-  const top = profile.artists.slice(0, 16);
-  const topScore = Math.max(1e-6, ...top.map((a) => a.score));
-  const bump = (key: string, name: string, id: string | null, score: number): void => {
-    const cur = byKey.get(key);
-    if (cur) {
-      cur.score += score;
-      cur.id ||= id;
-    } else byKey.set(key, { key, name, id, score });
-  };
-  for (const a of top) if (a.score > 0) bump(a.key, a.name, a.artistId, a.score / topScore);
-  for (const a of profile.lately.slice(0, 6)) bump(a.key, a.name, a.artistId, 0.6);
-  const sp = await spotifyArtists();
-  const most = Math.max(1, ...[...sp.values()].map((v) => v.n));
-  for (const [k, v] of sp) bump(k, v.name, null, 0.8 * (v.n / most));
-  return [...byKey.values()].sort((a, b) => b.score - a.score);
-}
-
-const usable = (t: Track): boolean => !!t.id && !!t.title && !t.episode;
-
-/** Ten-odd songs for one seed: its neighbours' best songs, with a few of its own the listener hasn't played. */
-async function buildRow(
-  seed: Seed,
-  bundle: ArtistBundle,
-  taste: Set<string>,
-  blocked: Set<string>,
-  used: Set<string>
-): Promise<MayLikeRow | null> {
-  const neighbours = bundle.related.filter((a) => !taste.has(keyOf(a.name))).slice(0, 4);
-  const bundles = (await Promise.all(neighbours.map((a) => getArtistBundle(a.id).catch(() => null)))).filter(
-    (b): b is ArtistBundle => !!b
-  );
-  const fresh = (t: Track): boolean => usable(t) && !blocked.has(t.id) && !used.has(t.id);
-  const lists: Track[][] = bundles.map((b) => b.topSongs.filter(fresh).slice(0, 6));
-  const own = bundle.topSongs.filter(fresh).slice(0, 4);
-  const picked: Track[] = [];
-  const add = (t: Track | undefined): void => {
-    if (!t || picked.length >= PER_ROW || used.has(t.id) || picked.some((p) => p.id === t.id)) return;
-    picked.push(t);
-  };
-  // The seed's own songs are woven in (after the first neighbour's) so a row opens with something new, not a rerun.
-  let round = 0;
-  while (picked.length < PER_ROW && (lists.some((l) => l[round]) || round < own.length)) {
-    lists.forEach((l, i) => {
-      add(l[round]);
-      if (i === 0 && round % 2 === 1) add(own[Math.floor(round / 2)]);
-    });
-    round++;
-    if (round > 12) break;
-  }
-  for (const t of own) add(t);
-  if (picked.length < 6) return null;
-  for (const t of picked) used.add(t.id);
-  return { id: `ml-${seed.key}`, title: `Because you listen to ${seed.name}`, tracks: picked };
-}
-
-async function build(profile: TasteProfile, onRow: (rows: MayLikeRow[]) => void, alive: () => boolean): Promise<MayLikeRow[]> {
-  const seeds = await seedsFrom(profile);
-  if (!alive() || seeds.length === 0) return [];
-  const taste = new Set<string>([...profile.artists.map((a) => a.key), ...seeds.map((s) => s.key)]);
-  const blocked = new Set<string>([...profile.playedTrackIds, ...profile.liked.map((t) => t.id), ...profile.recentlyPlayed.map((t) => t.id)]);
-  const used = new Set<string>();
-  const rows: MayLikeRow[] = [];
-  const queue = [...seeds];
-  let guard = 0;
-  while (rows.length < ROWS && alive() && guard++ < 14) {
-    const seed = queue.shift();
-    if (!seed) break;
-    seed.id ||= await artistIdFor(seed.name);
-    if (!seed.id) continue;
-    const bundle = await getArtistBundle(seed.id).catch(() => null);
-    if (!bundle) continue;
-    // Too few seeds: the neighbours of the first ones become seeds, so five rows still come out.
-    if (queue.length < ROWS - rows.length) {
-      for (const a of bundle.related.slice(0, 6)) {
-        const k = keyOf(a.name);
-        if (!taste.has(k)) {
-          taste.add(k);
-          queue.push({ key: k, name: a.name, id: a.id, score: 0 });
-        }
+/** Artists in the listener's Spotify library (Liked Songs and the first playlists), counted by songs. */
+async function spotifyArtists(): Promise<Array<{ key: string; name: string; n: number }>> {
+  const cached = readJSON<{ at: number; artists: Array<[string, string, number]> }>(SP_KEY);
+  if (cached && Date.now() - cached.at < SP_TTL_MS) return cached.artists.map(([key, name, n]) => ({ key, name, n }));
+  const sp = useSpotify.getState();
+  const out = new Map<string, { key: string; name: string; n: number }>();
+  if (!sp.status.connected || !navigator.onLine) return [];
+  for (const id of sp.playlists.slice(0, 4).map((p) => p.id)) {
+    try {
+      const pl = await requireBridge().spotifyPlaylist(id);
+      for (const song of pl.songs.slice(0, 150)) {
+        const name = leadArtist(song.artist);
+        const key = keyOf(name);
+        if (!isArtistName(name)) continue;
+        const cur = out.get(key);
+        if (cur) cur.n++;
+        else out.set(key, { key, name, n: 1 });
       }
+    } catch {
+      /* one playlist that won't open is skipped */
     }
-    const row = await buildRow(seed, bundle, taste, blocked, used);
-    if (!row) continue;
-    rows.push(row);
-    if (alive()) onRow([...rows]);
   }
-  return rows;
+  const list = [...out.values()];
+  if (list.length) writeJSON(SP_KEY, { at: Date.now(), artists: list.map((v) => [v.key, v.name, v.n]) });
+  return list;
 }
 
-/** The rows for the listener, from the phone's copy at once and rebuilt in the background when it is old. */
+/* ------------------------------------------------------------------------ the build */
+
+interface BuildInput {
+  profile: TasteProfile;
+  playlists: Array<{ tracks: Track[] }>;
+  searches: string[];
+  avoid: Set<string>;
+  hidden: Set<string>;
+}
+
+/** A search as the search cache keys it (queries.ts): lower case, one space between words. */
+const qKey = (q: string): string => keyOf(q).replace(/\s+/g, " ");
+
+function row(id: string, title: string, tracks: Track[]): MayLikeRow {
+  return { id, title, tracks };
+}
+
+async function build(input: BuildInput, onRows: (rows: MayLikeRow[]) => void, alive: () => boolean): Promise<MayLikeRow[]> {
+  const { profile, avoid, hidden } = input;
+
+  // What the latest searches found: fetched first, so a search made a moment ago already counts.
+  await loadQuerySongs(input.searches).catch(() => undefined);
+  if (!alive()) return [];
+  const searched: SearchedSongs[] = peekQuerySongs(input.searches);
+
+  const sp = await spotifyArtists();
+  const seeds = collectSeeds({
+    artists: profile.artists.map((a) => ({ key: a.key, name: a.name, artistId: a.artistId, score: a.score, lately: a.lately, skips: a.skips })),
+    searches: searched,
+    playlists: input.playlists.map((p) => p.tracks),
+    liked: profile.liked,
+    spotify: sp,
+    avoid,
+  });
+  const moods = moodSearches(searched).slice(0, MOOD_ROWS);
+  if (!alive() || (seeds.length === 0 && moods.length === 0)) return [];
+
+  // Songs that may not come back: played, liked, hidden — and the ones a search just showed.
+  const blocked = new Set<string>([...profile.playedTrackIds, ...profile.liked.map((t) => t.id), ...profile.recentlyPlayed.map((t) => t.id), ...hidden]);
+  for (const s of searched) for (const t of s.songs.slice(0, 10)) blocked.add(t.id);
+  const used = new Set<string>();
+  const artistCount = new Map<string, number>();
+  const count = (tracks: readonly Track[]): void => {
+    for (const t of tracks) {
+      used.add(t.id);
+      const a = keyOf(leadArtist(t.artist));
+      artistCount.set(a, (artistCount.get(a) ?? 0) + 1);
+    }
+  };
+
+  // Every artist the listener already has is "taste": the neighbours are what is new to them.
+  const taste = new Set<string>([...profile.artists.map((a) => a.key), ...seeds.map((s) => s.key)]);
+
+  // The artists to follow: their pages (songs and neighbours), a few at a time.
+  const lead = seeds.slice(0, ARTIST_ROWS + 4);
+  const pages = await pool(
+    lead,
+    3,
+    async (seed) => {
+      const id = seed.id ?? (await artistIdFor(seed.name));
+      return id ? artistLite(id) : null;
+    },
+    alive
+  );
+  if (!alive()) return [];
+  const followed: Array<{ seed: Seed; page: Lite }> = [];
+  lead.forEach((seed, i) => {
+    const page = pages[i];
+    if (page) followed.push({ seed, page });
+  });
+
+  const nb = consensusNeighbours(
+    followed.map(({ seed, page }) => ({ seed, neighbours: page.related })),
+    taste,
+    avoid
+  );
+  const nbScore = new Map(nb.map((n) => [keyOf(n.name), n.score]));
+
+  const artistRows: Array<MayLikeRow | null> = [];
+  const moodRows: MayLikeRow[] = [];
+  let sharedRow: MayLikeRow | null = null;
+  const ordered = (): MayLikeRow[] => {
+    const rows: MayLikeRow[] = [];
+    const a = artistRows.filter((r): r is MayLikeRow => !!r);
+    // The newest search leads when it is a mood: that is what the listener is asking for right now.
+    const newest = input.searches[0] ? qKey(input.searches[0]) : "";
+    const first = moodRows.find((m) => m.id === `ml-q-${newest}`);
+    if (first) rows.push(first);
+    rows.push(...a.slice(0, 2));
+    if (sharedRow) rows.push(sharedRow);
+    rows.push(...a.slice(2));
+    rows.push(...moodRows.filter((m) => m !== first));
+    return rows;
+  };
+
+  // Rows around the strongest artists, each from the neighbours the listener's taste agrees on.
+  const usedNeighbours = new Set<string>();
+  const wanted = followed.slice(0, ARTIST_ROWS);
+  for (const { seed, page } of wanted) {
+    if (!alive()) return [];
+    const candidates = page.related
+      .filter((n) => !taste.has(keyOf(n.name)) && !avoid.has(keyOf(n.name)) && isArtistName(n.name))
+      .sort((a, b) => (nbScore.get(keyOf(b.name)) ?? 0) - (nbScore.get(keyOf(a.name)) ?? 0))
+      .slice(0, 5);
+    const neighbourPages = (await pool(candidates, 3, (n) => artistLite(n.id), alive)).filter((p): p is Lite => !!p);
+    const own = page.songs.filter((t) => !blocked.has(t.id));
+    const tracks = weaveRow({
+      lists: neighbourPages.map((p) => p.songs.slice(0, 6)),
+      own: own.slice(0, 4),
+      size: PER_ROW,
+      perArtist: PER_ARTIST_IN_ROW,
+      used,
+      blocked,
+      artistCount,
+    });
+    if (tracks.length < 6) continue;
+    count(tracks);
+    for (const p of neighbourPages) usedNeighbours.add(keyOf(p.name));
+    artistRows.push(row(`ml-${seed.key}`, `More like ${seed.name}`, tracks));
+    if (alive()) onRows(ordered());
+  }
+
+  // The artists several of the listener's favourites share, that no row above used.
+  const shared = nb.filter((n) => n.votes >= 2 && !usedNeighbours.has(keyOf(n.name))).slice(0, 6);
+  if (shared.length >= 3 && alive()) {
+    const sharedPages = (await pool(shared, 3, (n) => artistLite(n.id), alive)).filter((p): p is Lite => !!p);
+    const tracks = weaveRow({
+      lists: sharedPages.map((p) => p.songs.slice(0, 6)),
+      size: PER_ROW,
+      perArtist: PER_ARTIST_IN_ROW,
+      used,
+      blocked,
+      artistCount,
+    });
+    if (tracks.length >= 6) {
+      count(tracks);
+      sharedRow = row("ml-shared", "Artists your favourites share", tracks);
+      if (alive()) onRows(ordered());
+    }
+  }
+
+  // A search for a kind of music: the songs it found beyond the ones already shown.
+  for (const m of moods) {
+    const tracks = weaveRow({
+      lists: [m.songs.slice(10)],
+      size: PER_ROW,
+      perArtist: PER_ARTIST_IN_ROW,
+      used,
+      blocked,
+      artistCount,
+    });
+    if (tracks.length < 6) continue;
+    count(tracks);
+    moodRows.push(row(`ml-q-${qKey(m.q)}`, `More ${m.q}`, tracks));
+    if (alive()) onRows(ordered());
+  }
+  return ordered();
+}
+
+/* -------------------------------------------------------------------------- the hook */
+
+/** Whether the listener has given any signal to follow at all. */
+function hasSignal(profile: TasteProfile, playlistSongs: number, searches: string[], spotifyOn: boolean): boolean {
+  return profile.artists.length > 0 || profile.liked.length > 0 || playlistSongs > 0 || searches.length > 0 || spotifyOn;
+}
+
+/** The rows for the listener, from the phone's copy at once and rebuilt in the background when what they follow moves. */
 export function useMayLike(): MayLikeRow[] {
   const profile = useTasteProfile();
   const reload = useUI((s) => s.homeReloadNonce);
   const spotifyOn = useSpotify((s) => s.status.connected);
-  const playlistCount = useLibrary((s) => s.playlists.length);
-  const [rows, setRows] = useState<MayLikeRow[]>(() => readJSON<Saved>(KEY)?.rows ?? []);
+  const playlists = useLibrary((s) => s.playlists);
+  const hiddenVersion = useHomeEngagement((s) => s.hiddenVersion);
+  const [rows, setRows] = useState<MayLikeRow[]>(() => {
+    for (const old of OLD_KEYS) {
+      try {
+        localStorage.removeItem(old);
+      } catch {
+        /* unavailable: nothing to drop */
+      }
+    }
+    return readJSON<Saved>(KEY)?.rows ?? [];
+  });
   const lastReload = useRef(reload);
-  const building = useRef(false);
+
+  const playlistSongs = playlists.reduce((n, p) => n + p.tracks.length, 0);
+  const searches = profile ? latestQueries(profile.searches.filter(usableQuery)) : [];
+  const signal = profile ? hasSignal(profile, playlistSongs, searches, spotifyOn) : false;
+  // What the rows follow: the leading artists, the newest searches, how much was gathered. A play that changes none of
+  // these does not rebuild; a new search, a new favourite or a new playlist does.
+  const searchSig = searches.slice(0, 3).map(qKey).join("|");
+  const lead = profile ? profile.artists.slice(0, 6).map((a) => a.key).join(",") : "";
+  const sig = [
+    lead,
+    searchSig,
+    spotifyOn ? 1 : 0,
+    playlists.length,
+    Math.floor(playlistSongs / 5),
+    profile ? Math.floor(profile.liked.length / 3) : 0,
+    hiddenVersion,
+  ].join(";");
 
   useEffect(() => {
-    if (!profile || (profile.maturity === "cold" && !spotifyOn && playlistCount === 0)) return;
-    const saved = readJSON<Saved>(KEY);
+    if (!profile) return;
     const forced = lastReload.current !== reload;
     lastReload.current = reload;
-    const sig = `${profile.artists.slice(0, 5).map((a) => a.key).join(",")}|${spotifyOn ? 1 : 0}|${playlistCount}`;
-    // Rebuilt at most hourly while the taste keeps moving, and every six hours otherwise.
+    const saved = readJSON<Saved>(KEY);
+    if (!signal) {
+      // Nothing to follow (a new install, or data that was reset): no rows, and none left over from before.
+      if (saved) {
+        try {
+          localStorage.removeItem(KEY);
+        } catch {
+          /* nothing to clear */
+        }
+      }
+      setRows((cur) => (cur.length ? [] : cur));
+      return;
+    }
     const age = saved ? Date.now() - saved.at : Infinity;
-    const fresh = !!saved && saved.rows.length >= 3 && (age < 3_600_000 || (age < REFRESH_MS && saved.sig === sig));
+    const moved = saved?.sig !== sig;
+    const searchMoved = saved?.searchSig !== searchSig;
+    // A new search is answered at once; a change made by playing waits until the rows are two minutes old, so the rows
+    // do not shuffle under a listener who is tapping through them.
+    const fresh = !!saved && saved.rows.length >= 2 && age < REFRESH_MS && (!moved || (!searchMoved && age < 120_000));
     if (fresh && !forced) return;
-    if (building.current || !navigator.onLine) return;
+    if (!navigator.onLine) return;
     let alive = true;
-    // After the first screen has settled: this work is never in the way of what the listener is looking at.
-    const timer = window.setTimeout(() => {
-      building.current = true;
-      void build(profile, (next) => alive && setRows(next), () => alive)
-        .then((done) => {
-          if (done.length >= 2) writeJSON(KEY, { at: Date.now(), sig, rows: done } satisfies Saved);
-        })
-        .catch(() => undefined)
-        .finally(() => {
-          building.current = false;
-        });
-    }, 2500);
+    // After the first screen has settled: this work is never in the way of what the listener is looking at. A fresh
+    // search is answered sooner, since it is what the listener wants to see change.
+    const timer = window.setTimeout(
+      () => {
+        const kept = saved?.rows.length ?? 0;
+        const hiddenState = useHomeEngagement.getState();
+        const now = Date.now();
+        const avoid = new Set<string>();
+        for (const a of profile.artists) if ((a.skips >= 3 && a.lately <= 0) || a.lately < -1) avoid.add(a.key);
+        for (const [k, h] of Object.entries(hiddenState.hiddenArtists)) if (fadedCount(h, now, 30 * DAY_MS) >= 2) avoid.add(k);
+        void build(
+          { profile, playlists: useLibrary.getState().playlists, searches, avoid, hidden: hiddenNow(hiddenState.hiddenTracks, now) },
+          // Rows that were kept stay until the new ones are as many (never a list that shrinks while it builds).
+          (next) => {
+            if (alive && next.length >= Math.min(kept, 3)) setRows(next);
+          },
+          () => alive
+        )
+          .then((done) => {
+            if (!alive || done.length < (kept ? 2 : 1)) return;
+            setRows(done);
+            writeJSON(KEY, { at: Date.now(), sig, searchSig, rows: done } satisfies Saved);
+          })
+          .catch(() => undefined);
+      },
+      searchMoved && searches.length ? 900 : 2500
+    );
     return () => {
       alive = false;
       window.clearTimeout(timer);
     };
-    // The profile object changes with every play; its leading artists, the Spotify state and a refresh are what matter.
+    // The profile object changes with every play; what the rows follow (the signature) and a refresh are what matter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile?.signature, spotifyOn, playlistCount, reload]);
+  }, [sig, signal, reload, !!profile]);
 
   return rows;
 }

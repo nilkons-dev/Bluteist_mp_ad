@@ -14,7 +14,19 @@ import android.os.PowerManager;
 import android.provider.MediaStore;
 import android.provider.Settings;
 import com.getcapacitor.JSArray;
+import android.content.ContentUris;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.media.MediaMetadataRetriever;
+import android.util.Size;
+import java.io.ByteArrayOutputStream;
+import java.io.FileOutputStream;
 import java.io.File;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -509,6 +521,218 @@ public class BlutheistNative extends Plugin {
         ret.put("granted", true);
         ret.put("files", arr);
         call.resolve(ret);
+    }
+
+    /* ------------------------------------------------------------------ cover art, fast */
+
+    private static final int ART_SIZE = 320;
+    private ExecutorService artPool;
+    /** path -> [media id, album id] from the media index, read once per scan. */
+    private volatile Map<String, long[]> artIds;
+    /** "albumId|folder" -> the thumbnail already made for a song of that album. */
+    private final Map<String, byte[]> albumArt = new ConcurrentHashMap<>();
+    private static final String[] COVER_FILES = new String[] {
+            "cover", "folder", "album", "albumart", "albumartsmall", "front", "artwork" };
+
+    private synchronized ExecutorService artPool() {
+        if (artPool == null) {
+            int n = Math.max(2, Math.min(4, Runtime.getRuntime().availableProcessors()));
+            artPool = Executors.newFixedThreadPool(n);
+        }
+        return artPool;
+    }
+
+    private synchronized Map<String, long[]> artIds(boolean reset) {
+        if (artIds != null && !reset) return artIds;
+        Map<String, long[]> map = new ConcurrentHashMap<>();
+        try (Cursor c = getContext().getContentResolver().query(
+                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                new String[] { MediaStore.Audio.Media.DATA, MediaStore.Audio.Media._ID, MediaStore.Audio.Media.ALBUM_ID },
+                null, null, null)) {
+            if (c != null) {
+                while (c.moveToNext()) {
+                    String p = c.getString(0);
+                    if (p != null) map.put(p, new long[] { c.getLong(1), c.isNull(2) ? 0L : c.getLong(2) });
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        artIds = map;
+        return map;
+    }
+
+    /** Any picture's bytes as a small JPEG (the long side at most ART_SIZE), or null when it is not a picture. */
+    private static byte[] smallJpeg(byte[] data) {
+        if (data == null || data.length == 0) return null;
+        try {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(data, 0, data.length, o);
+            if (o.outWidth <= 0 || o.outHeight <= 0) return null;
+            int sample = 1;
+            while ((o.outWidth / (sample * 2)) >= ART_SIZE && (o.outHeight / (sample * 2)) >= ART_SIZE) sample *= 2;
+            BitmapFactory.Options d = new BitmapFactory.Options();
+            d.inSampleSize = sample;
+            Bitmap bmp = BitmapFactory.decodeByteArray(data, 0, data.length, d);
+            return jpegOf(bmp);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static byte[] jpegOf(Bitmap bmp) {
+        if (bmp == null) return null;
+        try {
+            int w = bmp.getWidth(), h = bmp.getHeight();
+            int longSide = Math.max(w, h);
+            Bitmap use = bmp;
+            if (longSide > ART_SIZE) {
+                float k = (float) ART_SIZE / longSide;
+                use = Bitmap.createScaledBitmap(bmp, Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)), true);
+            }
+            ByteArrayOutputStream out = new ByteArrayOutputStream(24 * 1024);
+            use.compress(Bitmap.CompressFormat.JPEG, 85, out);
+            if (use != bmp) use.recycle();
+            bmp.recycle();
+            return out.toByteArray();
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static byte[] readFile(File f) {
+        try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream((int) Math.min(f.length(), 8L * 1024 * 1024));
+            byte[] buf = new byte[16 * 1024];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            return out.toByteArray();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** The thumbnail for one song: its own embedded picture, the media index's, or a cover file beside it. */
+    private byte[] artFor(String path, long[] ids) {
+        String albumKey = null;
+        File file = new File(path);
+        if (ids != null && ids[1] > 0 && file.getParent() != null) {
+            albumKey = ids[1] + "|" + file.getParent();
+            byte[] shared = albumArt.get(albumKey);
+            if (shared != null) return shared;
+        }
+        byte[] jpg = null;
+        MediaMetadataRetriever r = new MediaMetadataRetriever();
+        try {
+            r.setDataSource(path);
+            jpg = smallJpeg(r.getEmbeddedPicture());
+        } catch (Throwable ignored) {
+        } finally {
+            try { r.release(); } catch (Throwable ignored) { }
+        }
+        if (jpg == null && ids != null && ids[0] > 0 && Build.VERSION.SDK_INT >= 29) {
+            try {
+                Uri uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, ids[0]);
+                jpg = jpegOf(getContext().getContentResolver().loadThumbnail(uri, new Size(ART_SIZE, ART_SIZE), null));
+            } catch (Throwable ignored) {
+            }
+        }
+        if (jpg == null && file.getParentFile() != null) {
+            File dir = file.getParentFile();
+            outer:
+            for (String base : COVER_FILES) {
+                for (String ext : new String[] { ".jpg", ".jpeg", ".png" }) {
+                    File f = new File(dir, base + ext);
+                    if (f.isFile() && f.length() > 0 && f.length() < 8L * 1024 * 1024) {
+                        jpg = smallJpeg(readFile(f));
+                        if (jpg != null) break outer;
+                    }
+                }
+            }
+        }
+        if (jpg != null && albumKey != null) albumArt.put(albumKey, jpg);
+        return jpg;
+    }
+
+    /**
+     * Writes a small cover thumbnail (<name>.jpg) into `dir` for each [path, name] pair, several songs at a time on
+     * threads of its own (the engine's thread is never involved). Replies with the names written and the names of the
+     * songs that have no cover anywhere. A thumbnail newer than its song is left alone.
+     */
+    @PluginMethod
+    public void extractArt(final PluginCall call) {
+        final JSArray items = call.getArray("items");
+        final String dir = call.getString("dir");
+        final JSObject ret = new JSObject();
+        if (items == null || dir == null || getPermissionState(audioAlias()) != PermissionState.GRANTED) {
+            ret.put("done", new JSArray());
+            ret.put("missed", new JSArray());
+            call.resolve(ret);
+            return;
+        }
+        if (Boolean.TRUE.equals(call.getBoolean("reset"))) {
+            albumArt.clear();
+            artIds(true);
+        }
+        final File out = new File(dir);
+        out.mkdirs();
+        final Map<String, long[]> ids = artIds(false);
+        final int total = items.length();
+        if (total == 0) {
+            ret.put("done", new JSArray());
+            ret.put("missed", new JSArray());
+            call.resolve(ret);
+            return;
+        }
+        final ConcurrentLinkedQueue<String> done = new ConcurrentLinkedQueue<>();
+        final ConcurrentLinkedQueue<String> missed = new ConcurrentLinkedQueue<>();
+        final AtomicInteger left = new AtomicInteger(total);
+        for (int i = 0; i < total; i++) {
+            String p = null, name = null;
+            try {
+                org.json.JSONArray pair = items.getJSONArray(i);
+                p = pair.getString(0);
+                name = pair.getString(1);
+            } catch (Exception ignored) {
+            }
+            final String path = p, hash = name;
+            artPool().execute(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        if (path == null || hash == null || !hash.matches("[a-f0-9]{16}")) return;
+                        File target = new File(out, hash + ".jpg");
+                        File src = new File(path);
+                        if (target.length() > 0 && target.lastModified() >= src.lastModified()) {
+                            done.add(hash + ".jpg");
+                            return;
+                        }
+                        byte[] jpg = artFor(path, ids.get(path));
+                        if (jpg == null) {
+                            missed.add(hash);
+                            return;
+                        }
+                        File tmp = new File(out, hash + ".tmp");
+                        try (FileOutputStream fos = new FileOutputStream(tmp)) {
+                            fos.write(jpg);
+                        }
+                        if (tmp.renameTo(target)) done.add(hash + ".jpg");
+                        else tmp.delete();
+                    } catch (Throwable ignored) {
+                    } finally {
+                        if (left.decrementAndGet() == 0) {
+                            JSArray d = new JSArray();
+                            for (String n : done) d.put(n);
+                            JSArray m = new JSArray();
+                            for (String n : missed) m.put(n);
+                            ret.put("done", d);
+                            ret.put("missed", m);
+                            call.resolve(ret);
+                        }
+                    }
+                }
+            });
+        }
     }
 
     /** Holds the CPU awake while a song plays, so the screen can be off. */

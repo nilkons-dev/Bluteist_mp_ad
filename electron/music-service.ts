@@ -175,6 +175,42 @@ async function createSession(): Promise<any> {
   return yt;
 }
 
+/* ------------------------------------------------------------------ */
+/* Discovery region — what Home, Charts and Explore are built from.    */
+/* A phone in Bangladesh asks YouTube Music's Bangladesh pages for its */
+/* charts, feed and categories, and those are mostly Bangla songs. The */
+/* app promises not to suggest a language the listener never chose:    */
+/* until their own taste says Bangla (a Bangla playlist, a Bangla      */
+/* search, songs they play), those pages are read from the worldwide   */
+/* catalogue instead. Search, artists, albums and playback always use  */
+/* the device's own session.                                           */
+/* ------------------------------------------------------------------ */
+
+/** Countries whose own charts are not offered by default (the language would be suggested unasked). */
+const NEUTRAL_UNTIL_CHOSEN = new Set(["BD"]);
+let discoveryGlobal = true;
+let discoveryPromise: Promise<any> | null = null;
+
+/** The renderer's verdict: true = worldwide pages (nothing in the listener's taste asks for the region's own). */
+export function setDiscoveryGlobal(on: boolean): void {
+  discoveryGlobal = on !== false;
+}
+
+/** The session the discovery pages (home feed, charts, moods) are read through. */
+function getDiscoveryYT(): Promise<any> {
+  if (!discoveryGlobal || !NEUTRAL_UNTIL_CHOSEN.has(resolveDeviceMarket().country)) return getYT();
+  if (!discoveryPromise) {
+    // A light session: no player script, no PO token (browse pages need neither), English wording, worldwide region.
+    discoveryPromise = Innertube.create({ retrieve_player: false, enable_session_cache: false, location: "US", lang: "en" }).catch(
+      (err) => {
+        discoveryPromise = null;
+        throw err;
+      }
+    );
+  }
+  return discoveryPromise;
+}
+
 export function getYT(): Promise<any> {
   if (!ytPromise) {
     ytPromise = createSession().catch((err) => {
@@ -196,6 +232,7 @@ export function warmSession(): void {
 async function resetSession(): Promise<any> {
   invalidatePoToken();
   ytPromise = null;
+  discoveryPromise = null;
   return getYT();
 }
 
@@ -456,10 +493,11 @@ function dedupeById<T extends { id: string }>(list: T[]): T[] {
  * back in YouTube's own order and count — no re-ranking, no source mixing,
  * nothing added and nothing taken away.
  */
-export async function searchPage(query: string, filter: SearchFilter): Promise<SearchPageResult> {
+export async function searchPage(query: string, filter: SearchFilter, discovery = false): Promise<SearchPageResult> {
   const q = query.trim();
   if (!q) return { rows: [], continuation: null };
-  const yt = await getYT();
+  // `discovery`: a search made to fill a page nobody typed (the starter shelves) reads the same catalogue as Home does.
+  const yt = discovery ? await getDiscoveryYT() : await getYT();
   const response = await withRetry(() => callSearch(yt, q, SEARCH_FILTER_PARAMS[filter] ?? null));
   return parseSearchPage(response, filter === "videos");
 }
@@ -480,10 +518,10 @@ function emptySearch(): SearchResults {
  * `SearchResults` (artist-album backfill), built on the same faithful parse.
  * Search is YouTube's alone: the catalogue has no other source.
  */
-export async function searchAll(query: string, light = false): Promise<SearchResults> {
+export async function searchAll(query: string, light = false, discovery = false): Promise<SearchResults> {
   const q = query.trim();
   if (!q) return emptySearch();
-  const page = await searchPage(q, "all").catch(() => null);
+  const page = await searchPage(q, "all", discovery).catch(() => null);
   if (!page) return emptySearch();
 
   const topRow = page.rows.find((row): row is Extract<SearchRow, { kind: "top" }> => row.kind === "top") ?? null;
@@ -706,7 +744,7 @@ export async function getPlaylist(
 const HOME_PAGES = 4;
 
 export async function getHome(): Promise<HomeShelf[]> {
-  const yt = await getYT();
+  const yt = await getDiscoveryYT();
   let feed: any = await withRetry(() => (yt.music as any).getHomeFeed());
   const sections: any[] = [];
   for (let page = 0; feed; page++) {
@@ -735,7 +773,7 @@ export async function getHome(): Promise<HomeShelf[]> {
  * throws — the feed composes without the shelf.
  */
 export async function getCharts(): Promise<HomeShelf[]> {
-  const yt = await getYT();
+  const yt = await getDiscoveryYT();
   const [res, explore] = await Promise.all([
     withRetry(() => callBrowse(yt, "FEmusic_charts")),
     // New albums & singles for this market ride along as "New releases".
@@ -754,7 +792,7 @@ export async function getCharts(): Promise<HomeShelf[]> {
  * gets its own browse suggestions. Any failure throws; callers fall back.
  */
 export async function getMoods(): Promise<MoodEntry[]> {
-  const yt = await getYT();
+  const yt = await getDiscoveryYT();
   // The moods page heads its grids ("Moods & moments", "Genres"); Explore's
   // carousel, the same buttons without headings, is the fallback.
   try {
@@ -769,13 +807,13 @@ export async function getMoods(): Promise<MoodEntry[]> {
 
 /** A mood or genre page: its title and every shelf, for the category's own page. */
 export async function getMoodPage(browseId: string, params: string): Promise<MoodPage> {
-  const yt = await getYT();
+  const yt = await getDiscoveryYT();
   return parseMoodPage(await withRetry(() => callBrowse(yt, browseId, params)));
 }
 
 /** A mood or genre page's first playlist covers: the art on its Explore card. */
 export async function getMoodCovers(browseId: string, params: string): Promise<string[]> {
-  const yt = await getYT();
+  const yt = await getDiscoveryYT();
   return parseMoodCovers(await withRetry(() => callBrowse(yt, browseId, params)));
 }
 

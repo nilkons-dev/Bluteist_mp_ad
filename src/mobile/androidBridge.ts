@@ -41,6 +41,8 @@ interface NativePlugin {
   addListener(eventName: "spectrum", fn: (e: { bands: number[] }) => void): Promise<{ remove: () => Promise<void> }>;
   /** Every song the media index knows: [path, title, artist, album, length ms, size, modified s]. */
   audioFiles(): Promise<{ granted: boolean; files: Array<[string, string, string, string, number, number, number]> }>;
+  /** Writes a small cover thumbnail (<name>.jpg) into `dir` for each [path, name]; on threads of its own. */
+  extractArt(opts: { items: Array<[string, string]>; dir: string; reset?: boolean }): Promise<{ done: string[]; missed: string[] }>;
   lastCrash(): Promise<{ text: string }>;
   clearLastCrash(): Promise<void>;
 }
@@ -54,6 +56,51 @@ async function ensureAudioPermission(): Promise<boolean> {
   } catch {
     return true; // plugin missing (a dev build): let the filesystem say what it says
   }
+}
+
+/**
+ * Covers for the songs in the library, made by the phone itself (small thumbnails, several songs at a time on their own
+ * threads) rather than by reading every file in the engine's one thread. Runs in the background: each batch of covers is
+ * recorded and the page is told, so the covers appear as they are made, starting with the first songs of the list.
+ */
+let coverRun: Promise<void> | null = null;
+function startCoverPass(): Promise<void> {
+  if (coverRun) return coverRun;
+  coverRun = (async () => {
+    try {
+      const data = await dirOf(Directory.Data);
+      if (!data) return;
+      const dir = `${data}/blutheist/local-art`;
+      const targets = await invoke<Array<[string, string]>>("library:artTargets");
+      const BATCH = 40;
+      let pendingNames: string[] = [];
+      let pendingMissed: string[] = [];
+      let lastFlush = 0;
+      const flush = async (force: boolean): Promise<void> => {
+        if (!pendingNames.length && !pendingMissed.length) return;
+        if (!force && Date.now() - lastFlush < 2500) return;
+        const names = pendingNames;
+        const missed = pendingMissed;
+        pendingNames = [];
+        pendingMissed = [];
+        lastFlush = Date.now();
+        const changed = await invoke<number>("library:artAttach", names, missed);
+        if (changed > 0) window.dispatchEvent(new CustomEvent("bytune:local-library-updated"));
+      };
+      for (let i = 0; i < targets.length; i += BATCH) {
+        const r = await Native.extractArt({ items: targets.slice(i, i + BATCH), dir, reset: i === 0 });
+        pendingNames.push(...(r.done ?? []));
+        pendingMissed.push(...(r.missed ?? []));
+        await flush(i + BATCH >= targets.length);
+      }
+      await flush(true);
+    } catch {
+      /* an older app build without the cover pass, or no permission: the tag scan still brings covers, only slower */
+    } finally {
+      coverRun = null;
+    }
+  })();
+  return coverRun;
 }
 
 /** When the media index was last put in the library: asking for it again within a couple of minutes adds nothing new. */
@@ -285,7 +332,7 @@ export function createAndroidBridge(): BlutheistApi {
     versions: { app: appVersion, electron: "", chrome: (/Chrome\/([\d.]+)/.exec(navigator.userAgent)?.[1] ?? ""), node: "" },
 
     /* music */
-    search: (query: string, light = false) => inv("music:search", query, light),
+    search: (query: string, light = false, discovery = false) => inv("music:search", query, light, discovery),
     searchPage: (query: string, filter: string) => inv("music:searchPage", query, filter),
     searchMore: (token: string, filter: string) => inv("music:searchMore", token, filter),
     resolveVideo: (videoId: string) => inv("music:resolveVideo", videoId),
@@ -305,6 +352,7 @@ export function createAndroidBridge(): BlutheistApi {
     getMoodCovers: (browseId: string, params: string) => inv("music:moodCovers", browseId, params),
     getMoodPage: (browseId: string, params: string) => inv("music:moodPage", browseId, params),
     marketInfo: () => inv("market:current"),
+    setDiscoveryGlobal: (global: boolean) => inv<boolean>("market:discovery", global),
     getLyrics: (track: unknown) => inv("music:lyrics", track),
     enrichDurations: (ids: string[]) => inv("music:enrich", ids),
     playbackEvent: (event: unknown) => send("playback:event", event),
@@ -323,7 +371,10 @@ export function createAndroidBridge(): BlutheistApi {
       let seeded = false;
       let folders: string[] = [];
       // Visited again soon after: the library already holds the folders and songs, only the files are read again.
-      if (Date.now() - lastSeedAt < 120_000) return invoke("library:scan", filterNonMusic);
+      if (Date.now() - lastSeedAt < 120_000) {
+        void startCoverPass();
+        return invoke("library:scan", filterNonMusic);
+      }
       try {
         const idx = await Native.audioFiles();
         const files = idx.files ?? [];
@@ -340,6 +391,8 @@ export function createAndroidBridge(): BlutheistApi {
           } catch {
             /* the page's own business */
           }
+          // Covers are made now, beside the tag scan below, not after it.
+          void startCoverPass();
         }
       } catch {
         /* no usable media index: the folders are found and read below */

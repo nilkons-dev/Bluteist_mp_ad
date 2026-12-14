@@ -2453,9 +2453,9 @@ html.perf-low .mp-collapse {
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07), 0 2px 4px rgb(58 44 18 / 0.14), 0 14px 30px -10px rgb(58 44 18 / 0.45);
 }
 
-/* ---- Home: "You may like" (five sideways rows under the playlists strip) ---- */
+/* ---- Home: "You may like" (sideways rows under the playlists strip; no captions, so the rows sit a little apart) ---- */
 .platform-android .m-ml-row + .m-ml-row {
-  margin-top: 8px;
+  margin-top: 18px;
 }
 /* A card that is off-screen holds the size it is told here. The desktop figure (252px tall) is far taller than a
    phone card (about 135-180px), and the whole row grew to match it, leaving a wide empty band under every row of songs
@@ -2463,11 +2463,4 @@ html.perf-low .mp-collapse {
    you can see. "auto" makes the browser remember each card's real size once it has been drawn. */
 .platform-android .song-row .shelf-scroll > * {
   contain-intrinsic-size: auto 96px auto 128px;
-}
-.platform-android .m-ml-label {
-  padding: 0 2px 8px;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  color: rgb(var(--ink-dim));
 }

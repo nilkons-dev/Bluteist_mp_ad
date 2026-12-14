@@ -30,6 +30,7 @@ import { buildHomeSections, type HomeSection } from "./sections";
 import { latestQueries, loadQuerySongs, markQueriesStale, peekQuerySongs, useQueryCacheVersion } from "./queries";
 import { coverRead } from "../palette";
 import { afterIntro } from "../introGate";
+import { currentDiscoveryMode, onDiscoveryMode, syncDiscoveryRegion, type DiscoveryMode } from "./region";
 
 /* ------------------------------------------------------- youtube feed cache */
 /* Stale-while-revalidate: a manual refresh marks the caches stale and the
@@ -53,6 +54,8 @@ interface MarketCacheState {
   yt: { shelves: HomeShelf[]; at: number } | null;
   charts: { shelves: HomeShelf[]; at: number } | null;
   moods: { titles: string[]; at: number } | null;
+  /** which catalogue these were read from (lib/recs/region); a copy kept by an older version has none and is dropped */
+  mode: DiscoveryMode | null;
   version: number;
   put(patch: {
     yt?: { shelves: HomeShelf[]; at: number };
@@ -62,15 +65,22 @@ interface MarketCacheState {
   bump(): void;
 }
 
+/** The catalogue the in-memory copies below were read from (null: not known yet). */
+let cacheMode: DiscoveryMode | null = null;
+
 export const useMarketCache = create<MarketCacheState>()(
   persist(
     (set, get) => ({
       yt: null,
       charts: null,
       moods: null,
+      mode: null,
       version: 0,
       put(patch) {
-        set({ ...patch, version: get().version + 1 });
+        // A copy of the other catalogue never mixes with a new one: whatever is kept besides the patch is dropped.
+        const mode = currentDiscoveryMode() ?? get().mode;
+        const same = mode === get().mode;
+        set({ ...(same ? {} : { yt: null, charts: null, moods: null }), ...patch, mode, version: get().version + 1 });
       },
       bump() {
         set({ version: get().version + 1 });
@@ -81,9 +91,16 @@ export const useMarketCache = create<MarketCacheState>()(
       storage: createJSONStorage(() => storage),
       onRehydrateStorage: () => (state) => {
         if (!state) return;
-        ytShelvesCache = state.yt ? { ...state.yt } : ytShelvesCache;
-        chartsCache = state.charts ? { ...state.charts } : chartsCache;
-        moodsCache = state.moods ? { ...state.moods } : moodsCache;
+        // Shelves kept by an older version were read from the device's own region (Bangla charts on a Bangladesh phone):
+        // they are never painted. The mode is also what a later switch of catalogue is measured against.
+        const usable = state.mode === "global" || state.mode === "regional";
+        const now = currentDiscoveryMode();
+        if (usable && (now === null || now === state.mode)) {
+          cacheMode = state.mode;
+          ytShelvesCache = state.yt ? { ...state.yt } : ytShelvesCache;
+          chartsCache = state.charts ? { ...state.charts } : chartsCache;
+          moodsCache = state.moods ? { ...state.moods } : moodsCache;
+        }
         state.bump();
       },
     }
@@ -99,6 +116,7 @@ function shelvesUsable(cache: { at: number } | null, stale: boolean): boolean {
 }
 
 async function loadYtShelves(): Promise<HomeShelf[] | null> {
+  await syncDiscoveryRegion();
   if (shelvesUsable(ytShelvesCache, ytShelvesStale)) return ytShelvesCache!.shelves;
   try {
     const shelves = await requireBridge().getHome();
@@ -121,6 +139,7 @@ async function loadYtShelves(): Promise<HomeShelf[] | null> {
  * method; the personalized orchestration around it is unchanged.
  */
 async function loadCharts(): Promise<HomeShelf[] | null> {
+  await syncDiscoveryRegion();
   if (shelvesUsable(chartsCache, chartsStale)) return chartsCache!.shelves;
   try {
     const shelves = await requireBridge().getCharts();
@@ -173,6 +192,19 @@ function cachedMarketShelves(): HomeShelf[] | null {
 const MOODS_TTL_MS = 24 * 3_600_000;
 let moodsCache: { titles: string[]; at: number } | null = null;
 
+// The listener's taste moved the discovery pages to another catalogue (or the first answer disagrees with what a
+// last session kept): what is held belongs to the other one, so it is forgotten and read again.
+onDiscoveryMode((mode) => {
+  if (cacheMode !== null && cacheMode !== mode) {
+    ytShelvesCache = null;
+    chartsCache = null;
+    moodsCache = null;
+    marketInflight = null;
+    useUI.getState().bumpHomeReload();
+  }
+  cacheMode = mode;
+});
+
 /**
  * The provider's per-market moods & genres (Explore page) — the cold-start
  * Browse chips. The list follows the session's `gl` (the resolved device
@@ -180,6 +212,7 @@ let moodsCache: { titles: string[]; at: number } | null = null;
  * failure returns null and the section falls back to a neutral global set.
  */
 async function loadMoodTitles(): Promise<string[] | null> {
+  await syncDiscoveryRegion();
   if (moodsCache && Date.now() - moodsCache.at < MOODS_TTL_MS) return moodsCache.titles;
   try {
     const moods = (await requireBridge().getMoods()) as Array<{ title: string; browseId: string }>;

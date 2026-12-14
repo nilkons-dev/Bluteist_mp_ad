@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type CSSProperties, type SyntheticEvent }
 import { Compass } from "lucide-react";
 import { requireBridge } from "../lib/bridge";
 import { useCovers } from "../lib/exploreCovers";
+import { onDiscoveryMode, syncDiscoveryRegion } from "../lib/recs/region";
 import { useUI } from "../stores/ui";
 import { FALLBACK_MOODS, type MoodEntry } from "../../electron/moods";
 
@@ -28,7 +29,16 @@ export function moodByParams(params: string): MoodEntry | undefined {
   return moodCache?.moods.find((m) => m.params === params);
 }
 
+// The categories belong to the catalogue they were read from: when the listener's taste moves the pages to another
+// one (lib/recs/region), the list is read again.
+let moodMode: string | null = null;
+onDiscoveryMode((mode) => {
+  if (moodMode !== null && moodMode !== mode) moodCache = null;
+  moodMode = mode;
+});
+
 async function loadMoods(): Promise<MoodEntry[]> {
+  await syncDiscoveryRegion();
   if (moodCache && Date.now() - moodCache.at < MOODS_TTL_MS) return moodCache.moods;
   try {
     const moods = (await requireBridge().getMoods()) as MoodEntry[];

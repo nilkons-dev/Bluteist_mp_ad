@@ -297,7 +297,7 @@ function registerIpc(): void {
   const on = ipcOn;
 
   /* ---- music ---- */
-  handle("music:search", (query: string, light?: boolean) => music.searchAll(query, light === true));
+  handle("music:search", (query: string, light?: boolean, discovery?: boolean) => music.searchAll(query, light === true, discovery === true));
   handle("music:searchPage", (query: string, filter: music.SearchFilter) => music.searchPage(String(query ?? ""), filter as music.SearchFilter));
   // A pasted YouTube link: only a well-formed video id is looked up; the reply is the song or the reason it can't play.
   handle("music:resolveVideo", async (videoId: unknown) => {
@@ -334,6 +334,11 @@ function registerIpc(): void {
   handle("music:moodCovers", (browseId: unknown, params: unknown) => music.getMoodCovers(...moodArgs(browseId, params)));
   handle("music:moodPage", (browseId: unknown, params: unknown) => music.getMoodPage(...moodArgs(browseId, params)));
   handle("market:current", () => music.currentMarket());
+  // Whether Home, Charts and Explore read the worldwide pages (true) or the device's own region's (false).
+  handle("market:discovery", (global: unknown) => {
+    music.setDiscoveryGlobal(global !== false);
+    return true;
+  });
   handle("music:lyrics", (meta: music.LyricsMeta) => music.getLyrics(meta));
   handle("music:podcast", (id: unknown) => {
     if (typeof id !== "string" || !/^MPSP[A-Za-z0-9_-]{8,80}$/.test(id)) throw new Error("Not a podcast");
@@ -385,6 +390,9 @@ function registerIpc(): void {
     return locallib.seedLibraryFromIndex(files, dirs, filterNonMusic !== false);
   });
   handle("library:scan", async (filterNonMusic?: boolean) => locallib.scanLibrary(filterNonMusic !== false));
+  // The phone's fast cover pass: which songs lack a cover, and what it wrote.
+  handle("library:artTargets", () => locallib.artTargets());
+  handle("library:artAttach", (names: unknown, missed: unknown) => locallib.attachArt(names, missed));
   handle("library:setFolders", async (folders: string[]) => locallib.setLibraryFolders(approvedFolderInputs(folders, 8)));
   handle("library:addFolders", async (paths: string[]) => {
     const clean = approvedFolderInputs(Array.isArray(paths) ? paths.slice(0, 8) : [], 8);

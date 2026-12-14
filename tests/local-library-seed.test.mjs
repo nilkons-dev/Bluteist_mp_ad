@@ -137,3 +137,47 @@ test("seed then scan: songs are read once, keep the index length when the tags h
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("cover pass: songs without a cover are listed, the phone's thumbnails are attached, a scan keeps them and skips the file's own picture", async () => {
+  const reads = [];
+  const lib = await loadLocalLibrary({
+    parseFile: async (file, opts) => {
+      reads.push([path.basename(file), opts.skipCovers]);
+      return { common: { title: "T" }, format: { duration: 200, codec: "MPEG 1 Layer 3" } };
+    },
+  });
+  const { root, music } = makeMusic();
+  try {
+    const rows = [
+      [path.join(music, "a.mp3"), "Song A", "", "", 200000, 2048, 1700000000],
+      [path.join(music, "Album One", "b.mp3"), "Song B", "", "", 181000, 2048, 1700000001],
+    ];
+    await lib.api.seedLibraryFromIndex(rows, [music], true);
+    const targets = lib.api.artTargets();
+    assert.equal(targets.length, 2);
+    const [pathA, hashA] = targets.find(([p]) => p.endsWith("a.mp3"));
+    const [, hashB] = targets.find(([p]) => p.endsWith("b.mp3"));
+    // The phone writes a thumbnail for A (newer than the file); none exists for B.
+    const artDir = path.join(lib.dir, "userdata", "local-art");
+    fs.mkdirSync(artDir, { recursive: true });
+    fs.writeFileSync(path.join(artDir, `${hashA}.jpg`), "jpegbytes");
+    const future = new Date(Date.now() + 5000);
+    fs.utimesSync(path.join(artDir, `${hashA}.jpg`), future, future);
+    const changed = await lib.api.attachArt([`${hashA}.jpg`, "../../etc/passwd"], [hashB]);
+    assert.equal(changed, 2);
+    let saved = lib.api.readLocalLibrary();
+    assert.equal(saved.tracks.find((t) => t.path === pathA).art, `localart://${hashA}.jpg`);
+    assert.equal(saved.tracks.find((t) => t.id === `local:${hashB}`).noArt, true);
+    // Neither is asked for again.
+    assert.equal(lib.api.artTargets().length, 0);
+    // The scan reads the tags without the picture of A (its thumbnail is fresh), and keeps the cover.
+    await lib.api.scanLibrary(true);
+    saved = lib.api.readLocalLibrary();
+    assert.equal(saved.tracks.find((t) => t.path === pathA).art, `localart://${hashA}.jpg`);
+    assert.equal(reads.find(([n]) => n === "a.mp3")[1], true);
+    assert.equal(reads.find(([n]) => n === "b.mp3")[1], false);
+  } finally {
+    lib.cleanup();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
