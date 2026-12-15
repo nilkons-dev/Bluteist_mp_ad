@@ -1074,7 +1074,14 @@ html.platform-android textarea {
 }
 .platform-android .tl-row {
   content-visibility: auto;
-  contain-intrinsic-size: auto 64px;
+  contain-intrinsic-size: auto 64px; /* 64px lists: playlists, albums, matched and remote playlists */
+}
+/* The other row heights, so the placeholder of a row that has not been drawn yet is exactly its real size. */
+.platform-android .tl-row.h-\[60px\] {
+  contain-intrinsic-size: auto 60px; /* TrackList */
+}
+.platform-android .tl-row.h-\[66px\] {
+  contain-intrinsic-size: auto 66px; /* Downloads */
 }
 html.perf-low [class*="blur-[100px]"],
 html.perf-mid [class*="blur-[100px]"] {
@@ -2467,11 +2474,3 @@ html.perf-low .mp-collapse {
   contain-intrinsic-size: auto 96px auto 128px;
 }
 
-
-/* Long song lists: rows far from the screen are not laid out or painted until they come near, which keeps a
-   500-song playlist as cheap to scroll as a 20-song one. Every row has a fixed height (the h-[..px] class), so
-   nothing jumps; `auto` remembers the real size once a row has been drawn. Same technique as the home shelves. */
-.platform-android .tl-row {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 64px;
-}

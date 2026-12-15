@@ -10,7 +10,8 @@
  */
 import { SmoothImg } from "../components/primitives";
 import { spotifyHiRes } from "../lib/artwork";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
+import { warmLazyViews } from "../lib/lazyView";
 import { ChevronRight, Compass, Info, Link2, Settings as SettingsIcon } from "lucide-react";
 import { LibIcon } from "../components/LibraryIcons";
 import { CreateMenu } from "../components/CreateMenu";
@@ -37,6 +38,10 @@ function Tile({ icon, label, note, onClick, tint }: { icon: React.ReactNode; lab
 }
 
 export function MobileMenu() {
+  // Opening the menu means a page is about to be opened: make sure every page's code is on its way (idle, one at a time).
+  useEffect(() => {
+    warmLazyViews();
+  }, []);
   const close = useMobileUI((s) => s.setDrawer);
   const navigate = useUI((s) => s.navigate);
   const openSettings = useUI((s) => s.openSettings);

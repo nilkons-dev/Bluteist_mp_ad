@@ -53,11 +53,22 @@ export function effectiveTier(): PerfTier {
   return p === "auto" ? "high" : p;
 }
 
+const perfListeners = new Set<(tier: PerfTier) => void>();
+
+/** Calls back whenever the graphics tier changes (the person picks one in Settings), so mounted screens follow at once. */
+export function onPerfChange(fn: (tier: PerfTier) => void): () => void {
+  perfListeners.add(fn);
+  return () => {
+    perfListeners.delete(fn);
+  };
+}
+
 /** Puts perf-low / perf-mid / perf-high on <html>; mobile.css trims only the costliest GPU effects on low. */
 export function applyPerf(): PerfTier {
   const tier = effectiveTier();
   const cl = document.documentElement.classList;
   cl.remove("perf-low", "perf-mid", "perf-high");
   cl.add(`perf-${tier}`);
+  for (const fn of perfListeners) fn(tier);
   return tier;
 }

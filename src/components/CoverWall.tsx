@@ -15,7 +15,7 @@
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { DRUM, drumArt, type DrumCover } from "../lib/coverDrum";
-import { effectiveTier } from "../mobile/env";
+import { effectiveTier, onPerfChange } from "../mobile/env";
 
 /** Rows, top to bottom: each ring of covers once, then two of them again, turned round, so the wall is tall enough. */
 const ROWS: ReadonlyArray<{ cover: ReadonlyArray<DrumCover>; dir: 1 | -1; secs: number }> = [
@@ -34,6 +34,8 @@ const ROWS: ReadonlyArray<{ cover: ReadonlyArray<DrumCover>; dir: 1 | -1; secs: 
 ];
 /** The row whose cover lights the page when nothing is hovered. */
 const MID = 5;
+/** Rows this close to MID are the ones on screen when the wall appears: their covers load at high priority, the rest at normal. */
+const NEAR = 3;
 /** Pixels a row travels along its own line for a pixel of pointer travel (the wall is turned a little). */
 const PULL = 1.1;
 const FLING_MAX = 3200;
@@ -89,7 +91,7 @@ const Rows = memo(function Rows({ h }: { h: Handlers }) {
                     draggable={false}
                     decoding="async"
                     loading={copy === 0 ? "eager" : "lazy"}
-                    {...(copy === 0 ? { fetchPriority: "high" as const } : {})}
+                    {...(copy === 0 && Math.abs(r - MID) <= NEAR ? { fetchPriority: "high" as const } : {})}
                     onLoad={(e) => e.currentTarget.classList.add("is-in")}
                     onError={(e) => {
                       e.currentTarget.style.visibility = "hidden";
@@ -112,6 +114,19 @@ export function CoverWall({ turn, busy }: { turn: number; busy: boolean }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const wallRef = useRef<HTMLDivElement>(null);
   const shown = hover ?? lit;
+
+  // The cheaper wall (data-lite) is only for someone who picked "Battery saver" in Settings: never switched on by the app
+  // guessing from the device or from slow frames, and following the setting the moment it changes, not at the next launch.
+  useEffect(() => {
+    const sync = (tier: string): void => {
+      const stage = stageRef.current;
+      if (!stage) return;
+      if (tier === "low") stage.setAttribute("data-lite", "");
+      else stage.removeAttribute("data-lite");
+    };
+    sync(effectiveTier());
+    return onPerfChange(sync);
+  }, []);
 
   // Left on its own, the light moves on through the middle row, a cover at a time.
   const idx = useRef(0);
@@ -140,9 +155,6 @@ export function CoverWall({ turn, busy }: { turn: number; busy: boolean }) {
 
   useEffect(() => {
     const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    // The cheaper wall (data-lite) is only for someone who picked "Battery saver" in Settings. It is never switched on
-    // by the app guessing from the device or from slow frames.
-    if (effectiveTier() === "low") stageRef.current?.setAttribute("data-lite", "");
     let raf = 0, last = performance.now(), frame = 0;
     // Row widths come from a ResizeObserver instead of reading offsetWidth inside the frame loop: reading layout between
     // the transform writes forced a synchronous reflow for every row, every 30th frame.

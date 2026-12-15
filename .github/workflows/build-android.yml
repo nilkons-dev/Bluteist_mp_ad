@@ -68,8 +68,11 @@ jobs:
             echo "ANDROID_KEY_ALIAS=$KS_ALIAS" >> "$GITHUB_ENV"
             echo "ANDROID_KEY_PASSWORD=$KS_KEYPASS" >> "$GITHUB_ENV"
             echo "Using the release keystore from repository secrets"
+          elif [ -f scripts/android/blutheist-sideload.jks ]; then
+            echo "No keystore secret set: using the sideload keystore that is committed in this repository"
           else
-            echo "No keystore secret set: using the bundled sideload keystore"
+            echo "::error title=No signing keystore::The APK cannot be signed. Either add the repository secrets ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD (Settings > Secrets and variables > Actions), or restore scripts/android/blutheist-sideload.jks to the repository. A new keystore is never generated here: an APK signed with a different key cannot update an installed Blutheist."
+            exit 1
           fi
 
       - name: Build APK

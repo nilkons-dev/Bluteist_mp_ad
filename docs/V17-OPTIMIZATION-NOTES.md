@@ -20,4 +20,11 @@ npm run typecheck, npm test, npm run build (confirm the split view chunks load),
 ## Scroll smoothness pass
 - src/mobile/PullToRefresh.tsx + mobile.css (#view-scroll overscroll-behavior-y: none): the document-level touchmove listener is passive now (no preventDefault), so the compositor no longer waits for the main thread before each scroll step of every page.
 - src/lib/useEdgeFades.ts: no style write on scroll events that change nothing.
-- mobile.css: Android song rows use content-visibility: auto (fixed row heights), so far-off rows cost nothing.
+- mobile.css: the original already skipped off-screen song rows (content-visibility: auto); the placeholder is now the exact row height for each list (60 / 64 / 66 px), so nothing can jump.
+
+## Second-stage audit
+- CoverWall: Battery saver now applies immediately (env.ts onPerfChange); on touch screens the 432 cards no longer get a permanent GPU layer each (only the 12 rows do); only the rows near the middle load at high fetch priority. Same covers, layout and look.
+- lazyView: a chunk that fails to load shows "Try again" inside the page (no full-screen crash); opening the menu warms every split view.
+- intro.js: the fallback synthesis (used only when the ready-made sound cannot play) generates its two noise buffers with a faster generator; the normal path never builds them.
+- build-android.yml: with no signing secrets and no committed sideload keystore the build now fails with an explanation. No keystore is ever generated.
+- tests/stage2-regressions.test.mjs: regression tests for all of the above.

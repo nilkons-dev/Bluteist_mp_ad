@@ -3453,6 +3453,13 @@ html.noglass .chrome-glass {
   background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgb(255 255 255 / 0.3), rgb(255 255 255 / 0) 62%);
   transition: opacity 0.35s ease;
 }
+/* Touch screens never lift a card (the lift above is hover-only), so the permanent translate3d on all 432 cards would only
+   give each one a compositor layer of its own. Without it the 12 rows are the only layers; nothing looks different. */
+@media (hover: none) {
+  .ob-card {
+    transform: none;
+  }
+}
 /* A cover fades in once it has loaded (CoverWall adds .is-in), never popping in late. */
 .ob-tile-art {
   position: absolute;

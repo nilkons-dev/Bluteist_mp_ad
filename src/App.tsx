@@ -19,7 +19,7 @@ import { listenForOpenedFiles } from "./lib/openedFiles";
 import { watchConnection } from "./lib/reconnect";
 import { watchSpotify } from "./lib/spotify";
 import { afterIntro } from "./lib/introGate";
-import { lazyView } from "./lib/lazyView";
+import { lazyView, warmLazyViews } from "./lib/lazyView";
 import { prefetchMoods } from "./views/ExploreView";
 import { watchDiscord } from "./lib/discordPresence";
 import { listenForRooms } from "./lib/rooms";
@@ -285,20 +285,12 @@ function useAppearance(): void {
   }, [introSound]);
 }
 
-/** Loads the split views one at a time while the app is idle (after the intro), so opening one is instant. */
-const SPLIT_VIEWS = [SettingsView, ReplayView, LocalMusicView, SpotifyView, MatchedPlaylistView, RemotePlaylistView, FolderView, PodcastsView, PodcastView, MoodView];
+/** Warms the split views while idle once the intro is over (and the menu warms them again the moment it opens). */
 function preloadSplitViews(): () => void {
   let live = true;
   let timer = 0;
-  let i = 0;
-  const next = (): void => {
-    if (!live || i >= SPLIT_VIEWS.length) return;
-    void SPLIT_VIEWS[i++].preload().then(() => {
-      if (live) timer = window.setTimeout(next, 400);
-    });
-  };
   void afterIntro().then(() => {
-    if (live) timer = window.setTimeout(next, 2500);
+    if (live) timer = window.setTimeout(warmLazyViews, 1500);
   });
   return () => {
     live = false;

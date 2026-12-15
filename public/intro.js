@@ -62,12 +62,16 @@
     // (it used to be rebuilt, ~400k samples on the main thread, each time the show started). Same maths, cubed by
     // multiplication instead of Math.pow, and the 1/n division hoisted out of the loop.
     let irBuf=null,irKey='';
+    // White noise from a xorshift32 generator: the same flat spectrum as Math.random, a fraction of the cost per sample,
+    // and the two noise buffers below (about 550 thousand samples together) are the only heavy work this fallback does.
+    let seed=(Math.random()*4294967296)|0||1;
     function makeIR(sec){const r=ctx.sampleRate,key=r+':'+sec;
       if(irBuf&&irKey===key)return irBuf;
-      const n=r*sec|0,b=ctx.createBuffer(2,n,r),inv=1/n;
+      const n=r*sec|0,b=ctx.createBuffer(2,n,r),inv=1/n;let s=seed;
       for(let c=0;c<2;c++){const d=b.getChannelData(c);let lp=0;
-        for(let i=0;i<n;i++){const x=i*inv,q=1-x;lp+=((Math.random()*2-1)-lp)*(.07*q+.02);d[i]=lp*q*q*q*5}}
-      irBuf=b;irKey=key;return b}
+        for(let i=0;i<n;i++){s^=s<<13;s^=s>>>17;s^=s<<5;const x=i*inv,q=1-x;
+          lp+=((s*4.656612873077393e-10)-lp)*(.07*q+.02);d[i]=lp*q*q*q*5}}
+      seed=s;irBuf=b;irKey=key;return b}
     function ensure(){
       if(!AC)return false;
       if(!ctx){
@@ -81,7 +85,7 @@
         master=ctx.createGain();master.gain.value=muted?0:LEVEL;
         master.connect(soft);soft.connect(comp);comp.connect(ctx.destination);
         nbuf=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate);
-        const d=nbuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+        const d=nbuf.getChannelData(0);let s=seed;for(let i=0;i<d.length;i++){s^=s<<13;s^=s>>>17;s^=s<<5;d[i]=s*4.656612873077393e-10}seed=s;
       }
       if(ctx.state==='suspended')ctx.resume();
       return true}
