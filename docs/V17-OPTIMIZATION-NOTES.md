@@ -16,3 +16,8 @@ Nothing here removes a feature, animation or visual effect. Not yet verified by 
 
 ## First things to check after a build
 npm run typecheck, npm test, npm run build (confirm the split view chunks load), then open Settings, Replay, Local music, Podcasts, Spotify and a folder on a phone, including right after launch.
+
+## Scroll smoothness pass
+- src/mobile/PullToRefresh.tsx + mobile.css (#view-scroll overscroll-behavior-y: none): the document-level touchmove listener is passive now (no preventDefault), so the compositor no longer waits for the main thread before each scroll step of every page.
+- src/lib/useEdgeFades.ts: no style write on scroll events that change nothing.
+- mobile.css: Android song rows use content-visibility: auto (fixed row heights), so far-off rows cost nothing.

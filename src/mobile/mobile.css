@@ -84,7 +84,9 @@ html.platform-android textarea {
 /* Pages never scroll sideways: a stray wide child can't push the page off-centre. */
 .platform-android #view-scroll {
   overflow-x: clip;
-  overscroll-behavior-y: contain;
+  /* none, not contain: pull-to-refresh no longer calls preventDefault to hide the glow (see PullToRefresh.tsx), so the
+     touchmove listener can be passive and the compositor scrolls without waiting for the main thread. */
+  overscroll-behavior-y: none;
   -webkit-overflow-scrolling: touch;
 }
 .platform-android .view-page {
@@ -2463,4 +2465,13 @@ html.perf-low .mp-collapse {
    you can see. "auto" makes the browser remember each card's real size once it has been drawn. */
 .platform-android .song-row .shelf-scroll > * {
   contain-intrinsic-size: auto 96px auto 128px;
+}
+
+
+/* Long song lists: rows far from the screen are not laid out or painted until they come near, which keeps a
+   500-song playlist as cheap to scroll as a 20-song one. Every row has a fixed height (the h-[..px] class), so
+   nothing jumps; `auto` remembers the real size once a row has been drawn. Same technique as the home shelves. */
+.platform-android .tl-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 64px;
 }

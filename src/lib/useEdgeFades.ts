@@ -9,9 +9,15 @@ export function useEdgeFades(ref: RefObject<HTMLElement | null>, size = 32): voi
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    // The sizes only change at the two ends of the list, so most scroll events write nothing (a custom property that
+    // inherits restyles the whole list under it every time it is set).
+    let top = "";
+    let bottom = "";
     const update = (): void => {
-      el.style.setProperty("--fade-top", el.scrollTop > 1 ? `${size}px` : "0px");
-      el.style.setProperty("--fade-bottom", el.scrollTop + el.clientHeight < el.scrollHeight - 1 ? `${size}px` : "0px");
+      const t = el.scrollTop > 1 ? `${size}px` : "0px";
+      const b = el.scrollTop + el.clientHeight < el.scrollHeight - 1 ? `${size}px` : "0px";
+      if (t !== top) el.style.setProperty("--fade-top", (top = t));
+      if (b !== bottom) el.style.setProperty("--fade-bottom", (bottom = b));
     };
     update();
     el.addEventListener("scroll", update, { passive: true });

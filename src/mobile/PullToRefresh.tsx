@@ -73,7 +73,9 @@ export function PullToRefresh() {
         el.style.transition = "none";
       }
       pull = Math.min(MAX, dy * 0.5);
-      if (e.cancelable) e.preventDefault(); // no native overscroll glow while the button follows the finger
+      // No preventDefault: #view-scroll has overscroll-behavior-y: none (mobile.css), which hides the native glow, so this
+      // listener can be passive. A non-passive document-level touchmove makes the compositor wait for the main thread
+      // before every scroll step of every page.
       paint(pull);
     };
     const onEnd = (): void => {
@@ -108,7 +110,7 @@ export function PullToRefresh() {
     };
 
     document.addEventListener("touchstart", onStart, { passive: true });
-    document.addEventListener("touchmove", onMove, { passive: false });
+    document.addEventListener("touchmove", onMove, { passive: true });
     document.addEventListener("touchend", onEnd, { passive: true });
     document.addEventListener("touchcancel", onEnd, { passive: true });
     return () => {
