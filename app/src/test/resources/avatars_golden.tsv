@@ -1,0 +1,53 @@
+isChoice	b:01_leaping_cat	true
+isChoice	b:10_shy_cat	true
+isChoice	b:	false
+isChoice	b:nope	false
+isChoice	b:01_leaping_cat 	false
+isChoice	B:01_leaping_cat	false
+isChoice	c:data:image/png;base64,AAAA	true
+isChoice	c:data:image/	true
+isChoice	c:data:text/plain,x	false
+isChoice	c:data:image	false
+isChoice	c:	false
+isChoice	x	false
+isChoice		false
+isChoice	01_leaping_cat	false
+key	account	Bob	a:bob
+key	account	  Alice  	a:alice
+key	account	ÀÉ	a:àé
+key	account		∅
+key	account	   	∅
+key	account	a b	a:a b
+key	account	 x 	a:x
+key	account	∅	∅
+key	guest	Bob	guest
+key	guest	  Alice  	guest
+key	guest	ÀÉ	guest
+key	guest		guest
+key	guest	   	guest
+key	guest	a b	guest
+key	guest	 x 	guest
+key	guest	∅	guest
+key	∅	Bob	∅
+key	∅	  Alice  	∅
+key	∅	ÀÉ	∅
+key	∅		∅
+key	∅	   	∅
+key	∅	a b	∅
+key	∅	 x 	∅
+key	∅	∅	∅
+random	0	b:01_leaping_cat
+random	0.05	b:01_leaping_cat
+random	0.099	b:01_leaping_cat
+random	0.1	b:02_big_ears
+random	0.5	b:06_long_legs
+random	0.95	b:10_shy_cat
+random	0.999	b:10_shy_cat
+random	1	b:10_shy_cat
+random	1.5	b:10_shy_cat
+random	-1	b:01_leaping_cat
+random	0.3333	b:04_hypno_cat
+builtInChoice	07_sly_cat	b:07_sly_cat
+customChoice	data:image/png;base64,QQ	c:data:image/png;base64,QQ
+limit	400000	true
+limit	400001	false

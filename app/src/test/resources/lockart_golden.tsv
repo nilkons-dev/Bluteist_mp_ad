@@ -1,0 +1,36 @@
+0		
+0	localart://0123456789abcdef.jpg	http://127.0.0.1:1/art/0123456789abcdef.jpg
+0	localart://0123456789abcdef.png	http://127.0.0.1:1/art/0123456789abcdef.png
+0	LOCALART://0123456789ABCDEF.JPG	http://127.0.0.1:1/art/0123456789abcdef.jpg
+0	localart://0123456789abcdef.gif	
+0	localart://short.jpg	
+0	localart://../0123456789abcdef.jpg	
+0	localart://0123456789abcdef.jpg?x	
+0	https://i.ytimg.com/a.jpg	https://i.ytimg.com/a.jpg
+0	HTTP://a/b	HTTP://a/b
+0	http:x	http:x
+0	data:image/png;base64,AA==	data:image/png;base64,AA==
+0	DATA:x	DATA:x
+0	blob:abc	
+0	file:///sdcard/a.jpg	
+0	content://media/1	
+0	//a/b.jpg	
+0	a.jpg	
+1		
+1	localart://0123456789abcdef.jpg	
+1	localart://0123456789abcdef.png	
+1	LOCALART://0123456789ABCDEF.JPG	
+1	localart://0123456789abcdef.gif	
+1	localart://short.jpg	
+1	localart://../0123456789abcdef.jpg	
+1	localart://0123456789abcdef.jpg?x	
+1	https://i.ytimg.com/a.jpg	
+1	HTTP://a/b	
+1	http:x	
+1	data:image/png;base64,AA==	data:image/png;base64,AA==
+1	DATA:x	DATA:x
+1	blob:abc	
+1	file:///sdcard/a.jpg	
+1	content://media/1	
+1	//a/b.jpg	
+1	a.jpg	

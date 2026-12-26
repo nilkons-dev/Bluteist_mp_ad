@@ -1,0 +1,4 @@
+-keepattributes *Annotation*, InnerClasses, Signature
+-keep class com.blutheist.music.nativebridge.** { *; }   # JNI entry points
+-keepclassmembers class * { native <methods>; }
+-dontwarn org.slf4j.**

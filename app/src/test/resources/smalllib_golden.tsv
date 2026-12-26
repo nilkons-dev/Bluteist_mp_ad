@@ -1,0 +1,2080 @@
+arrange	ab	ba	ba
+move	ab	1,0	ba
+arrange	dbga	ef	dbga
+move	dbga	2,2	dbga
+arrange	edaf		edaf
+move	edaf	0,3	dafe
+arrange	ge	afbc	ge
+move	ge	1,1	ge
+arrange	bgaf	eg	bgaf
+move	bgaf	0,2	gabf
+arrange	deg	afbeac	deg
+move	deg	2,2	deg
+arrange	df	aedb	df
+move	df	0,0	df
+arrange	fdb	dbbcbf	dbf
+move	fdb	0,1	dfb
+arrange	dga	fbge	dga
+move	dga	2,1	dag
+arrange	gd	c	gd
+move	gd	0,0	gd
+arrange	edc	fgfbg	edc
+move	edc	2,2	edc
+arrange	bfad	gegd	bfad
+move	bfad	3,0	dbfa
+arrange		cbba	
+arrange	dafg	bgcgd	gdaf
+move	dafg	2,3	dagf
+arrange	a	afdbde	a
+move	a	0,0	a
+arrange	f	b	f
+move	f	0,0	f
+arrange	gdfe	ffe	gdfe
+move	gdfe	2,1	gfde
+arrange	bceg	cgba	cegb
+move	bceg	3,3	bceg
+arrange	afgc	c	afgc
+move	afgc	1,2	agfc
+arrange	dagf	gbfgda	gfda
+move	dagf	1,3	dgfa
+arrange	ab	gacbe	ab
+move	ab	1,0	ba
+arrange	a	cfbc	a
+move	a	0,0	a
+arrange	gaf	a	gaf
+move	gaf	1,2	gfa
+arrange	cba	c	cba
+move	cba	0,2	bac
+arrange	cdfg	fdcf	fgdc
+move	cdfg	1,1	cdfg
+arrange	gfcd		gfcd
+move	gfcd	1,2	gcfd
+arrange		f	
+arrange	gafe		gafe
+move	gafe	0,2	afge
+arrange	b	ga	b
+move	b	0,0	b
+arrange	d		d
+move	d	0,0	d
+arrange	fcebda	dagff	dafceb
+move	fcebda	3,4	fcedba
+arrange	dg	b	dg
+move	dg	1,1	dg
+arrange	c	eee	c
+move	c	0,0	c
+arrange	c		c
+move	c	0,0	c
+arrange	gfd	fd	gfd
+move	gfd	0,1	fgd
+arrange	fgca	d	fgca
+move	fgca	1,0	gfca
+arrange		gf	
+arrange		cf	
+arrange	ce	fcca	ce
+move	ce	1,0	ec
+arrange	c	cecfc	c
+move	c	0,0	c
+arrange	gbce	fb	gbce
+move	gbce	2,2	gbce
+arrange	g	aaecgf	g
+move	g	0,0	g
+arrange	de	f	de
+move	de	1,0	ed
+arrange	bfac	cc	bfac
+move	bfac	2,3	bfca
+arrange	g	dggec	g
+move	g	0,0	g
+arrange	a	f	a
+move	a	0,0	a
+arrange		b	
+arrange	dage	ccage	dage
+move	dage	2,0	gdae
+arrange	bge	add	bge
+move	bge	2,1	beg
+arrange			
+arrange	bcfga	dgade	bcfga
+move	bcfga	1,4	bfgac
+arrange	a	afbagg	a
+move	a	0,0	a
+arrange	ad	abbb	ad
+move	ad	0,1	da
+arrange	debc		debc
+move	debc	3,2	decb
+arrange	gbce		gbce
+move	gbce	0,1	bgce
+arrange	d		d
+move	d	0,0	d
+arrange	afcg	fgcde	afgc
+move	afcg	2,1	acfg
+arrange	gc	be	gc
+move	gc	1,0	cg
+arrange	ac	ddcea	ca
+move	ac	1,0	ca
+arrange	cfdag	fdd	cfdag
+move	cfdag	0,0	cfdag
+arrange	c	eafefg	c
+move	c	0,0	c
+arrange	ega		ega
+move	ega	2,0	aeg
+arrange		g	
+arrange	cgf	dfc	fcg
+move	cgf	1,0	gcf
+arrange	ea	cfeddd	ea
+move	ea	1,1	ea
+arrange	fge	gbfede	gfe
+move	fge	1,0	gfe
+arrange			
+arrange	b	ged	b
+move	b	0,0	b
+arrange	dce	fd	dce
+move	dce	0,2	ced
+arrange	af	aaadd	af
+move	af	0,1	fa
+arrange	ecbgd	bdae	bgdec
+move	ecbgd	2,1	ebcgd
+arrange	gb	aac	gb
+move	gb	1,0	bg
+arrange	gbe	gfc	gbe
+move	gbe	0,1	bge
+arrange	fegac	gdb	fegac
+move	fegac	0,0	fegac
+arrange	cbdfa	e	cbdfa
+move	cbdfa	4,3	cbdaf
+arrange	afec	bfea	feca
+move	afec	3,0	cafe
+arrange	f		f
+move	f	0,0	f
+arrange	ebfdc		ebfdc
+move	ebfdc	2,1	efbdc
+arrange	bgc	eb	bgc
+move	bgc	0,2	gcb
+arrange	aceg	ae	aceg
+move	aceg	0,2	ceag
+arrange	aebf	bd	aebf
+move	aebf	0,3	ebfa
+arrange	bedca		bedca
+move	bedca	0,4	edcab
+arrange	cg	dcb	cg
+move	cg	1,0	gc
+arrange	beac	fddcg	beac
+move	beac	0,0	beac
+arrange	cfbg	dbabg	cfbg
+move	cfbg	2,3	cfgb
+arrange	gbe	bd	gbe
+move	gbe	0,2	beg
+arrange	caed	d	caed
+move	caed	3,3	caed
+arrange	gdb	c	gdb
+move	gdb	0,2	dbg
+arrange	cga		cga
+move	cga	0,2	gac
+arrange	a		a
+move	a	0,0	a
+arrange	fe	bdag	fe
+move	fe	0,1	ef
+arrange	bcagd	dd	bcagd
+move	bcagd	4,4	bcagd
+arrange	b	fdabff	b
+move	b	0,0	b
+arrange	agf		agf
+move	agf	1,1	agf
+arrange	geb	fbf	geb
+move	geb	0,2	ebg
+arrange			
+arrange	a	adafc	a
+move	a	0,0	a
+arrange	fe	dbb	fe
+move	fe	1,1	fe
+arrange	a		a
+move	a	0,0	a
+arrange	a	dfcg	a
+move	a	0,0	a
+arrange	gdcb	fgd	gdcb
+move	gdcb	1,3	gcbd
+arrange	ged	bgccb	ged
+move	ged	0,2	edg
+arrange	gcd	abdeea	gcd
+move	gcd	2,1	gdc
+arrange	fd	c	fd
+move	fd	1,0	df
+arrange		cb	
+arrange		fdbb	
+arrange	gab	ddcdc	gab
+move	gab	2,0	bga
+arrange	aec	d	aec
+move	aec	2,0	cae
+arrange	geb	dagb	geb
+move	geb	0,0	geb
+arrange	g	fd	g
+move	g	0,0	g
+arrange		egbdcc	
+arrange	c	df	c
+move	c	0,0	c
+arrange	dbga	begg	dbga
+move	dbga	2,1	dgba
+arrange	c	eg	c
+move	c	0,0	c
+arrange	afe	dcf	afe
+move	afe	0,0	afe
+arrange	ab	ba	ba
+move	ab	0,1	ba
+arrange	agdc	bb	agdc
+move	agdc	0,3	gdca
+arrange	ed	accfb	ed
+move	ed	1,1	ed
+arrange	abgc	c	abgc
+move	abgc	2,0	gabc
+arrange	edbf		edbf
+move	edbf	1,2	ebdf
+arrange	ce	dgefbe	ce
+move	ce	0,1	ec
+arrange	fbdg	ca	fbdg
+move	fbdg	2,3	fbgd
+arrange	cdage	beeg	cdaeg
+move	cdage	4,2	cdeag
+arrange	cbea	gdgd	cbea
+move	cbea	3,1	cabe
+arrange	g	gdbfda	g
+move	g	0,0	g
+arrange	gab	fcbe	gab
+move	gab	1,2	gba
+arrange		ae	
+arrange	afed	gcd	afed
+move	afed	3,3	afed
+arrange	a	a	a
+move	a	0,0	a
+arrange	dbe	fefba	deb
+move	dbe	2,0	edb
+arrange	fcgae	eacbe	feacg
+move	fcgae	3,3	fcgae
+arrange	ecdb	fafee	ecdb
+move	ecdb	2,3	ecbd
+arrange	gb	ggedd	gb
+move	gb	1,0	bg
+arrange	cf	febgeb	cf
+move	cf	1,0	fc
+arrange	ce		ce
+move	ce	1,0	ec
+arrange	dfcb	fedb	fcdb
+move	dfcb	3,1	dbfc
+arrange	gdf	c	gdf
+move	gdf	2,2	gdf
+arrange	decf	facdg	fcde
+move	decf	1,1	decf
+arrange	feb	ggacc	feb
+move	feb	1,2	fbe
+arrange	dfga	gdfg	gadf
+move	dfga	2,0	gdfa
+arrange	eda	ffbfcg	eda
+move	eda	2,1	ead
+arrange	ad	baa	ad
+move	ad	0,1	da
+arrange	fegc	dg	fegc
+move	fegc	1,2	fgec
+arrange	gb	ee	gb
+move	gb	0,0	gb
+arrange	gecd	ef	gecd
+move	gecd	0,0	gecd
+arrange	cdg	dcaeg	dcg
+move	cdg	0,0	cdg
+arrange	abc	eg	abc
+move	abc	0,0	abc
+arrange	eb	gefbb	eb
+move	eb	0,0	eb
+arrange	e		e
+move	e	0,0	e
+arrange	ge	efgf	eg
+move	ge	1,1	ge
+arrange	dg	fdf	dg
+move	dg	0,0	dg
+arrange	fbe	c	fbe
+move	fbe	0,1	bfe
+arrange	ag	ccef	ag
+move	ag	0,0	ag
+arrange		de	
+arrange		gbafde	
+arrange	c	bbgabe	c
+move	c	0,0	c
+arrange	f	eaa	f
+move	f	0,0	f
+arrange	agedb	ccf	agedb
+move	agedb	0,2	geadb
+arrange	d	eebf	d
+move	d	0,0	d
+arrange	de	eb	de
+move	de	1,1	de
+arrange		ccecb	
+arrange	dfgc	c	dfgc
+move	dfgc	2,0	gdfc
+arrange	bdgc	ceae	bdgc
+move	bdgc	3,1	bcdg
+arrange		ef	
+arrange	bc	gegca	bc
+move	bc	0,1	cb
+arrange	aedg	f	aedg
+move	aedg	0,3	edga
+arrange	g	fcdfef	g
+move	g	0,0	g
+arrange	fgdb	eagf	gdbf
+move	fgdb	3,1	fbgd
+arrange	ca	aadcd	ac
+move	ca	0,0	ca
+arrange	gec	eedgcc	egc
+move	gec	1,2	gce
+arrange	dac	abbe	dac
+move	dac	1,1	dac
+arrange	afd	ecbedd	afd
+move	afd	0,0	afd
+arrange	dcgef	eddbfa	edcgf
+move	dcgef	2,3	dcegf
+arrange	c	eeec	c
+move	c	0,0	c
+arrange	aecf	ccbdf	aecf
+move	aecf	3,3	aecf
+arrange		ac	
+arrange	cefa	eec	efac
+move	cefa	1,2	cfea
+arrange	fea	ee	fea
+move	fea	2,0	afe
+arrange		bde	
+arrange	fcg	ed	fcg
+move	fcg	2,2	fcg
+arrange	f	faggf	f
+move	f	0,0	f
+arrange	abec	adbc	abec
+move	abec	3,3	abec
+arrange	fcbe	fgfaea	fcbe
+move	fcbe	2,0	bfce
+arrange	a	cggf	a
+move	a	0,0	a
+arrange		dcb	
+arrange	eafc	f	eafc
+move	eafc	1,0	aefc
+arrange	bedcaf	bfe	bfedca
+move	bedcaf	2,2	bedcaf
+arrange	d	gfaade	d
+move	d	0,0	d
+arrange	geac	eeg	eacg
+move	geac	0,3	eacg
+arrange		cfbed	
+arrange	f	eg	f
+move	f	0,0	f
+arrange	cd	gbdag	cd
+move	cd	0,0	cd
+arrange	gf	aff	gf
+move	gf	0,1	fg
+arrange	c	dcf	c
+move	c	0,0	c
+arrange	aed	eb	aed
+move	aed	2,0	dae
+arrange	bd	accbd	bd
+move	bd	0,0	bd
+arrange		degfc	
+arrange	fcge	dfc	fcge
+move	fcge	1,1	fcge
+arrange	egf	e	egf
+move	egf	0,0	egf
+arrange		ebdfeb	
+arrange	cb	efbd	cb
+move	cb	0,0	cb
+arrange	cf	acdbdd	cf
+move	cf	0,0	cf
+arrange		debdca	
+arrange	f	fdccgc	f
+move	f	0,0	f
+arrange	efd	bdead	def
+move	efd	2,0	def
+arrange	a	e	a
+move	a	0,0	a
+arrange	b	ecgfd	b
+move	b	0,0	b
+arrange	e	a	e
+move	e	0,0	e
+arrange	dfbag	dbeb	dfbag
+move	dfbag	3,0	adfbg
+arrange	d	eedgad	d
+move	d	0,0	d
+arrange	a	ecbfb	a
+move	a	0,0	a
+arrange	bcge	ega	bceg
+move	bcge	0,1	cbge
+arrange	ebfcd	gcb	ecdbf
+move	ebfcd	2,4	ebcdf
+arrange	ce	bedb	ce
+move	ce	0,1	ec
+arrange	bg	bgfg	bg
+move	bg	1,1	bg
+arrange	dgfe	dgb	dgfe
+move	dgfe	0,2	gfde
+arrange	fec		fec
+move	fec	0,2	ecf
+arrange	be	cd	be
+move	be	0,1	eb
+arrange	acg	aba	acg
+move	acg	2,1	agc
+arrange	de	febccf	de
+move	de	0,0	de
+arrange	dea	gcebb	dea
+move	dea	0,1	eda
+arrange	gbc	ecbab	gcb
+move	gbc	0,0	gbc
+arrange	fbg		fbg
+move	fbg	0,2	bgf
+arrange	d	g	d
+move	d	0,0	d
+arrange		bf	
+arrange	ca	bdege	ca
+move	ca	1,1	ca
+arrange	b	e	b
+move	b	0,0	b
+arrange	ac	adad	ac
+move	ac	0,1	ca
+arrange	fa	fg	fa
+move	fa	0,0	fa
+arrange	g	cd	g
+move	g	0,0	g
+arrange		edece	
+arrange		ccbgfa	
+arrange		gbcfc	
+arrange	e		e
+move	e	0,0	e
+arrange	cafde	afb	cafde
+move	cafde	0,4	afdec
+arrange	b	fdfe	b
+move	b	0,0	b
+arrange		efe	
+arrange	g	cebfg	g
+move	g	0,0	g
+arrange	bd	eceaab	bd
+move	bd	0,1	db
+arrange	eafg	bedd	eafg
+move	eafg	2,3	eagf
+arrange	f	fecf	f
+move	f	0,0	f
+arrange	ef	eccadg	ef
+move	ef	0,0	ef
+arrange	cfaeb	gdaaec	aebcf
+move	cfaeb	2,3	cfeab
+arrange		accc	
+arrange	ca	g	ca
+move	ca	1,0	ac
+arrange	bge	gaagga	bge
+move	bge	0,1	gbe
+arrange	dgae	eda	edga
+move	dgae	1,2	dage
+arrange	cged		cged
+move	cged	2,3	cgde
+arrange	fbca	ad	fbca
+move	fbca	1,3	fcab
+arrange	cdb	daege	cdb
+move	cdb	2,1	cbd
+arrange	fd	ffg	fd
+move	fd	1,0	df
+arrange	gfdcb	de	gfdcb
+move	gfdcb	3,2	gfcdb
+arrange	e	cabgea	e
+move	e	0,0	e
+arrange	cb		cb
+move	cb	0,0	cb
+arrange		cb	
+arrange	ca	bc	ca
+move	ca	0,0	ca
+arrange	beg	ggde	bge
+move	beg	2,0	gbe
+arrange	d	cbg	d
+move	d	0,0	d
+arrange		fgafcg	
+arrange	bf	abggb	bf
+move	bf	0,1	fb
+arrange		ba	
+arrange	gfeb	bfe	gbfe
+move	gfeb	1,3	gebf
+arrange	g	bedfg	g
+move	g	0,0	g
+arrange		aeea	
+arrange	ge	eaeb	ge
+move	ge	1,1	ge
+arrange	bg	ddeead	bg
+move	bg	1,1	bg
+arrange	gb	dbcag	bg
+move	gb	1,0	bg
+arrange	e	edecde	e
+move	e	0,0	e
+arrange	ed	gbbb	ed
+move	ed	1,0	de
+arrange	cdf	eda	cdf
+move	cdf	0,2	dfc
+arrange	cf	gdg	cf
+move	cf	0,0	cf
+arrange		gb	
+arrange	a	cb	a
+move	a	0,0	a
+arrange	cad	c	cad
+move	cad	0,1	acd
+arrange	cfgb	ecf	cfgb
+move	cfgb	2,2	cfgb
+arrange	bf	dgfcde	bf
+move	bf	0,1	fb
+arrange		ffedec	
+arrange	eb	eebcb	eb
+move	eb	0,1	be
+arrange	af	dgeabc	af
+move	af	0,1	fa
+arrange	cgfab	b	cgfab
+move	cgfab	2,0	fcgab
+arrange	dce	g	dce
+move	dce	0,2	ced
+arrange		a	
+arrange	bgf	fdf	bgf
+move	bgf	2,1	bfg
+arrange		d	
+arrange	fbe	ca	fbe
+move	fbe	0,2	bef
+arrange	gceb	cff	gceb
+move	gceb	3,2	gcbe
+arrange	ac	eb	ac
+move	ac	1,1	ac
+arrange		fcgce	
+arrange	ead	fe	ead
+move	ead	0,1	aed
+arrange	fdg	gade	fgd
+move	fdg	2,1	fgd
+arrange	dcag	ecfc	dcag
+move	dcag	0,3	cagd
+arrange	defc		defc
+move	defc	0,3	efcd
+arrange	aed	e	aed
+move	aed	2,0	dae
+arrange	a	a	a
+move	a	0,0	a
+arrange	bfdg	agbfd	gbfd
+move	bfdg	2,3	bfgd
+arrange	c	afbffe	c
+move	c	0,0	c
+arrange	b	a	b
+move	b	0,0	b
+arrange	efdc	edacff	edcf
+move	efdc	1,1	efdc
+arrange	afgb	da	afgb
+move	afgb	0,1	fagb
+arrange	aeb	adfe	aeb
+move	aeb	1,0	eab
+arrange	cagdb	dgefd	cadbg
+move	cagdb	0,1	acgdb
+arrange	acdf	bcf	acdf
+move	acdf	2,2	acdf
+arrange	ced	gae	ced
+move	ced	1,1	ced
+arrange	eabc	gadfa	eabc
+move	eabc	2,3	eacb
+arrange		fabfae	
+arrange	afbd	eeg	afbd
+move	afbd	3,1	adfb
+arrange		gcdfa	
+arrange	cedb	a	cedb
+move	cedb	0,0	cedb
+arrange	egc	fd	egc
+move	egc	1,1	egc
+arrange	dec	dcgbe	dce
+move	dec	2,0	cde
+arrange			
+arrange	ag	edfbb	ag
+move	ag	1,0	ga
+arrange	fgdca		fgdca
+move	fgdca	3,0	cfgda
+arrange		ggedd	
+arrange	fged	fcfdc	fged
+move	fged	3,2	fgde
+arrange	bgdecf	e	bgdecf
+move	bgdecf	4,1	bcgdef
+arrange	fc	bbddbb	fc
+move	fc	0,0	fc
+arrange			
+arrange	cebfd	dac	dcebf
+move	cebfd	0,1	ecbfd
+arrange	b	a	b
+move	b	0,0	b
+arrange	bd	g	bd
+move	bd	1,1	bd
+arrange	ed	defcad	de
+move	ed	1,0	de
+arrange	d	ecc	d
+move	d	0,0	d
+arrange	becda	aa	becda
+move	becda	0,3	ecdba
+arrange	g	edffdc	g
+move	g	0,0	g
+arrange		ggebb	
+arrange	ec	adb	ec
+move	ec	0,0	ec
+arrange		ccdaa	
+arrange	ae	c	ae
+move	ae	1,0	ea
+arrange	ad	dde	ad
+move	ad	0,0	ad
+arrange	d	dd	d
+move	d	0,0	d
+arrange	fadc	g	fadc
+move	fadc	1,0	afdc
+arrange	fgcb	caaba	fgcb
+move	fgcb	1,2	fcgb
+arrange	dbfc	ab	dbfc
+move	dbfc	3,1	dcbf
+arrange	dcf	ceeaf	dcf
+move	dcf	1,2	dfc
+arrange	be	fa	be
+move	be	0,1	eb
+arrange	afd	bedgb	afd
+move	afd	0,1	fad
+arrange	fb		fb
+move	fb	1,0	bf
+arrange	d	ac	d
+move	d	0,0	d
+arrange	cdag	geea	cdga
+move	cdag	1,1	cdag
+arrange	adc	fe	adc
+move	adc	2,1	acd
+arrange	dcbgf	a	dcbgf
+move	dcbgf	0,3	cbgdf
+arrange		db	
+arrange	g	fegcc	g
+move	g	0,0	g
+arrange	de	ffg	de
+move	de	0,1	ed
+arrange	bf	df	bf
+move	bf	1,0	fb
+arrange	gef	g	gef
+move	gef	2,1	gfe
+arrange	eg	bdcddg	eg
+move	eg	0,0	eg
+arrange	d	eb	d
+move	d	0,0	d
+arrange	f	gffb	f
+move	f	0,0	f
+arrange	baf	cf	baf
+move	baf	0,1	abf
+arrange	bfd	fgbab	fdb
+move	bfd	1,2	bdf
+arrange	cgab	eaddc	abcg
+move	cgab	0,3	gabc
+arrange	d	dcfeca	d
+move	d	0,0	d
+arrange	gef	cfa	gef
+move	gef	2,2	gef
+arrange	daegbf	dcfde	dafegb
+move	daegbf	0,1	adegbf
+arrange	cbd	geff	cbd
+move	cbd	2,1	cdb
+arrange	edagbc		edagbc
+move	edagbc	4,3	edabgc
+arrange	fcde	bbadf	defc
+move	fcde	0,0	fcde
+arrange	df	eeebeb	df
+move	df	0,1	fd
+arrange	eg	gdc	eg
+move	eg	1,1	eg
+arrange	efdg	gf	egfd
+move	efdg	1,1	efdg
+arrange	g	dbage	g
+move	g	0,0	g
+arrange	ed		ed
+move	ed	0,1	de
+arrange		cff	
+arrange	ba		ba
+move	ba	1,0	ab
+arrange		d	
+arrange	egb	fb	egb
+move	egb	0,1	geb
+arrange	cfa		cfa
+move	cfa	0,0	cfa
+arrange	fba	bbaaf	baf
+move	fba	2,0	afb
+arrange	de	fea	de
+move	de	0,1	ed
+arrange	fdb	bbeeac	fdb
+move	fdb	0,1	dfb
+arrange	fca	g	fca
+move	fca	2,1	fac
+arrange	fae	adcba	fae
+move	fae	2,1	fea
+arrange	gfc	dfefa	gfc
+move	gfc	1,1	gfc
+arrange	bcfa		bcfa
+move	bcfa	1,1	bcfa
+arrange	a	dcbdg	a
+move	a	0,0	a
+arrange	gb	dgg	gb
+move	gb	1,0	bg
+arrange	caf	fdaeeb	cfa
+move	caf	0,0	caf
+arrange	fdbg	afadf	fdbg
+move	fdbg	0,1	dfbg
+arrange	cfaeb		cfaeb
+move	cfaeb	0,3	faecb
+arrange	c	ged	c
+move	c	0,0	c
+arrange	acg	ebdbe	acg
+move	acg	1,0	cag
+arrange		c	
+arrange	gfda	d	gfda
+move	gfda	3,0	agfd
+arrange	cbeg	ea	cbeg
+move	cbeg	3,0	gcbe
+arrange	a	dae	a
+move	a	0,0	a
+arrange	fcabd	fddag	fcdab
+move	fcabd	4,3	fcadb
+arrange	cdab	gggec	cdab
+move	cdab	3,1	cbda
+arrange	gfbda	f	gfbda
+move	gfbda	0,1	fgbda
+arrange			
+arrange	bdec	aag	bdec
+move	bdec	2,3	bdce
+arrange	ae	ddfb	ae
+move	ae	1,1	ae
+arrange		bac	
+arrange	efcdb	gccba	efcdb
+move	efcdb	4,4	efcdb
+arrange	g	egagf	g
+move	g	0,0	g
+arrange	cd	g	cd
+move	cd	0,0	cd
+arrange	eab	accac	eab
+move	eab	0,1	aeb
+arrange	abfge	fcbd	afgeb
+move	abfge	2,1	afbge
+arrange	egc	cdcc	egc
+move	egc	1,0	gec
+arrange	cadge		cadge
+move	cadge	2,3	cagde
+arrange	dgbe	fbe	dgbe
+move	dgbe	0,0	dgbe
+arrange	cdgf	bbfab	cdgf
+move	cdgf	2,1	cgdf
+arrange	cdb	g	cdb
+move	cdb	1,0	dcb
+arrange	e	e	e
+move	e	0,0	e
+arrange	egf	gbcfc	egf
+move	egf	0,2	gfe
+arrange	bef		bef
+move	bef	0,1	ebf
+arrange	fae	ffee	fae
+move	fae	1,2	fea
+arrange		dfabfa	
+arrange	dac	ge	dac
+move	dac	0,0	dac
+arrange	ce	a	ce
+move	ce	0,0	ce
+arrange	adc	b	adc
+move	adc	0,0	adc
+arrange	eb	f	eb
+move	eb	1,0	be
+arrange	bfae	ffa	bfae
+move	bfae	3,2	bfea
+arrange	deg	bf	deg
+move	deg	0,0	deg
+arrange	e		e
+move	e	0,0	e
+arrange	bfe	fe	bfe
+move	bfe	2,0	ebf
+arrange	c		c
+move	c	0,0	c
+arrange	bd	d	bd
+move	bd	0,1	db
+arrange	db	g	db
+move	db	1,0	bd
+arrange	dge	bef	dge
+move	dge	0,2	ged
+arrange	cafeb	gcbdaf	cbafe
+move	cafeb	4,4	cafeb
+arrange	dg	dbbeda	dg
+move	dg	1,1	dg
+arrange	gd	gaac	gd
+move	gd	0,0	gd
+arrange	gf	e	gf
+move	gf	1,1	gf
+arrange	ade	bffgg	ade
+move	ade	2,2	ade
+arrange	f		f
+move	f	0,0	f
+arrange			
+arrange	d	aadf	d
+move	d	0,0	d
+arrange	d	fgff	d
+move	d	0,0	d
+arrange	dgebc	f	dgebc
+move	dgebc	2,4	dgbce
+arrange	bfe	f	bfe
+move	bfe	2,2	bfe
+arrange	dgfc	dcbf	dgcf
+move	dgfc	3,1	dcgf
+arrange	fdg	a	fdg
+move	fdg	1,2	fgd
+arrange	gbf	d	gbf
+move	gbf	0,2	bfg
+arrange	db	agbdea	bd
+move	db	0,1	bd
+arrange	bed	aab	bed
+move	bed	1,2	bde
+arrange	c	eeaba	c
+move	c	0,0	c
+arrange	b	ff	b
+move	b	0,0	b
+arrange	afd	a	afd
+move	afd	0,2	fda
+arrange	dacg	dfcce	dacg
+move	dacg	0,2	acdg
+arrange	dcbf	bbagg	dcbf
+move	dcbf	1,2	dbcf
+arrange			
+arrange	dcfeb		dcfeb
+move	dcfeb	4,0	bdcfe
+arrange	df		df
+move	df	0,1	fd
+arrange	bdfae	ae	bdfae
+move	bdfae	4,1	bedfa
+arrange		edceea	
+arrange	bafd	gdbfbe	dbaf
+move	bafd	0,2	afbd
+arrange	fgeba	a	fgeba
+move	fgeba	0,2	gefba
+arrange	b	edgg	b
+move	b	0,0	b
+arrange	bdf	eaddg	bdf
+move	bdf	0,1	dbf
+arrange		adddgg	
+arrange	dceg	d	dceg
+move	dceg	2,3	dcge
+arrange	dbcfe	f	dbcfe
+move	dbcfe	2,0	cdbfe
+arrange	dacg	aeca	dacg
+move	dacg	1,0	adcg
+arrange	fe	gacgd	fe
+move	fe	1,0	ef
+arrange	a	bad	a
+move	a	0,0	a
+arrange		fgf	
+arrange	fa	c	fa
+move	fa	1,0	af
+arrange	g	efe	g
+move	g	0,0	g
+arrange	af		af
+move	af	1,1	af
+arrange	dab	gf	dab
+move	dab	2,2	dab
+arrange	ab	agfbdd	ab
+move	ab	0,1	ba
+arrange	gf	debegd	gf
+move	gf	1,1	gf
+arrange	c	eeaff	c
+move	c	0,0	c
+arrange	da	bd	da
+move	da	1,1	da
+arrange		efeaef	
+arrange	eagf	cfdfbd	eagf
+move	eagf	3,3	eagf
+arrange	f	bcb	f
+move	f	0,0	f
+arrange	bgad	ec	bgad
+move	bgad	1,3	badg
+arrange	c		c
+move	c	0,0	c
+arrange	gd	feggb	gd
+move	gd	0,0	gd
+arrange	efd	dfd	edf
+move	efd	2,1	edf
+arrange	aedf	bdbgfg	aedf
+move	aedf	0,2	edaf
+arrange	gbf		gbf
+move	gbf	1,1	gbf
+arrange	gfac	a	gfac
+move	gfac	2,2	gfac
+arrange	bce	bgg	bce
+move	bce	1,2	bec
+arrange	cfbe	ecd	ecfb
+move	cfbe	3,1	cefb
+arrange	fgecb	bfac	bfgec
+move	fgecb	2,3	fgceb
+arrange	ga	gebbf	ga
+move	ga	0,1	ag
+arrange	dcbf	agg	dcbf
+move	dcbf	0,2	cbdf
+arrange	ade	fac	ade
+move	ade	2,0	ead
+arrange	cbegd	agbbf	cgdbe
+move	cbegd	1,3	cegbd
+arrange	abc	fdea	abc
+move	abc	0,0	abc
+arrange	gcb	cbda	gcb
+move	gcb	0,2	cbg
+arrange		bdca	
+arrange	gd	gdc	gd
+move	gd	1,1	gd
+arrange	ecdab		ecdab
+move	ecdab	2,1	edcab
+arrange		bbggb	
+arrange	edfa	ed	edfa
+move	edfa	1,3	efad
+arrange	abd	acgeb	abd
+move	abd	1,0	bad
+arrange	gbc	eaagfc	gbc
+move	gbc	0,0	gbc
+arrange	cdf	daf	cdf
+move	cdf	2,2	cdf
+arrange	cbfa	dege	cbfa
+move	cbfa	3,0	acbf
+arrange	bcdfga		bcdfga
+move	bcdfga	3,3	bcdfga
+arrange	cegf	beada	cegf
+move	cegf	0,0	cegf
+arrange	ag	fea	ag
+move	ag	0,0	ag
+arrange	bfcg	dee	bfcg
+move	bfcg	3,0	gbfc
+arrange		gegcce	
+arrange	d	edb	d
+move	d	0,0	d
+arrange	e	cb	e
+move	e	0,0	e
+arrange	gaecf	dfgae	fgaec
+move	gaecf	4,2	gafec
+arrange	dfag	cfa	dfag
+move	dfag	2,0	adfg
+arrange	da	d	da
+move	da	0,0	da
+arrange	cad	ccaa	cad
+move	cad	1,1	cad
+arrange	dea	ggba	dea
+move	dea	1,0	eda
+arrange	ace	fbfde	ace
+move	ace	0,2	cea
+arrange	adbf	ead	adbf
+move	adbf	1,1	adbf
+arrange	gfdc	b	gfdc
+move	gfdc	0,1	fgdc
+arrange	ag	fcfge	ag
+move	ag	0,1	ga
+arrange		aaf	
+arrange	fdceg	g	fdceg
+move	fdceg	0,1	dfceg
+arrange	e	e	e
+move	e	0,0	e
+arrange	fea	egcf	eaf
+move	fea	2,0	afe
+arrange	bd	b	bd
+move	bd	0,1	db
+arrange	adef	gbg	adef
+move	adef	0,1	daef
+arrange	ca	acdceb	ac
+move	ca	0,1	ac
+arrange	cgf	dcaabb	cgf
+move	cgf	0,1	gcf
+arrange	cdba	a	cdba
+move	cdba	2,3	cdab
+arrange	c	gbd	c
+move	c	0,0	c
+arrange	gecdb	efgcd	egcdb
+move	gecdb	1,0	egcdb
+arrange	db		db
+move	db	1,0	bd
+arrange	ed		ed
+move	ed	0,0	ed
+arrange	afcd	bgbgdc	afdc
+move	afcd	3,3	afcd
+arrange	c	ged	c
+move	c	0,0	c
+arrange	bge	d	bge
+move	bge	2,0	ebg
+arrange	abdg	cddd	abdg
+move	abdg	0,2	bdag
+arrange			
+arrange		eebf	
+arrange	fde		fde
+move	fde	0,1	dfe
+arrange	adefg	ff	adefg
+move	adefg	2,0	eadfg
+arrange	dcabg	ffcafa	dcabg
+move	dcabg	3,3	dcabg
+arrange	eg	bfc	eg
+move	eg	0,0	eg
+arrange	b	ac	b
+move	b	0,0	b
+arrange	defc	bag	defc
+move	defc	0,1	edfc
+arrange	abce	bacbba	bace
+move	abce	0,2	bcae
+arrange		bc	
+arrange	ce	gf	ce
+move	ce	1,1	ce
+arrange	cfgde	gf	cgdef
+move	cfgde	1,0	fcgde
+arrange			
+arrange	ce	efcg	ec
+move	ce	1,1	ce
+arrange	ad	gedf	ad
+move	ad	1,1	ad
+arrange	egacd	abdbbb	egacd
+move	egacd	2,0	aegcd
+arrange	fdba		fdba
+move	fdba	0,1	dfba
+arrange	fc	gbc	fc
+move	fc	0,0	fc
+arrange	gea	fc	gea
+move	gea	0,2	eag
+arrange	dc	ag	dc
+move	dc	0,0	dc
+arrange	ace	dbccda	cea
+move	ace	1,0	cae
+arrange		agb	
+arrange	fadce	fagb	fadce
+move	fadce	4,2	faedc
+arrange	f	b	f
+move	f	0,0	f
+arrange	d	bae	d
+move	d	0,0	d
+arrange	gbc	be	gbc
+move	gbc	0,2	bcg
+arrange	ae	edeae	ea
+move	ae	0,1	ea
+arrange	fabd	e	fabd
+move	fabd	2,0	bfad
+arrange	edba	fgdgg	edba
+move	edba	1,1	edba
+arrange	a	afa	a
+move	a	0,0	a
+arrange	cged	c	cged
+move	cged	3,3	cged
+arrange	a	cbg	a
+move	a	0,0	a
+arrange	bfc		bfc
+move	bfc	2,0	cbf
+arrange			
+arrange	bfe	ddff	bfe
+move	bfe	2,0	ebf
+arrange	befga	aafbda	afgbe
+move	befga	1,0	ebfga
+arrange		bbec	
+arrange	fgbac	ca	fgbca
+move	fgbac	2,4	fgacb
+arrange	dbfge	g	dbfge
+move	dbfge	4,4	dbfge
+arrange	cfdeb		cfdeb
+move	cfdeb	1,3	cdefb
+arrange	fd		fd
+move	fd	0,0	fd
+arrange	c	effeb	c
+move	c	0,0	c
+arrange	dca		dca
+move	dca	1,0	cda
+arrange	g	ga	g
+move	g	0,0	g
+arrange	acb	abcfdb	abc
+move	acb	2,1	abc
+arrange	ca	agaeea	ca
+move	ca	0,1	ac
+arrange	gaec	bfcde	gace
+move	gaec	0,1	agec
+arrange	cae	gageg	cae
+move	cae	2,1	cea
+arrange	cebgf	afg	cebfg
+move	cebgf	3,0	gcebf
+arrange	ae	ea	ea
+move	ae	1,0	ea
+arrange	cda		cda
+move	cda	2,0	acd
+arrange		ced	
+arrange	bfedc	dddc	bfedc
+move	bfedc	0,2	febdc
+arrange	c	df	c
+move	c	0,0	c
+arrange	gfba	cfff	gfba
+move	gfba	0,3	fbag
+arrange	f	bcgddg	f
+move	f	0,0	f
+arrange	gfcb		gfcb
+move	gfcb	2,2	gfcb
+arrange	geb	ddaa	geb
+move	geb	0,0	geb
+arrange	deg	cc	deg
+move	deg	1,0	edg
+arrange	ac		ac
+move	ac	0,0	ac
+arrange	bc		bc
+move	bc	0,1	cb
+arrange	a		a
+move	a	0,0	a
+arrange	gdb	fdd	gdb
+move	gdb	1,0	dgb
+arrange	dg	cebdd	dg
+move	dg	0,1	gd
+arrange	fcbg	c	fcbg
+move	fcbg	0,0	fcbg
+arrange	cg	fg	cg
+move	cg	0,1	gc
+arrange		fdfd	
+arrange	dcbg	cec	dcbg
+move	dcbg	0,2	cbdg
+arrange	dbga		dbga
+move	dbga	2,0	gdba
+arrange	dgc	ee	dgc
+move	dgc	0,0	dgc
+arrange	fae	cbdca	fae
+move	fae	2,1	fea
+arrange	d	cecea	d
+move	d	0,0	d
+arrange	cdgf	d	cdgf
+move	cdgf	3,3	cdgf
+arrange	ae	b	ae
+move	ae	1,0	ea
+arrange	bdg	d	bdg
+move	bdg	2,1	bgd
+arrange		gda	
+arrange	cadg		cadg
+move	cadg	1,0	acdg
+arrange	abg	fa	abg
+move	abg	1,1	abg
+arrange	abc		abc
+move	abc	1,1	abc
+arrange	e	efd	e
+move	e	0,0	e
+arrange	gdbe		gdbe
+move	gdbe	2,1	gbde
+arrange	bcf	dfddcb	fcb
+move	bcf	0,2	cfb
+arrange	fe	fegag	fe
+move	fe	0,0	fe
+arrange		fdacg	
+arrange	f	agcdfd	f
+move	f	0,0	f
+arrange	bfe		bfe
+move	bfe	1,2	bef
+arrange	c	bc	c
+move	c	0,0	c
+arrange		bace	
+arrange	db	cacgdd	db
+move	db	1,0	bd
+arrange	cb	f	cb
+move	cb	1,1	cb
+arrange	f	de	f
+move	f	0,0	f
+arrange	g	ege	g
+move	g	0,0	g
+arrange	cd	fdfaf	cd
+move	cd	0,1	dc
+arrange	da	gaaa	da
+move	da	0,0	da
+arrange	fcgdea	dbgfe	dgfcea
+move	fcgdea	0,3	cgdfea
+arrange	gcbe	gfgf	gcbe
+move	gcbe	1,2	gbce
+arrange	gdac	dcb	gdac
+move	gdac	3,0	cgda
+arrange		daa	
+arrange	bgd	gfbcf	gdb
+move	bgd	0,0	bgd
+arrange	eb	cae	eb
+move	eb	1,1	eb
+arrange	bg	fa	bg
+move	bg	1,1	bg
+arrange	fb	fceaf	fb
+move	fb	0,0	fb
+arrange	cdg	eaabcg	cdg
+move	cdg	1,2	cgd
+arrange	bdacf	ab	acfbd
+move	bdacf	0,0	bdacf
+arrange	b	bgagac	b
+move	b	0,0	b
+arrange	ge	cefa	ge
+move	ge	1,1	ge
+arrange	cbda	ffdead	cbda
+move	cbda	0,2	bdca
+arrange	f	dfg	f
+move	f	0,0	f
+arrange	fdbec	fgd	fdbec
+move	fdbec	4,4	fdbec
+arrange	f		f
+move	f	0,0	f
+arrange	aefg	cd	aefg
+move	aefg	3,1	agef
+arrange	cd	fdfcff	dc
+move	cd	1,1	cd
+arrange		adaagd	
+arrange	bgcef	g	bgcef
+move	bgcef	3,2	bgecf
+arrange		b	
+arrange	dafg	abfgba	dafg
+move	dafg	2,1	dfag
+arrange	e	bba	e
+move	e	0,0	e
+arrange	cdfa	gg	cdfa
+move	cdfa	0,2	dfca
+arrange		ecedd	
+arrange	c	a	c
+move	c	0,0	c
+arrange	eca	fgebbc	eca
+move	eca	1,2	eac
+arrange	f	agca	f
+move	f	0,0	f
+arrange	gd	agfag	gd
+move	gd	1,1	gd
+arrange		e	
+arrange	fcg	dbbfef	fcg
+move	fcg	0,0	fcg
+arrange	cegaf	c	cegaf
+move	cegaf	2,2	cegaf
+arrange	g	cdca	g
+move	g	0,0	g
+arrange	bc	bbbe	bc
+move	bc	1,1	bc
+arrange	eabg	ba	ebga
+move	eabg	2,2	eabg
+arrange	gca	gdf	gca
+move	gca	1,2	gac
+arrange		ceffc	
+arrange	cf	cfeacg	cf
+move	cf	1,0	fc
+arrange	ab	bgdgdd	ab
+move	ab	0,1	ba
+arrange	bea	c	bea
+move	bea	1,0	eba
+arrange	cdaf	f	cdaf
+move	cdaf	3,1	cfda
+arrange	fcda	fa	fcda
+move	fcda	3,2	fcad
+arrange	gec	b	gec
+move	gec	2,0	cge
+arrange	fcab	eb	fcab
+move	fcab	2,0	afcb
+arrange	gb		gb
+move	gb	1,0	bg
+arrange	cb	dadgbf	cb
+move	cb	1,0	bc
+arrange	bgf	bbcbg	bgf
+move	bgf	1,0	gbf
+arrange	g	bbgccb	g
+move	g	0,0	g
+arrange	fagc	gaacfa	gacf
+move	fagc	1,2	fgac
+arrange	cdfbg	ecdbe	cdfbg
+move	cdfbg	1,2	cfdbg
+arrange		acdd	
+arrange		bcaf	
+arrange		ccfcc	
+arrange	gaf	ffa	gfa
+move	gaf	1,2	gfa
+arrange	edgcf		edgcf
+move	edgcf	0,2	dgecf
+arrange	fac	gedec	fac
+move	fac	0,1	afc
+arrange	ga	e	ga
+move	ga	0,0	ga
+arrange	acfdg	ddaacg	dacfg
+move	acfdg	3,1	adcfg
+arrange	gba		gba
+move	gba	2,1	gab
+arrange	gade	afd	gade
+move	gade	0,2	adge
+arrange			
+arrange	f	age	f
+move	f	0,0	f
+arrange	d	fecfcg	d
+move	d	0,0	d
+arrange	fd	dabagb	fd
+move	fd	1,0	df
+arrange	egb	ed	egb
+move	egb	0,2	gbe
+arrange		aeafeb	
+arrange	fbcg	b	fbcg
+move	fbcg	2,3	fbgc
+arrange		agdcda	
+arrange	ac		ac
+move	ac	0,0	ac
+arrange	eb	cdacd	eb
+move	eb	0,1	be
+arrange		gdb	
+arrange	ca		ca
+move	ca	1,1	ca
+arrange	fdc	fggg	fdc
+move	fdc	2,2	fdc
+arrange	a	fcad	a
+move	a	0,0	a
+arrange	gd		gd
+move	gd	0,0	gd
+arrange	dbfc	dfeab	dfcb
+move	dbfc	2,3	dbcf
+arrange	e		e
+move	e	0,0	e
+arrange	a	fd	a
+move	a	0,0	a
+arrange	ga	cfeggf	ga
+move	ga	1,1	ga
+arrange	ceba	dcbb	ceba
+move	ceba	3,2	ceab
+arrange		adfcf	
+arrange	dbc	a	dbc
+move	dbc	2,0	cdb
+arrange	efc	facd	efc
+move	efc	0,1	fec
+arrange	fcae		fcae
+move	fcae	2,3	fcea
+arrange		fbaf	
+arrange	cbgd		cbgd
+move	cbgd	1,2	cgbd
+arrange	gac	fgf	gac
+move	gac	0,0	gac
+arrange		eafdgf	
+arrange	edfc	gabg	edfc
+move	edfc	1,1	edfc
+arrange	fdca	fddca	fdca
+move	fdca	0,0	fdca
+arrange	face	ae	face
+move	face	1,2	fcae
+arrange	fcde	ebaade	fced
+move	fcde	0,0	fcde
+arrange		bgcf	
+arrange	feb	eebacd	feb
+move	feb	1,0	efb
+arrange	fdg	dfd	dgf
+move	fdg	2,2	fdg
+arrange	ab	b	ab
+move	ab	1,1	ab
+arrange	ag	aafafg	ag
+move	ag	0,0	ag
+arrange	cd	fdbebg	cd
+move	cd	0,1	dc
+arrange	dcf	dbafg	dcf
+move	dcf	2,1	dfc
+arrange	cbe	dg	cbe
+move	cbe	0,0	cbe
+arrange	fdbc	d	fdbc
+move	fdbc	1,0	dfbc
+arrange	cae	eff	cae
+move	cae	2,1	cea
+arrange	cdea	gcgb	cdea
+move	cdea	1,3	cead
+arrange	afg	ecbgag	gaf
+move	afg	0,0	afg
+arrange	d	gae	d
+move	d	0,0	d
+arrange	b	fbbea	b
+move	b	0,0	b
+arrange	feag	bbg	feag
+move	feag	2,3	fega
+arrange	ed	ec	ed
+move	ed	1,0	de
+arrange		c	
+arrange	fbaed		fbaed
+move	fbaed	2,1	fabed
+arrange	dc	dgcdbb	dc
+move	dc	0,0	dc
+arrange	dc		dc
+move	dc	0,1	cd
+arrange	dgeab	cbg	dbgea
+move	dgeab	0,0	dgeab
+arrange	efd		efd
+move	efd	2,1	edf
+arrange	fg		fg
+move	fg	0,1	gf
+arrange		e	
+arrange	gdac	badc	gadc
+move	gdac	0,2	dagc
+arrange	dbge	daaea	dbge
+move	dbge	2,3	dbeg
+arrange	a	fee	a
+move	a	0,0	a
+arrange		eb	
+arrange	ca	dg	ca
+move	ca	0,0	ca
+arrange	fag	ba	fag
+move	fag	0,2	agf
+arrange	faegd	bgcb	faegd
+move	faegd	0,2	aefgd
+arrange	bgda	bab	bgda
+move	bgda	0,1	gbda
+arrange	cfdga	ecede	cfdga
+move	cfdga	1,1	cfdga
+arrange	gd		gd
+move	gd	0,1	dg
+arrange		cedbd	
+arrange		bb	
+arrange	fdage	faa	fdage
+move	fdage	0,2	dafge
+arrange	g	gafc	g
+move	g	0,0	g
+arrange	fbdga	c	fbdga
+move	fbdga	4,1	fabdg
+arrange	fgbd	e	fgbd
+move	fgbd	0,1	gfbd
+arrange	f	ee	f
+move	f	0,0	f
+arrange	f	eda	f
+move	f	0,0	f
+arrange		bdfa	
+arrange	ea	ggc	ea
+move	ea	1,0	ae
+arrange	fg	ddgdcg	fg
+move	fg	0,0	fg
+arrange	fb		fb
+move	fb	0,0	fb
+arrange	be	gbdcdf	be
+move	be	1,0	eb
+arrange		c	
+arrange	fga		fga
+move	fga	2,1	fag
+arrange		gggaeg	
+arrange	cdeab	edddac	edabc
+move	cdeab	0,3	deacb
+arrange	fdb	cfaeb	fdb
+move	fdb	2,1	fbd
+arrange	bf	bce	bf
+move	bf	0,1	fb
+arrange	ge		ge
+move	ge	1,1	ge
+arrange	df	cgaeb	df
+move	df	0,1	fd
+arrange	cd	a	cd
+move	cd	0,1	dc
+arrange	gf	ae	gf
+move	gf	1,0	fg
+arrange	eb	ab	eb
+move	eb	1,1	eb
+arrange	ea	edgdg	ea
+move	ea	1,0	ae
+arrange	bfgc	ebge	bfgc
+move	bfgc	0,3	fgcb
+arrange		fgaebf	
+arrange	fbea	dgd	fbea
+move	fbea	0,2	befa
+arrange	gdcf	g	gdcf
+move	gdcf	1,1	gdcf
+arrange	dcef	bc	dcef
+move	dcef	1,3	defc
+arrange		cc	
+arrange	a		a
+move	a	0,0	a
+arrange	a	cedca	a
+move	a	0,0	a
+arrange	aeg	gbfgba	gae
+move	aeg	1,2	age
+arrange	c	ge	c
+move	c	0,0	c
+arrange	c		c
+move	c	0,0	c
+arrange			
+arrange		bgfae	
+arrange	b	fccd	b
+move	b	0,0	b
+arrange	bdc	agfbbg	bdc
+move	bdc	1,2	bcd
+arrange		caeaa	
+arrange	g	ffe	g
+move	g	0,0	g
+arrange	gb	b	gb
+move	gb	0,1	bg
+arrange		cbea	
+arrange	fcde		fcde
+move	fcde	0,2	cdfe
+arrange	gacb	gbcafd	gbca
+move	gacb	3,1	gbac
+arrange	daeg	b	daeg
+move	daeg	2,3	dage
+arrange		edgb	
+arrange	dgae	adegfe	adeg
+move	dgae	2,3	dgea
+arrange		ccc	
+arrange	bgfa	dda	bgfa
+move	bgfa	2,0	fbga
+arrange	af	fg	af
+move	af	0,0	af
+arrange	e	fag	e
+move	e	0,0	e
+avatar	0	-	-	e06c75	47
+avatar	0	-		e06c75	47
+avatar	0	-	20	e06c75	20
+avatar	0	-	67.75.65.73.74	e06c75	47
+avatar	0	-	20.41.62.20	e06c75	20
+avatar	0	-	52.41.48.49.4d	e06c75	52
+avatar	0	-	995.9b0.9bf.9ae	e06c75	995
+avatar	0	-	df	e06c75	53.53
+avatar	0	-	131	e06c75	49
+avatar	0	-	130.70.65.6b	e06c75	130
+avatar	0	-	d83d.de00.78	e06c75	d83d.de00
+avatar	0	-	feff.7a.65.64	e06c75	feff
+avatar	0	-	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e06c75	58
+avatar	0	-	e9.61	e06c75	c9
+avatar	0		-	e06c75	47
+avatar	0			e06c75	47
+avatar	0		20	e06c75	20
+avatar	0		67.75.65.73.74	e06c75	47
+avatar	0		20.41.62.20	e06c75	20
+avatar	0		52.41.48.49.4d	e06c75	52
+avatar	0		995.9b0.9bf.9ae	e06c75	995
+avatar	0		df	e06c75	53.53
+avatar	0		131	e06c75	49
+avatar	0		130.70.65.6b	e06c75	130
+avatar	0		d83d.de00.78	e06c75	d83d.de00
+avatar	0		feff.7a.65.64	e06c75	feff
+avatar	0		78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e06c75	58
+avatar	0		e9.61	e06c75	c9
+avatar	0	20	-	e06c75	47
+avatar	0	20		e06c75	47
+avatar	0	20	20	e06c75	20
+avatar	0	20	67.75.65.73.74	e06c75	47
+avatar	0	20	20.41.62.20	e06c75	20
+avatar	0	20	52.41.48.49.4d	e06c75	52
+avatar	0	20	995.9b0.9bf.9ae	e06c75	995
+avatar	0	20	df	e06c75	53.53
+avatar	0	20	131	e06c75	49
+avatar	0	20	130.70.65.6b	e06c75	130
+avatar	0	20	d83d.de00.78	e06c75	d83d.de00
+avatar	0	20	feff.7a.65.64	e06c75	feff
+avatar	0	20	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e06c75	58
+avatar	0	20	e9.61	e06c75	c9
+avatar	0	67.75.65.73.74	-	e06c75	47
+avatar	0	67.75.65.73.74		e06c75	47
+avatar	0	67.75.65.73.74	20	e06c75	20
+avatar	0	67.75.65.73.74	67.75.65.73.74	e06c75	47
+avatar	0	67.75.65.73.74	20.41.62.20	e06c75	20
+avatar	0	67.75.65.73.74	52.41.48.49.4d	e06c75	52
+avatar	0	67.75.65.73.74	995.9b0.9bf.9ae	e06c75	995
+avatar	0	67.75.65.73.74	df	e06c75	53.53
+avatar	0	67.75.65.73.74	131	e06c75	49
+avatar	0	67.75.65.73.74	130.70.65.6b	e06c75	130
+avatar	0	67.75.65.73.74	d83d.de00.78	e06c75	d83d.de00
+avatar	0	67.75.65.73.74	feff.7a.65.64	e06c75	feff
+avatar	0	67.75.65.73.74	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e06c75	58
+avatar	0	67.75.65.73.74	e9.61	e06c75	c9
+avatar	0	20.41.62.20	-	e06c75	47
+avatar	0	20.41.62.20		e06c75	47
+avatar	0	20.41.62.20	20	e06c75	20
+avatar	0	20.41.62.20	67.75.65.73.74	e06c75	47
+avatar	0	20.41.62.20	20.41.62.20	e06c75	20
+avatar	0	20.41.62.20	52.41.48.49.4d	e06c75	52
+avatar	0	20.41.62.20	995.9b0.9bf.9ae	e06c75	995
+avatar	0	20.41.62.20	df	e06c75	53.53
+avatar	0	20.41.62.20	131	e06c75	49
+avatar	0	20.41.62.20	130.70.65.6b	e06c75	130
+avatar	0	20.41.62.20	d83d.de00.78	e06c75	d83d.de00
+avatar	0	20.41.62.20	feff.7a.65.64	e06c75	feff
+avatar	0	20.41.62.20	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e06c75	58
+avatar	0	20.41.62.20	e9.61	e06c75	c9
+avatar	0	52.41.48.49.4d	-	e06c75	47
+avatar	0	52.41.48.49.4d		e06c75	47
+avatar	0	52.41.48.49.4d	20	e06c75	20
+avatar	0	52.41.48.49.4d	67.75.65.73.74	e06c75	47
+avatar	0	52.41.48.49.4d	20.41.62.20	e06c75	20
+avatar	0	52.41.48.49.4d	52.41.48.49.4d	e06c75	52
+avatar	0	52.41.48.49.4d	995.9b0.9bf.9ae	e06c75	995
+avatar	0	52.41.48.49.4d	df	e06c75	53.53
+avatar	0	52.41.48.49.4d	131	e06c75	49
+avatar	0	52.41.48.49.4d	130.70.65.6b	e06c75	130
+avatar	0	52.41.48.49.4d	d83d.de00.78	e06c75	d83d.de00
+avatar	0	52.41.48.49.4d	feff.7a.65.64	e06c75	feff
+avatar	0	52.41.48.49.4d	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e06c75	58
+avatar	0	52.41.48.49.4d	e9.61	e06c75	c9
+avatar	0	995.9b0.9bf.9ae	-	e06c75	47
+avatar	0	995.9b0.9bf.9ae		e06c75	47
+avatar	0	995.9b0.9bf.9ae	20	e06c75	20
+avatar	0	995.9b0.9bf.9ae	67.75.65.73.74	e06c75	47
+avatar	0	995.9b0.9bf.9ae	20.41.62.20	e06c75	20
+avatar	0	995.9b0.9bf.9ae	52.41.48.49.4d	e06c75	52
+avatar	0	995.9b0.9bf.9ae	995.9b0.9bf.9ae	e06c75	995
+avatar	0	995.9b0.9bf.9ae	df	e06c75	53.53
+avatar	0	995.9b0.9bf.9ae	131	e06c75	49
+avatar	0	995.9b0.9bf.9ae	130.70.65.6b	e06c75	130
+avatar	0	995.9b0.9bf.9ae	d83d.de00.78	e06c75	d83d.de00
+avatar	0	995.9b0.9bf.9ae	feff.7a.65.64	e06c75	feff
+avatar	0	995.9b0.9bf.9ae	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e06c75	58
+avatar	0	995.9b0.9bf.9ae	e9.61	e06c75	c9
+avatar	0	df	-	e06c75	47
+avatar	0	df		e06c75	47
+avatar	0	df	20	e06c75	20
+avatar	0	df	67.75.65.73.74	e06c75	47
+avatar	0	df	20.41.62.20	e06c75	20
+avatar	0	df	52.41.48.49.4d	e06c75	52
+avatar	0	df	995.9b0.9bf.9ae	e06c75	995
+avatar	0	df	df	e06c75	53.53
+avatar	0	df	131	e06c75	49
+avatar	0	df	130.70.65.6b	e06c75	130
+avatar	0	df	d83d.de00.78	e06c75	d83d.de00
+avatar	0	df	feff.7a.65.64	e06c75	feff
+avatar	0	df	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e06c75	58
+avatar	0	df	e9.61	e06c75	c9
+avatar	0	131	-	e06c75	47
+avatar	0	131		e06c75	47
+avatar	0	131	20	e06c75	20
+avatar	0	131	67.75.65.73.74	e06c75	47
+avatar	0	131	20.41.62.20	e06c75	20
+avatar	0	131	52.41.48.49.4d	e06c75	52
+avatar	0	131	995.9b0.9bf.9ae	e06c75	995
+avatar	0	131	df	e06c75	53.53
+avatar	0	131	131	e06c75	49
+avatar	0	131	130.70.65.6b	e06c75	130
+avatar	0	131	d83d.de00.78	e06c75	d83d.de00
+avatar	0	131	feff.7a.65.64	e06c75	feff
+avatar	0	131	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e06c75	58
+avatar	0	131	e9.61	e06c75	c9
+avatar	0	130.70.65.6b	-	e06c75	47
+avatar	0	130.70.65.6b		e06c75	47
+avatar	0	130.70.65.6b	20	e06c75	20
+avatar	0	130.70.65.6b	67.75.65.73.74	e06c75	47
+avatar	0	130.70.65.6b	20.41.62.20	e06c75	20
+avatar	0	130.70.65.6b	52.41.48.49.4d	e06c75	52
+avatar	0	130.70.65.6b	995.9b0.9bf.9ae	e06c75	995
+avatar	0	130.70.65.6b	df	e06c75	53.53
+avatar	0	130.70.65.6b	131	e06c75	49
+avatar	0	130.70.65.6b	130.70.65.6b	e06c75	130
+avatar	0	130.70.65.6b	d83d.de00.78	e06c75	d83d.de00
+avatar	0	130.70.65.6b	feff.7a.65.64	e06c75	feff
+avatar	0	130.70.65.6b	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e06c75	58
+avatar	0	130.70.65.6b	e9.61	e06c75	c9
+avatar	0	d83d.de00.78	-	e06c75	47
+avatar	0	d83d.de00.78		e06c75	47
+avatar	0	d83d.de00.78	20	e06c75	20
+avatar	0	d83d.de00.78	67.75.65.73.74	e06c75	47
+avatar	0	d83d.de00.78	20.41.62.20	e06c75	20
+avatar	0	d83d.de00.78	52.41.48.49.4d	e06c75	52
+avatar	0	d83d.de00.78	995.9b0.9bf.9ae	e06c75	995
+avatar	0	d83d.de00.78	df	e06c75	53.53
+avatar	0	d83d.de00.78	131	e06c75	49
+avatar	0	d83d.de00.78	130.70.65.6b	e06c75	130
+avatar	0	d83d.de00.78	d83d.de00.78	e06c75	d83d.de00
+avatar	0	d83d.de00.78	feff.7a.65.64	e06c75	feff
+avatar	0	d83d.de00.78	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e06c75	58
+avatar	0	d83d.de00.78	e9.61	e06c75	c9
+avatar	0	feff.7a.65.64	-	e06c75	47
+avatar	0	feff.7a.65.64		e06c75	47
+avatar	0	feff.7a.65.64	20	e06c75	20
+avatar	0	feff.7a.65.64	67.75.65.73.74	e06c75	47
+avatar	0	feff.7a.65.64	20.41.62.20	e06c75	20
+avatar	0	feff.7a.65.64	52.41.48.49.4d	e06c75	52
+avatar	0	feff.7a.65.64	995.9b0.9bf.9ae	e06c75	995
+avatar	0	feff.7a.65.64	df	e06c75	53.53
+avatar	0	feff.7a.65.64	131	e06c75	49
+avatar	0	feff.7a.65.64	130.70.65.6b	e06c75	130
+avatar	0	feff.7a.65.64	d83d.de00.78	e06c75	d83d.de00
+avatar	0	feff.7a.65.64	feff.7a.65.64	e06c75	feff
+avatar	0	feff.7a.65.64	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e06c75	58
+avatar	0	feff.7a.65.64	e9.61	e06c75	c9
+avatar	0	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	-	e06c75	47
+avatar	0	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78		e06c75	47
+avatar	0	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	20	e06c75	20
+avatar	0	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	67.75.65.73.74	e06c75	47
+avatar	0	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	20.41.62.20	e06c75	20
+avatar	0	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	52.41.48.49.4d	e06c75	52
+avatar	0	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	995.9b0.9bf.9ae	e06c75	995
+avatar	0	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	df	e06c75	53.53
+avatar	0	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	131	e06c75	49
+avatar	0	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	130.70.65.6b	e06c75	130
+avatar	0	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	d83d.de00.78	e06c75	d83d.de00
+avatar	0	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	feff.7a.65.64	e06c75	feff
+avatar	0	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e06c75	58
+avatar	0	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e9.61	e06c75	c9
+avatar	0	e9.61	-	e06c75	47
+avatar	0	e9.61		e06c75	47
+avatar	0	e9.61	20	e06c75	20
+avatar	0	e9.61	67.75.65.73.74	e06c75	47
+avatar	0	e9.61	20.41.62.20	e06c75	20
+avatar	0	e9.61	52.41.48.49.4d	e06c75	52
+avatar	0	e9.61	995.9b0.9bf.9ae	e06c75	995
+avatar	0	e9.61	df	e06c75	53.53
+avatar	0	e9.61	131	e06c75	49
+avatar	0	e9.61	130.70.65.6b	e06c75	130
+avatar	0	e9.61	d83d.de00.78	e06c75	d83d.de00
+avatar	0	e9.61	feff.7a.65.64	e06c75	feff
+avatar	0	e9.61	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e06c75	58
+avatar	0	e9.61	e9.61	e06c75	c9
+avatar	1	-	-	e06c75	47
+avatar	1	-		e06c75	47
+avatar	1	-	20	e06c75	20
+avatar	1	-	67.75.65.73.74	e06c75	47
+avatar	1	-	20.41.62.20	e06c75	20
+avatar	1	-	52.41.48.49.4d	e06c75	52
+avatar	1	-	995.9b0.9bf.9ae	e06c75	995
+avatar	1	-	df	e06c75	53.53
+avatar	1	-	131	e06c75	49
+avatar	1	-	130.70.65.6b	e06c75	130
+avatar	1	-	d83d.de00.78	e06c75	d83d.de00
+avatar	1	-	feff.7a.65.64	e06c75	feff
+avatar	1	-	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e06c75	58
+avatar	1	-	e9.61	e06c75	c9
+avatar	1		-	e06c75	47
+avatar	1			e06c75	47
+avatar	1		20	e06c75	20
+avatar	1		67.75.65.73.74	e06c75	47
+avatar	1		20.41.62.20	e06c75	20
+avatar	1		52.41.48.49.4d	e06c75	52
+avatar	1		995.9b0.9bf.9ae	e06c75	995
+avatar	1		df	e06c75	53.53
+avatar	1		131	e06c75	49
+avatar	1		130.70.65.6b	e06c75	130
+avatar	1		d83d.de00.78	e06c75	d83d.de00
+avatar	1		feff.7a.65.64	e06c75	feff
+avatar	1		78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e06c75	58
+avatar	1		e9.61	e06c75	c9
+avatar	1	20	-	e06c75	47
+avatar	1	20		e06c75	47
+avatar	1	20	20	e06c75	20
+avatar	1	20	67.75.65.73.74	e06c75	47
+avatar	1	20	20.41.62.20	e06c75	20
+avatar	1	20	52.41.48.49.4d	e06c75	52
+avatar	1	20	995.9b0.9bf.9ae	e06c75	995
+avatar	1	20	df	e06c75	53.53
+avatar	1	20	131	e06c75	49
+avatar	1	20	130.70.65.6b	e06c75	130
+avatar	1	20	d83d.de00.78	e06c75	d83d.de00
+avatar	1	20	feff.7a.65.64	e06c75	feff
+avatar	1	20	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e06c75	58
+avatar	1	20	e9.61	e06c75	c9
+avatar	1	67.75.65.73.74	-	e06c75	47
+avatar	1	67.75.65.73.74		e06c75	47
+avatar	1	67.75.65.73.74	20	e06c75	20
+avatar	1	67.75.65.73.74	67.75.65.73.74	e06c75	47
+avatar	1	67.75.65.73.74	20.41.62.20	e06c75	20
+avatar	1	67.75.65.73.74	52.41.48.49.4d	e06c75	52
+avatar	1	67.75.65.73.74	995.9b0.9bf.9ae	e06c75	995
+avatar	1	67.75.65.73.74	df	e06c75	53.53
+avatar	1	67.75.65.73.74	131	e06c75	49
+avatar	1	67.75.65.73.74	130.70.65.6b	e06c75	130
+avatar	1	67.75.65.73.74	d83d.de00.78	e06c75	d83d.de00
+avatar	1	67.75.65.73.74	feff.7a.65.64	e06c75	feff
+avatar	1	67.75.65.73.74	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e06c75	58
+avatar	1	67.75.65.73.74	e9.61	e06c75	c9
+avatar	1	20.41.62.20	-	8f9bf4	47
+avatar	1	20.41.62.20		8f9bf4	47
+avatar	1	20.41.62.20	20	8f9bf4	20
+avatar	1	20.41.62.20	67.75.65.73.74	8f9bf4	47
+avatar	1	20.41.62.20	20.41.62.20	8f9bf4	20
+avatar	1	20.41.62.20	52.41.48.49.4d	8f9bf4	52
+avatar	1	20.41.62.20	995.9b0.9bf.9ae	8f9bf4	995
+avatar	1	20.41.62.20	df	8f9bf4	53.53
+avatar	1	20.41.62.20	131	8f9bf4	49
+avatar	1	20.41.62.20	130.70.65.6b	8f9bf4	130
+avatar	1	20.41.62.20	d83d.de00.78	8f9bf4	d83d.de00
+avatar	1	20.41.62.20	feff.7a.65.64	8f9bf4	feff
+avatar	1	20.41.62.20	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	8f9bf4	58
+avatar	1	20.41.62.20	e9.61	8f9bf4	c9
+avatar	1	52.41.48.49.4d	-	d4c95a	47
+avatar	1	52.41.48.49.4d		d4c95a	47
+avatar	1	52.41.48.49.4d	20	d4c95a	20
+avatar	1	52.41.48.49.4d	67.75.65.73.74	d4c95a	47
+avatar	1	52.41.48.49.4d	20.41.62.20	d4c95a	20
+avatar	1	52.41.48.49.4d	52.41.48.49.4d	d4c95a	52
+avatar	1	52.41.48.49.4d	995.9b0.9bf.9ae	d4c95a	995
+avatar	1	52.41.48.49.4d	df	d4c95a	53.53
+avatar	1	52.41.48.49.4d	131	d4c95a	49
+avatar	1	52.41.48.49.4d	130.70.65.6b	d4c95a	130
+avatar	1	52.41.48.49.4d	d83d.de00.78	d4c95a	d83d.de00
+avatar	1	52.41.48.49.4d	feff.7a.65.64	d4c95a	feff
+avatar	1	52.41.48.49.4d	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	d4c95a	58
+avatar	1	52.41.48.49.4d	e9.61	d4c95a	c9
+avatar	1	995.9b0.9bf.9ae	-	e06c75	47
+avatar	1	995.9b0.9bf.9ae		e06c75	47
+avatar	1	995.9b0.9bf.9ae	20	e06c75	20
+avatar	1	995.9b0.9bf.9ae	67.75.65.73.74	e06c75	47
+avatar	1	995.9b0.9bf.9ae	20.41.62.20	e06c75	20
+avatar	1	995.9b0.9bf.9ae	52.41.48.49.4d	e06c75	52
+avatar	1	995.9b0.9bf.9ae	995.9b0.9bf.9ae	e06c75	995
+avatar	1	995.9b0.9bf.9ae	df	e06c75	53.53
+avatar	1	995.9b0.9bf.9ae	131	e06c75	49
+avatar	1	995.9b0.9bf.9ae	130.70.65.6b	e06c75	130
+avatar	1	995.9b0.9bf.9ae	d83d.de00.78	e06c75	d83d.de00
+avatar	1	995.9b0.9bf.9ae	feff.7a.65.64	e06c75	feff
+avatar	1	995.9b0.9bf.9ae	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e06c75	58
+avatar	1	995.9b0.9bf.9ae	e9.61	e06c75	c9
+avatar	1	df	-	e17bb0	47
+avatar	1	df		e17bb0	47
+avatar	1	df	20	e17bb0	20
+avatar	1	df	67.75.65.73.74	e17bb0	47
+avatar	1	df	20.41.62.20	e17bb0	20
+avatar	1	df	52.41.48.49.4d	e17bb0	52
+avatar	1	df	995.9b0.9bf.9ae	e17bb0	995
+avatar	1	df	df	e17bb0	53.53
+avatar	1	df	131	e17bb0	49
+avatar	1	df	130.70.65.6b	e17bb0	130
+avatar	1	df	d83d.de00.78	e17bb0	d83d.de00
+avatar	1	df	feff.7a.65.64	e17bb0	feff
+avatar	1	df	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e17bb0	58
+avatar	1	df	e9.61	e17bb0	c9
+avatar	1	131	-	8f9bf4	47
+avatar	1	131		8f9bf4	47
+avatar	1	131	20	8f9bf4	20
+avatar	1	131	67.75.65.73.74	8f9bf4	47
+avatar	1	131	20.41.62.20	8f9bf4	20
+avatar	1	131	52.41.48.49.4d	8f9bf4	52
+avatar	1	131	995.9b0.9bf.9ae	8f9bf4	995
+avatar	1	131	df	8f9bf4	53.53
+avatar	1	131	131	8f9bf4	49
+avatar	1	131	130.70.65.6b	8f9bf4	130
+avatar	1	131	d83d.de00.78	8f9bf4	d83d.de00
+avatar	1	131	feff.7a.65.64	8f9bf4	feff
+avatar	1	131	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	8f9bf4	58
+avatar	1	131	e9.61	8f9bf4	c9
+avatar	1	130.70.65.6b	-	e0a458	47
+avatar	1	130.70.65.6b		e0a458	47
+avatar	1	130.70.65.6b	20	e0a458	20
+avatar	1	130.70.65.6b	67.75.65.73.74	e0a458	47
+avatar	1	130.70.65.6b	20.41.62.20	e0a458	20
+avatar	1	130.70.65.6b	52.41.48.49.4d	e0a458	52
+avatar	1	130.70.65.6b	995.9b0.9bf.9ae	e0a458	995
+avatar	1	130.70.65.6b	df	e0a458	53.53
+avatar	1	130.70.65.6b	131	e0a458	49
+avatar	1	130.70.65.6b	130.70.65.6b	e0a458	130
+avatar	1	130.70.65.6b	d83d.de00.78	e0a458	d83d.de00
+avatar	1	130.70.65.6b	feff.7a.65.64	e0a458	feff
+avatar	1	130.70.65.6b	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e0a458	58
+avatar	1	130.70.65.6b	e9.61	e0a458	c9
+avatar	1	d83d.de00.78	-	d4c95a	47
+avatar	1	d83d.de00.78		d4c95a	47
+avatar	1	d83d.de00.78	20	d4c95a	20
+avatar	1	d83d.de00.78	67.75.65.73.74	d4c95a	47
+avatar	1	d83d.de00.78	20.41.62.20	d4c95a	20
+avatar	1	d83d.de00.78	52.41.48.49.4d	d4c95a	52
+avatar	1	d83d.de00.78	995.9b0.9bf.9ae	d4c95a	995
+avatar	1	d83d.de00.78	df	d4c95a	53.53
+avatar	1	d83d.de00.78	131	d4c95a	49
+avatar	1	d83d.de00.78	130.70.65.6b	d4c95a	130
+avatar	1	d83d.de00.78	d83d.de00.78	d4c95a	d83d.de00
+avatar	1	d83d.de00.78	feff.7a.65.64	d4c95a	feff
+avatar	1	d83d.de00.78	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	d4c95a	58
+avatar	1	d83d.de00.78	e9.61	d4c95a	c9
+avatar	1	feff.7a.65.64	-	5fc9a2	47
+avatar	1	feff.7a.65.64		5fc9a2	47
+avatar	1	feff.7a.65.64	20	5fc9a2	20
+avatar	1	feff.7a.65.64	67.75.65.73.74	5fc9a2	47
+avatar	1	feff.7a.65.64	20.41.62.20	5fc9a2	20
+avatar	1	feff.7a.65.64	52.41.48.49.4d	5fc9a2	52
+avatar	1	feff.7a.65.64	995.9b0.9bf.9ae	5fc9a2	995
+avatar	1	feff.7a.65.64	df	5fc9a2	53.53
+avatar	1	feff.7a.65.64	131	5fc9a2	49
+avatar	1	feff.7a.65.64	130.70.65.6b	5fc9a2	130
+avatar	1	feff.7a.65.64	d83d.de00.78	5fc9a2	d83d.de00
+avatar	1	feff.7a.65.64	feff.7a.65.64	5fc9a2	feff
+avatar	1	feff.7a.65.64	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	5fc9a2	58
+avatar	1	feff.7a.65.64	e9.61	5fc9a2	c9
+avatar	1	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	-	59a5d8	47
+avatar	1	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78		59a5d8	47
+avatar	1	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	20	59a5d8	20
+avatar	1	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	67.75.65.73.74	59a5d8	47
+avatar	1	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	20.41.62.20	59a5d8	20
+avatar	1	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	52.41.48.49.4d	59a5d8	52
+avatar	1	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	995.9b0.9bf.9ae	59a5d8	995
+avatar	1	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	df	59a5d8	53.53
+avatar	1	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	131	59a5d8	49
+avatar	1	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	130.70.65.6b	59a5d8	130
+avatar	1	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	d83d.de00.78	59a5d8	d83d.de00
+avatar	1	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	feff.7a.65.64	59a5d8	feff
+avatar	1	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	59a5d8	58
+avatar	1	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e9.61	59a5d8	c9
+avatar	1	e9.61	-	e06c75	47
+avatar	1	e9.61		e06c75	47
+avatar	1	e9.61	20	e06c75	20
+avatar	1	e9.61	67.75.65.73.74	e06c75	47
+avatar	1	e9.61	20.41.62.20	e06c75	20
+avatar	1	e9.61	52.41.48.49.4d	e06c75	52
+avatar	1	e9.61	995.9b0.9bf.9ae	e06c75	995
+avatar	1	e9.61	df	e06c75	53.53
+avatar	1	e9.61	131	e06c75	49
+avatar	1	e9.61	130.70.65.6b	e06c75	130
+avatar	1	e9.61	d83d.de00.78	e06c75	d83d.de00
+avatar	1	e9.61	feff.7a.65.64	e06c75	feff
+avatar	1	e9.61	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e06c75	58
+avatar	1	e9.61	e9.61	e06c75	c9
+avatar	0	-	-	e06c75	47
+avatar	0	-		e06c75	47
+avatar	0	-	20	e06c75	20
+avatar	0	-	67.75.65.73.74	e06c75	47
+avatar	0	-	20.41.62.20	e06c75	20
+avatar	0	-	52.41.48.49.4d	e06c75	52
+avatar	0	-	995.9b0.9bf.9ae	e06c75	995
+avatar	0	-	df	e06c75	53.53
+avatar	0	-	131	e06c75	49
+avatar	0	-	130.70.65.6b	e06c75	130
+avatar	0	-	d83d.de00.78	e06c75	d83d.de00
+avatar	0	-	feff.7a.65.64	e06c75	feff
+avatar	0	-	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e06c75	58
+avatar	0	-	e9.61	e06c75	c9
+avatar	0		-	e06c75	47
+avatar	0			e06c75	47
+avatar	0		20	e06c75	20
+avatar	0		67.75.65.73.74	e06c75	47
+avatar	0		20.41.62.20	e06c75	20
+avatar	0		52.41.48.49.4d	e06c75	52
+avatar	0		995.9b0.9bf.9ae	e06c75	995
+avatar	0		df	e06c75	53.53
+avatar	0		131	e06c75	49
+avatar	0		130.70.65.6b	e06c75	130
+avatar	0		d83d.de00.78	e06c75	d83d.de00
+avatar	0		feff.7a.65.64	e06c75	feff
+avatar	0		78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e06c75	58
+avatar	0		e9.61	e06c75	c9
+avatar	0	20	-	e06c75	47
+avatar	0	20		e06c75	47
+avatar	0	20	20	e06c75	20
+avatar	0	20	67.75.65.73.74	e06c75	47
+avatar	0	20	20.41.62.20	e06c75	20
+avatar	0	20	52.41.48.49.4d	e06c75	52
+avatar	0	20	995.9b0.9bf.9ae	e06c75	995
+avatar	0	20	df	e06c75	53.53
+avatar	0	20	131	e06c75	49
+avatar	0	20	130.70.65.6b	e06c75	130
+avatar	0	20	d83d.de00.78	e06c75	d83d.de00
+avatar	0	20	feff.7a.65.64	e06c75	feff
+avatar	0	20	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e06c75	58
+avatar	0	20	e9.61	e06c75	c9
+avatar	0	67.75.65.73.74	-	e06c75	47
+avatar	0	67.75.65.73.74		e06c75	47
+avatar	0	67.75.65.73.74	20	e06c75	20
+avatar	0	67.75.65.73.74	67.75.65.73.74	e06c75	47
+avatar	0	67.75.65.73.74	20.41.62.20	e06c75	20
+avatar	0	67.75.65.73.74	52.41.48.49.4d	e06c75	52
+avatar	0	67.75.65.73.74	995.9b0.9bf.9ae	e06c75	995
+avatar	0	67.75.65.73.74	df	e06c75	53.53
+avatar	0	67.75.65.73.74	131	e06c75	49
+avatar	0	67.75.65.73.74	130.70.65.6b	e06c75	130
+avatar	0	67.75.65.73.74	d83d.de00.78	e06c75	d83d.de00
+avatar	0	67.75.65.73.74	feff.7a.65.64	e06c75	feff
+avatar	0	67.75.65.73.74	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e06c75	58
+avatar	0	67.75.65.73.74	e9.61	e06c75	c9
+avatar	0	20.41.62.20	-	e06c75	47
+avatar	0	20.41.62.20		e06c75	47
+avatar	0	20.41.62.20	20	e06c75	20
+avatar	0	20.41.62.20	67.75.65.73.74	e06c75	47
+avatar	0	20.41.62.20	20.41.62.20	e06c75	20
+avatar	0	20.41.62.20	52.41.48.49.4d	e06c75	52
+avatar	0	20.41.62.20	995.9b0.9bf.9ae	e06c75	995
+avatar	0	20.41.62.20	df	e06c75	53.53
+avatar	0	20.41.62.20	131	e06c75	49
+avatar	0	20.41.62.20	130.70.65.6b	e06c75	130
+avatar	0	20.41.62.20	d83d.de00.78	e06c75	d83d.de00
+avatar	0	20.41.62.20	feff.7a.65.64	e06c75	feff
+avatar	0	20.41.62.20	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e06c75	58
+avatar	0	20.41.62.20	e9.61	e06c75	c9
+avatar	0	52.41.48.49.4d	-	e06c75	47
+avatar	0	52.41.48.49.4d		e06c75	47
+avatar	0	52.41.48.49.4d	20	e06c75	20
+avatar	0	52.41.48.49.4d	67.75.65.73.74	e06c75	47
+avatar	0	52.41.48.49.4d	20.41.62.20	e06c75	20
+avatar	0	52.41.48.49.4d	52.41.48.49.4d	e06c75	52
+avatar	0	52.41.48.49.4d	995.9b0.9bf.9ae	e06c75	995
+avatar	0	52.41.48.49.4d	df	e06c75	53.53
+avatar	0	52.41.48.49.4d	131	e06c75	49
+avatar	0	52.41.48.49.4d	130.70.65.6b	e06c75	130
+avatar	0	52.41.48.49.4d	d83d.de00.78	e06c75	d83d.de00
+avatar	0	52.41.48.49.4d	feff.7a.65.64	e06c75	feff
+avatar	0	52.41.48.49.4d	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e06c75	58
+avatar	0	52.41.48.49.4d	e9.61	e06c75	c9
+avatar	0	995.9b0.9bf.9ae	-	e06c75	47
+avatar	0	995.9b0.9bf.9ae		e06c75	47
+avatar	0	995.9b0.9bf.9ae	20	e06c75	20
+avatar	0	995.9b0.9bf.9ae	67.75.65.73.74	e06c75	47
+avatar	0	995.9b0.9bf.9ae	20.41.62.20	e06c75	20
+avatar	0	995.9b0.9bf.9ae	52.41.48.49.4d	e06c75	52
+avatar	0	995.9b0.9bf.9ae	995.9b0.9bf.9ae	e06c75	995
+avatar	0	995.9b0.9bf.9ae	df	e06c75	53.53
+avatar	0	995.9b0.9bf.9ae	131	e06c75	49
+avatar	0	995.9b0.9bf.9ae	130.70.65.6b	e06c75	130
+avatar	0	995.9b0.9bf.9ae	d83d.de00.78	e06c75	d83d.de00
+avatar	0	995.9b0.9bf.9ae	feff.7a.65.64	e06c75	feff
+avatar	0	995.9b0.9bf.9ae	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e06c75	58
+avatar	0	995.9b0.9bf.9ae	e9.61	e06c75	c9
+avatar	0	df	-	e06c75	47
+avatar	0	df		e06c75	47
+avatar	0	df	20	e06c75	20
+avatar	0	df	67.75.65.73.74	e06c75	47
+avatar	0	df	20.41.62.20	e06c75	20
+avatar	0	df	52.41.48.49.4d	e06c75	52
+avatar	0	df	995.9b0.9bf.9ae	e06c75	995
+avatar	0	df	df	e06c75	53.53
+avatar	0	df	131	e06c75	49
+avatar	0	df	130.70.65.6b	e06c75	130
+avatar	0	df	d83d.de00.78	e06c75	d83d.de00
+avatar	0	df	feff.7a.65.64	e06c75	feff
+avatar	0	df	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e06c75	58
+avatar	0	df	e9.61	e06c75	c9
+avatar	0	131	-	e06c75	47
+avatar	0	131		e06c75	47
+avatar	0	131	20	e06c75	20
+avatar	0	131	67.75.65.73.74	e06c75	47
+avatar	0	131	20.41.62.20	e06c75	20
+avatar	0	131	52.41.48.49.4d	e06c75	52
+avatar	0	131	995.9b0.9bf.9ae	e06c75	995
+avatar	0	131	df	e06c75	53.53
+avatar	0	131	131	e06c75	49
+avatar	0	131	130.70.65.6b	e06c75	130
+avatar	0	131	d83d.de00.78	e06c75	d83d.de00
+avatar	0	131	feff.7a.65.64	e06c75	feff
+avatar	0	131	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e06c75	58
+avatar	0	131	e9.61	e06c75	c9
+avatar	0	130.70.65.6b	-	e06c75	47
+avatar	0	130.70.65.6b		e06c75	47
+avatar	0	130.70.65.6b	20	e06c75	20
+avatar	0	130.70.65.6b	67.75.65.73.74	e06c75	47
+avatar	0	130.70.65.6b	20.41.62.20	e06c75	20
+avatar	0	130.70.65.6b	52.41.48.49.4d	e06c75	52
+avatar	0	130.70.65.6b	995.9b0.9bf.9ae	e06c75	995
+avatar	0	130.70.65.6b	df	e06c75	53.53
+avatar	0	130.70.65.6b	131	e06c75	49
+avatar	0	130.70.65.6b	130.70.65.6b	e06c75	130
+avatar	0	130.70.65.6b	d83d.de00.78	e06c75	d83d.de00
+avatar	0	130.70.65.6b	feff.7a.65.64	e06c75	feff
+avatar	0	130.70.65.6b	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e06c75	58
+avatar	0	130.70.65.6b	e9.61	e06c75	c9
+avatar	0	d83d.de00.78	-	e06c75	47
+avatar	0	d83d.de00.78		e06c75	47
+avatar	0	d83d.de00.78	20	e06c75	20
+avatar	0	d83d.de00.78	67.75.65.73.74	e06c75	47
+avatar	0	d83d.de00.78	20.41.62.20	e06c75	20
+avatar	0	d83d.de00.78	52.41.48.49.4d	e06c75	52
+avatar	0	d83d.de00.78	995.9b0.9bf.9ae	e06c75	995
+avatar	0	d83d.de00.78	df	e06c75	53.53
+avatar	0	d83d.de00.78	131	e06c75	49
+avatar	0	d83d.de00.78	130.70.65.6b	e06c75	130
+avatar	0	d83d.de00.78	d83d.de00.78	e06c75	d83d.de00
+avatar	0	d83d.de00.78	feff.7a.65.64	e06c75	feff
+avatar	0	d83d.de00.78	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e06c75	58
+avatar	0	d83d.de00.78	e9.61	e06c75	c9
+avatar	0	feff.7a.65.64	-	e06c75	47
+avatar	0	feff.7a.65.64		e06c75	47
+avatar	0	feff.7a.65.64	20	e06c75	20
+avatar	0	feff.7a.65.64	67.75.65.73.74	e06c75	47
+avatar	0	feff.7a.65.64	20.41.62.20	e06c75	20
+avatar	0	feff.7a.65.64	52.41.48.49.4d	e06c75	52
+avatar	0	feff.7a.65.64	995.9b0.9bf.9ae	e06c75	995
+avatar	0	feff.7a.65.64	df	e06c75	53.53
+avatar	0	feff.7a.65.64	131	e06c75	49
+avatar	0	feff.7a.65.64	130.70.65.6b	e06c75	130
+avatar	0	feff.7a.65.64	d83d.de00.78	e06c75	d83d.de00
+avatar	0	feff.7a.65.64	feff.7a.65.64	e06c75	feff
+avatar	0	feff.7a.65.64	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e06c75	58
+avatar	0	feff.7a.65.64	e9.61	e06c75	c9
+avatar	0	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	-	e06c75	47
+avatar	0	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78		e06c75	47
+avatar	0	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	20	e06c75	20
+avatar	0	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	67.75.65.73.74	e06c75	47
+avatar	0	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	20.41.62.20	e06c75	20
+avatar	0	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	52.41.48.49.4d	e06c75	52
+avatar	0	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	995.9b0.9bf.9ae	e06c75	995
+avatar	0	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	df	e06c75	53.53
+avatar	0	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	131	e06c75	49
+avatar	0	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	130.70.65.6b	e06c75	130
+avatar	0	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	d83d.de00.78	e06c75	d83d.de00
+avatar	0	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	feff.7a.65.64	e06c75	feff
+avatar	0	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e06c75	58
+avatar	0	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e9.61	e06c75	c9
+avatar	0	e9.61	-	e06c75	47
+avatar	0	e9.61		e06c75	47
+avatar	0	e9.61	20	e06c75	20
+avatar	0	e9.61	67.75.65.73.74	e06c75	47
+avatar	0	e9.61	20.41.62.20	e06c75	20
+avatar	0	e9.61	52.41.48.49.4d	e06c75	52
+avatar	0	e9.61	995.9b0.9bf.9ae	e06c75	995
+avatar	0	e9.61	df	e06c75	53.53
+avatar	0	e9.61	131	e06c75	49
+avatar	0	e9.61	130.70.65.6b	e06c75	130
+avatar	0	e9.61	d83d.de00.78	e06c75	d83d.de00
+avatar	0	e9.61	feff.7a.65.64	e06c75	feff
+avatar	0	e9.61	78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78.78	e06c75	58
+avatar	0	e9.61	e9.61	e06c75	c9
