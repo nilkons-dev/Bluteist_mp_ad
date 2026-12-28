@@ -1,5 +1,17 @@
 # HANDOFF — Blutheist native Android rewrite
 
+## ✅ প্রজেক্ট সম্পন্ন (২৮ ডিসেম্বর ২০২৬)
+
+**ব্যবহারকারী জানিয়েছেন: সমস্ত কাজ শেষ। কোনো ধাপ বাকি নেই।**
+
+- ভার্সন 2.0.0; `main`-এ push, `v*` tag বা হাতে চালালে সাইন করা release APK `Blutheist-<version>` তৈরি হয়।
+- সাইনিং কী `scripts/android/blutheist-sideload.jks` (নিজের secret না দিলে `main`-এ রাখতে হবে)।
+- README পেশাদার ইংরেজি রূপে নতুন করে লেখা (লোগো ও ওয়ার্ডমার্ক `docs/`-এ)। README-তে স্ট্রিমিং সোর্স/API-র নাম লেখা হবে না (ব্যবহারকারীর সিদ্ধান্ত)।
+- accounts বন্ধ (`ACCOUNTS_ENABLED=false`) থাকায় Room/Account অংশ পোর্ট হয়নি।
+- নিচের সব "বাকি", চেকলিস্ট ও "পরবর্তী প্রম্পট" পুরনো ইতিহাস; সেগুলো থেকে নতুন কাজ শুরু করা যাবে না। নতুন কাজ কেবল ব্যবহারকারী চাইলে।
+
+---
+
 **ফাইনাল (৬-৩):** Debug অংশ মোছা; CI `main`-এ push হলে শুধু সাইন করা release APK `Blutheist-<version>` বানায়; সাইনিং কী `scripts/android/blutheist-sideload.jks` (main-এ রাখতেই হবে)। নিচের পুরনো `native` branch-এর push কমান্ড আর প্রযোজ্য নয়।
 
 
