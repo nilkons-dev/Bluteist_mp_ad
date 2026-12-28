@@ -1,0 +1,87 @@
+name: Build Android APK
+on:
+  workflow_dispatch:
+    inputs:
+      variant: { description: "debug or release", default: "debug" }
+  push:
+    branches: [native]
+    tags: ["v*"]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 17 }
+      # "tools" no longer exists in the Android SDK: ask only for what is used
+      - uses: android-actions/setup-android@v4
+        with: { packages: "platform-tools" }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: "aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android" }
+      - uses: gradle/actions/setup-gradle@v6
+        with: { gradle-version: "9.8.1", cache-provider: basic, cache-read-only: false }
+      # a plugin repository that fails for a moment must not fail the whole run; a retry must ask again,
+      # not reuse the "not found" Gradle remembered from the first try
+      - name: Resolve Gradle plugins and dependencies
+        id: resolve
+        run: gradle help -q || (sleep 60 && gradle help -q --refresh-dependencies) || (sleep 180 && gradle help --refresh-dependencies --stacktrace)
+      # the normal log only says "not found": this prints what the repositories really answered
+      - name: Why plugin resolution failed
+        if: failure() && steps.resolve.outcome == 'failure'
+        run: gradle help --info --refresh-dependencies 2>&1 | grep -iE "status code|could not (get|head)|too many|timed out|resource missing" | head -60 || true
+      - name: Rust tests
+        run: cargo test --manifest-path native/Cargo.toml
+      - name: Install NDK
+        run: sdkmanager "ndk;27.0.12077973" "platforms;android-35" "build-tools;36.0.0"
+      - name: Build Rust core for Android
+        run: |
+          cargo install cargo-ndk --locked
+          cd native
+          cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o ../app/src/main/jniLibs build --release
+      - name: Kotlin unit tests
+        # Does not block the APK: a failing test shows up in the log / report while the build still produces a file.
+        continue-on-error: true
+        run: gradle :app:testDebugUnitTest --stacktrace
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: unit-test-report, path: "app/build/reports/tests/**", if-no-files-found: ignore }
+      # Release signing: the repository's secrets, else the sideload key the original app is signed with, read from
+      # the main branch. The key itself is never part of this branch.
+      - name: Signing key
+        env:
+          KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEYPASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          jks="$RUNNER_TEMP/release.jks"
+          if [ -n "$KEY" ]; then
+            echo "$KEY" | base64 -d > "$jks"
+          elif git fetch -q --depth=1 origin main && git show FETCH_HEAD:scripts/android/blutheist-sideload.jks > "$jks"; then
+            PASS=blutheist-sideload ALIAS=blutheist KEYPASS=blutheist-sideload
+          else
+            echo "::warning::No signing key: the release APK is only signed for testing"
+            exit 0
+          fi
+          {
+            echo "ANDROID_KEYSTORE_PATH=$jks"
+            echo "ANDROID_KEYSTORE_PASSWORD=$PASS"
+            echo "ANDROID_KEY_ALIAS=$ALIAS"
+            echo "ANDROID_KEY_PASSWORD=$KEYPASS"
+          } >> "$GITHUB_ENV"
+      - name: Build
+        run: gradle :app:assemble${{ (github.event.inputs.variant == 'release' || startsWith(github.ref, 'refs/tags/')) && 'Release' || 'Debug' }} --stacktrace
+      - uses: actions/upload-artifact@v7
+        with: { name: Blutheist-apk, path: "app/build/outputs/apk/**/*.apk", if-no-files-found: error }
+      # the minified (R8) build can break what the debug build doesn't: build it too, so it can be tried on a phone.
+      # It does not block the debug APK above.
+      - name: Release build check
+        id: release_check
+        if: github.event.inputs.variant != 'release' && !startsWith(github.ref, 'refs/tags/')
+        continue-on-error: true
+        env:
+          BLUTHEIST_TEST_SIGN: "1"
+        run: gradle :app:assembleRelease --stacktrace
+      - uses: actions/upload-artifact@v7
+        if: steps.release_check.outcome == 'success'
+        with: { name: Blutheist-release-test, path: "app/build/outputs/apk/release/*.apk", if-no-files-found: error }
