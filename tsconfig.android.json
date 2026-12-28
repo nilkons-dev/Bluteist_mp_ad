@@ -1,5 +1,0 @@
-{
-  "extends": "./tsconfig.json",
-  "compilerOptions": { "paths": {} },
-  "include": ["src", "electron", "android-backend", "capacitor.config.ts"]
-}

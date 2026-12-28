@@ -1,0 +1,94 @@
+{
+ "b.flac": [
+  "[0:01.000]Hello <00:01.20>world\n[0:06.000][00:05.5]  second   x\n[1:02.345]third"
+ ],
+ "b_plain.flac": [
+  "plain one\nplain two"
+ ],
+ "c.ogg": [
+  "[0:01.000]Hello <00:01.20>world\n[0:06.000][00:05.5]  second   x\n[1:02.345]third"
+ ],
+ "c.opus": [
+  "[0:01.000]Hello <00:01.20>world\n[0:06.000][00:05.5]  second   x\n[1:02.345]third"
+ ],
+ "d.m4a": [
+  "[0:01.000]Hello <00:01.20>world\n[0:06.000][00:05.5]  second   x\n[1:02.345]third"
+ ],
+ "d_plain.m4a": [
+  "plain one\nplain two"
+ ],
+ "e_none.mp3": [],
+ "p_ape_lower.mp3": [
+  "[0:01.000]Hello <00:01.20>world\n[0:06.000][00:05.5]  second   x\n[1:02.345]third"
+ ],
+ "p_ape_lrc.mp3": [
+  "[0:01.000]Hello <00:01.20>world\n[0:06.000][00:05.5]  second   x\n[1:02.345]third"
+ ],
+ "p_ape_plain.mp3": [
+  "plain one\nplain two"
+ ],
+ "u_v3_desc.mp3": [
+  "plain one\nplain two",
+  "[00:01.00] Hello <00:01.20>world\n[00:05.5]  second  [00:06.00] x\nno stamp\n[01:02.345]third"
+ ],
+ "u_v3_e0_lrc.mp3": [
+  "[00:01.00] Hello <00:01.20>world\n[00:05.5]  second  [00:06.00] x\nno stamp\n[01:02.345]third"
+ ],
+ "u_v3_e0_plain.mp3": [
+  "plain one\nplain two"
+ ],
+ "u_v3_e1_lrc.mp3": [
+  "[00:01.00] Hello <00:01.20>world\n[00:05.5]  second  [00:06.00] x\nno stamp\n[01:02.345]third"
+ ],
+ "u_v3_e1_plain.mp3": [
+  "plain one\nplain two"
+ ],
+ "u_v3_e3_lrc.mp3": [
+  "[00:01.00] Hello <00:01.20>world\n[00:05.5]  second  [00:06.00] x\nno stamp\n[01:02.345]third"
+ ],
+ "u_v3_e3_plain.mp3": [
+  "plain one\nplain two"
+ ],
+ "u_v3_noterm.mp3": [
+  ""
+ ],
+ "u_v3_two.mp3": [
+  "[00:01.00]a",
+  "[00:02.00]b"
+ ],
+ "u_v4_desc.mp3": [
+  "plain one\nplain two",
+  "[00:01.00] Hello <00:01.20>world\n[00:05.5]  second  [00:06.00] x\nno stamp\n[01:02.345]third"
+ ],
+ "u_v4_e0_lrc.mp3": [
+  "[00:01.00] Hello <00:01.20>world\n[00:05.5]  second  [00:06.00] x\nno stamp\n[01:02.345]third"
+ ],
+ "u_v4_e0_plain.mp3": [
+  "plain one\nplain two"
+ ],
+ "u_v4_e1_lrc.mp3": [
+  "[00:01.00] Hello <00:01.20>world\n[00:05.5]  second  [00:06.00] x\nno stamp\n[01:02.345]third"
+ ],
+ "u_v4_e1_plain.mp3": [
+  "plain one\nplain two"
+ ],
+ "u_v4_e2_lrc.mp3": [
+  "[00:01.00] Hello <00:01.20>world\n[00:05.5]  second  [00:06.00] x\nno stamp\n[01:02.345]third"
+ ],
+ "u_v4_e2_plain.mp3": [
+  "plain one\nplain two"
+ ],
+ "u_v4_e3_lrc.mp3": [
+  "[00:01.00] Hello <00:01.20>world\n[00:05.5]  second  [00:06.00] x\nno stamp\n[01:02.345]third"
+ ],
+ "u_v4_e3_plain.mp3": [
+  "plain one\nplain two"
+ ],
+ "u_v4_noterm.mp3": [
+  ""
+ ],
+ "u_v4_two.mp3": [
+  "[00:01.00]a",
+  "[00:02.00]b"
+ ]
+}

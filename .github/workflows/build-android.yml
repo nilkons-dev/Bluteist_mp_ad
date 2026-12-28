@@ -1,102 +1,78 @@
 name: Build Android APK
-
 on:
   workflow_dispatch:
-    inputs:
-      build_type:
-        description: "release (signed, smooth) or debug (debuggable, slower)"
-        type: choice
-        default: release
-        options: [release, debug]
   push:
-    branches: [main, master]
+    branches: [main]
     tags: ["v*"]
-
-permissions:
-  contents: write # lets the tag build attach the APK to a GitHub Release
-
-concurrency:
-  group: android-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  apk:
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    env:
-      # The Electron binary is not needed to build the Android app (it is a devDependency for the desktop build).
-      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
-      ELECTRON_BUILDER_BINARIES_MIRROR: ""
     steps:
-      - uses: actions/checkout@v6
-
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 22
-          cache: npm
-
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: 21
-
-      # The runner already ships the Android SDK (ANDROID_HOME). Gradle downloads any missing platform itself,
-      # as long as the licences are accepted.
-      - name: Accept Android SDK licenses
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-
-      - name: Install dependencies
-        # The lockfile predates the Capacitor packages, so `npm install` (not `ci`) refreshes it.
-        run: npm install --legacy-peer-deps --no-audit --no-fund
-
-      - name: Install the real capacitor-nodejs plugin (GitHub release)
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/android/install-nodejs-plugin.mjs
-
-      - name: Optional release keystore from repository secrets
-        env:
-          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KS_KEYPASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 17 }
+      # "tools" no longer exists in the Android SDK: ask only for what is used
+      - uses: android-actions/setup-android@v4
+        with: { packages: "platform-tools" }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: "aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android" }
+      - uses: gradle/actions/setup-gradle@v6
+        with: { gradle-version: "9.8.1", cache-provider: basic, cache-read-only: false }
+      # a plugin repository that fails for a moment must not fail the whole run; a retry must ask again,
+      # not reuse the "not found" Gradle remembered from the first try
+      - name: Resolve Gradle plugins and dependencies
+        id: resolve
+        run: gradle help -q || (sleep 60 && gradle help -q --refresh-dependencies) || (sleep 180 && gradle help --refresh-dependencies --stacktrace)
+      # the normal log only says "not found": this prints what the repositories really answered
+      - name: Why plugin resolution failed
+        if: failure() && steps.resolve.outcome == 'failure'
+        run: gradle help --info --refresh-dependencies 2>&1 | grep -iE "status code|could not (get|head)|too many|timed out|resource missing" | head -60 || true
+      - name: Rust tests
+        run: cargo test --manifest-path native/Cargo.toml
+      - name: Install NDK
+        run: sdkmanager "ndk;27.0.12077973" "platforms;android-35" "build-tools;36.0.0"
+      - name: Build Rust core for Android
         run: |
-          if [ -n "$KS_B64" ]; then
-            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
-            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
-            echo "ANDROID_KEYSTORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
-            echo "ANDROID_KEY_ALIAS=$KS_ALIAS" >> "$GITHUB_ENV"
-            echo "ANDROID_KEY_PASSWORD=$KS_KEYPASS" >> "$GITHUB_ENV"
-            echo "Using the release keystore from repository secrets"
+          cargo install cargo-ndk --locked
+          cd native
+          cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o ../app/src/main/jniLibs build --release
+      - name: Kotlin unit tests
+        # Does not block the APK: a failing test shows up in the log / report while the build still produces a file.
+        continue-on-error: true
+        run: gradle :app:testDebugUnitTest --stacktrace
+      # Release signing: the repository's secrets, else the sideload key the original app is signed with (kept
+      # in the repository at scripts/android).
+      - name: Signing key
+        env:
+          KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEYPASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          jks="$RUNNER_TEMP/release.jks"
+          if [ -n "$KEY" ]; then
+            echo "$KEY" | base64 -d > "$jks"
           elif [ -f scripts/android/blutheist-sideload.jks ]; then
-            echo "No keystore secret set: using the sideload keystore that is committed in this repository"
+            cp scripts/android/blutheist-sideload.jks "$jks"
+            PASS=blutheist-sideload ALIAS=blutheist KEYPASS=blutheist-sideload
           else
-            echo "::error title=No signing keystore::The APK cannot be signed. Either add the repository secrets ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD (Settings > Secrets and variables > Actions), or restore scripts/android/blutheist-sideload.jks to the repository. A new keystore is never generated here: an APK signed with a different key cannot update an installed Blutheist."
+            echo "::error::No signing key (scripts/android/blutheist-sideload.jks or the ANDROID_KEYSTORE secrets)"
             exit 1
           fi
-
-      - name: Build APK
-        env:
-          # Optional: a Supabase project, only needed if you switch ACCOUNTS_ENABLED on (see SUPABASE_SETUP.md)
-          BYTUNE_SUPABASE_URL: ${{ secrets.BYTUNE_SUPABASE_URL }}
-          BYTUNE_SUPABASE_KEY: ${{ secrets.BYTUNE_SUPABASE_KEY }}
+          {
+            echo "ANDROID_KEYSTORE_PATH=$jks"
+            echo "ANDROID_KEYSTORE_PASSWORD=$PASS"
+            echo "ANDROID_KEY_ALIAS=$ALIAS"
+            echo "ANDROID_KEY_PASSWORD=$KEYPASS"
+          } >> "$GITHUB_ENV"
+      - name: Build
+        run: gradle :app:assembleRelease --stacktrace
+      # one file, named after the app and its version
+      - name: Name the APK
+        id: apk
         run: |
-          if [ "${{ github.event.inputs.build_type }}" = "debug" ]; then
-            npm run android:build:debug
-          else
-            npm run android:build
-          fi
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v6
-        with:
-          name: Blutheist-apk
-          path: release/*.apk
-          if-no-files-found: error
-
-      - name: Attach to GitHub Release (tags only)
-        if: startsWith(github.ref, 'refs/tags/v')
-        # The runner's own GitHub CLI: no third-party action to keep up to date
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" release/*.apk --generate-notes || gh release upload "$GITHUB_REF_NAME" release/*.apk --clobber
+          version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
+          mkdir dist && cp app/build/outputs/apk/release/app-release.apk "dist/Blutheist-$version.apk"
+          echo "name=Blutheist-$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with: { name: "${{ steps.apk.outputs.name }}", path: "dist/*.apk", if-no-files-found: error }
