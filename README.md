@@ -1,12 +1,8 @@
 <div align="center">
 
-<img src="docs/logo.png" width="120" alt="Blutheist logo">
-
-<br><br>
-
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/wordmark-dark.png">
-  <img src="docs/wordmark-light.png" width="340" alt="Blutheist">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/lockup-dark.png">
+  <img src="docs/lockup-light.png" width="340" alt="Blutheist">
 </picture>
 
 ### Beyond Music. Beyond Ordinary.
