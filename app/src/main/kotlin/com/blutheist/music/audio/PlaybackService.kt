@@ -33,10 +33,16 @@ class PlaybackService : MediaSessionService() {
     /** Swiped away from recents: keep playing if music is playing, otherwise stop. */
     override fun onTaskRemoved(rootIntent: Intent?) {
         val engine = (application as BlutheistApp).engine
-        if (!engine.isMainPlaying()) stopSelf()
+        if (!engine.isMainPlaying()) {
+            clearDiscordCard()
+            stopSelf()
+        }
     }
 
+    private fun clearDiscordCard() = (application as BlutheistApp).container.discordPresence.clearOnRemoval()
+
     override fun onDestroy() {
+        clearDiscordCard()
         (application as BlutheistApp).engine.onSessionInvalidated = null
         session?.release()
         session = null

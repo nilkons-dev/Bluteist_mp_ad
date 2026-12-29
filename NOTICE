@@ -1,0 +1,16 @@
+Blutheist
+Licensed under the GNU General Public License, version 3 (see LICENSE).
+
+Code adapted from the projects below, under their licenses:
+
+LastWave (https://github.com/Clash-Projects/LastWave-Native), GPL-3.0-only
+  Copyright (C) 2026 LastWave Authors.
+  Adapted on 29 December 2026: Discord Rich Presence (app/src/main/kotlin/com/blutheist/music/presence/,
+  app/src/main/java/com/discord/socialsdk/rpc/).
+
+BitChord (Android music player), GPL-3.0, Copyright the BitChord authors.
+  Adapted by the desktop app and ported from it: the YouTube Music parser and search filters, search and lyrics
+  pipelines, Canvas lookup, and parts of backups, local-music filtering and play counting.
+
+ZCode desktop app, Apache License 2.0, Copyright ZCode.
+  Adapted by the desktop app: the startup loader.

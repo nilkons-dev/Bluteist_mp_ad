@@ -7,9 +7,9 @@ use serde_json::{json, Map, Value};
 
 pub const BACKUP_VERSION: f64 = 1.0;
 
-const DEVICE_LOCAL: [&str; 7] = ["downloadDir", "localMusicFolder", "audioSinkId", "lyricsOffset", "closeToTray", "discordEnabled", "discordAppId"];
-const SETTINGS_KEYS: [&str; 34] = [
-    "downloadDir", "downloadQuality", "exportDownloads", "streamingQuality", "crossfadeSeconds", "smartFade", "skipSilence", "autoplay", "playbackSpeed", "reduceAnimation", "introSound", "reduceDynamicBlur", "liquidGlass", "fullBleedArtwork", "legacyMeshGradient", "animatedCanvas", "syncedLyrics", "blurUnfocusedLyrics", "romanizeLyrics", "localMusicFolder", "filterNonMusicAudio", "dontRepeatSuggestions", "hideVolumeBar", "closeToTray", "discordEnabled", "discordAppId", "eqEnabled", "eqGains", "eqPresets", "eqAutoHeadroom", "audioSinkId", "lyricsOffset", "loudnessLevel", "matchLanguage",
+const DEVICE_LOCAL: [&str; 8] = ["downloadDir", "localMusicFolder", "audioSinkId", "lyricsOffset", "closeToTray", "discordEnabled", "discordAppId", "discordShowPaused"];
+const SETTINGS_KEYS: [&str; 35] = [
+    "downloadDir", "downloadQuality", "exportDownloads", "streamingQuality", "crossfadeSeconds", "smartFade", "skipSilence", "autoplay", "playbackSpeed", "reduceAnimation", "introSound", "reduceDynamicBlur", "liquidGlass", "fullBleedArtwork", "legacyMeshGradient", "animatedCanvas", "syncedLyrics", "blurUnfocusedLyrics", "romanizeLyrics", "localMusicFolder", "filterNonMusicAudio", "dontRepeatSuggestions", "hideVolumeBar", "closeToTray", "discordEnabled", "discordAppId", "discordShowPaused", "eqEnabled", "eqGains", "eqPresets", "eqAutoHeadroom", "audioSinkId", "lyricsOffset", "loudnessLevel", "matchLanguage",
 ];
 const MATCH_LANGUAGES: [&str; 6] = ["telugu", "tamil", "hindi", "kannada", "malayalam", "english"];
 

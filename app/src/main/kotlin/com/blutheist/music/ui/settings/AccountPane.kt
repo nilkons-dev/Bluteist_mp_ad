@@ -317,6 +317,23 @@ fun accountGroups(container: AppContainer, s: Settings, density: Float): List<Se
             ).also { it.menuOwner = "settings-language" },
         ),
     )
+    groups += SetGroup(
+        "Discord Rich Presence",
+        note = "Needs the Discord app installed and signed in on this phone. The song, artist, cover and audio quality " +
+            "show on your profile, with a button that opens the song.",
+        rows = listOfNotNull(
+            SetRow(
+                "Radio", "Connect Discord",
+                if (s.discordEnabled) "On. What you play shows on your Discord profile" else "Off. Blutheist stays off your Discord profile",
+                toggle = Flip(s.discordEnabled, set::setDiscordEnabled),
+            ),
+            if (!s.discordEnabled) null else SetRow(
+                "Pause", "Show when paused",
+                if (s.discordShowPaused) "On. A Paused card stays up for up to 10 minutes" else "Off. The card clears as soon as you pause",
+                toggle = Flip(s.discordShowPaused, set::setDiscordShowPaused),
+            ),
+        ),
+    )
     if (container.session.info.value.mode == "account") {
         groups += SetGroup(
             "Session",

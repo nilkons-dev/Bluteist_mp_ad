@@ -21,6 +21,17 @@
 
     <uses-permission android:name="android.permission.MANAGE_MEDIA" />
 
+    <!-- Discord Rich Presence: lets the app find the Discord app's RPC service (Android 11+ package visibility) -->
+    <queries>
+        <intent>
+            <action android:name="com.discord.socialsdk.rpc.IDiscordRpcService" />
+        </intent>
+        <package android:name="com.discord" />
+        <package android:name="com.discord.canary" />
+        <package android:name="com.discord.ptb" />
+        <package android:name="com.discord.debug" />
+    </queries>
+
     <application
         android:name=".BlutheistApp"
         android:allowBackup="false"

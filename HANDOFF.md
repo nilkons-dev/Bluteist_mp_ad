@@ -5,6 +5,7 @@ This file is the source of truth for the project. A person or an AI should be ab
 ## 1. Status
 - **Version 2.0.0** (`versionCode 100`). The owner declared the project **complete** on 28 December 2026. No step is pending.
 - New work starts only when the owner asks for it.
+- **29 December 2026:** Discord Rich Presence added at the owner's request (section 5a). Not yet compiled by CI or tried on a phone.
 - Repository: `nilkons-dev/Bluteist_mp_ad` (public). `main` is the native app. `native` holds an older porting snapshot; `old-app-backup` holds the original Electron/React app.
 
 ## 2. What the app is
@@ -34,6 +35,7 @@ Dependency versions live in `gradle/libs.versions.toml`. There is no Gradle wrap
 | `audio/` | Engine, decks, crossfade, EQ, spectrum tap, loudness, sleep timer, `PlaybackService` |
 | `backend/` | InnerTube client, stream resolving, PoToken, downloads, local library, lyrics engine and providers, matching |
 | `data/` | Stores (settings, library, player, stats, profile), backup, sync, secrets |
+| `presence/` | Discord Rich Presence (adapted from LastWave) |
 | `playback/` | Collections, autoplay, download flow, Spotify hub, track actions |
 | `recs/` | Recommendations and home feed |
 | `ui/` | `shell`, `home`, `search`, `library`, `player`, `explore`, `settings`, `replay`, `collection`, `onboarding`, `intro`, `components`, `theme`, `icons` |
@@ -70,6 +72,15 @@ KOTLINC=/path/to/kotlinc/bin/kotlinc sh tools/kotlin-syntax-check.sh
 KOTLINC_HOME=/path/to/kotlinc sh tools/kotlin-pure-tests.sh   # kotlinc 2.1.0 + junit4
 ```
 Without the Android SDK and Maven access, Compose code cannot be compiled locally; CI is then the only real check.
+
+## 5a. Discord Rich Presence
+Adapted from LastWave (GPL-3.0, see `NOTICE`). The app binds to the Discord app's own RPC service; no token, login or SDK.
+- `presence/DiscordPresence.kt`: pure payload builder; application id, asset key, button links and timings.
+- `presence/DiscordIpcTransport.kt`: finds, binds and talks to Discord. `app/src/main/java/com/discord/socialsdk/rpc/`: the binder stubs (package names must not change).
+- `presence/DiscordPresenceManager.kt`: watches the player and settings. Started in `AppContainer.start()`, cleared by `PlaybackService`.
+- Settings -> Account: "Connect Discord" (`discordEnabled`, on for new installs) and "Show when paused" (`discordShowPaused`, off).
+- The interface is Discord's internal one and can change. Debug with `adb logcat -s DiscordPresence DiscordIpcTransport`.
+- On a phone, still to check: card appears, song change, seek, pause, switch off, swipe away from recents.
 
 ## 6. Fixed decisions
 - `ACCOUNTS_ENABLED = false` and `UPDATES_ENABLED = false`, as in the original. Accounts and room modals are unreachable and were not ported; Room shows "Coming soon".

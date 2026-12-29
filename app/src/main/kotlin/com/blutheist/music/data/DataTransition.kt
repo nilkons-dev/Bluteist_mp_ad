@@ -27,7 +27,7 @@ class DataTransition(
 ) {
     companion object {
         val DEFAULT_SYNCED = listOf("library", "settings", "recent-searches", "listening-signals", "listening-history", "artist-meta-cache")
-        val DEFAULT_DEVICE_FIELDS = listOf("downloadDir", "localMusicFolder", "audioSinkId", "lyricsOffset", "closeToTray", "discordEnabled", "discordAppId")
+        val DEFAULT_DEVICE_FIELDS = listOf("downloadDir", "localMusicFolder", "audioSinkId", "lyricsOffset", "closeToTray", "discordEnabled", "discordAppId", "discordShowPaused")
     }
 
     // The listening journal and Home engagement are personal but device-only: they switch with the account, never sync.

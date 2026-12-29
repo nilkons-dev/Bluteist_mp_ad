@@ -80,6 +80,7 @@ import com.blutheist.music.playback.OpenedFiles
 import com.blutheist.music.playback.Sharing
 import com.blutheist.music.playback.SongMatches
 import com.blutheist.music.playback.TrackActions
+import com.blutheist.music.presence.DiscordPresenceManager
 import com.blutheist.music.recs.ArtistAboutCache
 import com.blutheist.music.recs.ArtistImages
 import com.blutheist.music.recs.RecsHub
@@ -168,6 +169,11 @@ class AppContainer(private val app: Application) {
 
     /** The recommendation engine (Home feed, May like, discovery region). */
     val recs: RecsHub by lazy { RecsHub(this) }
+
+    /** The "Listening to Blutheist" card on the listener's Discord profile. */
+    val discordPresence: DiscordPresenceManager by lazy {
+        DiscordPresenceManager(app, settings.state, player.state, { engine.mainAudioInfo() }, mainScope)
+    }
 
     // ---- YouTube ----
     val poToken: PoToken by lazy { PoToken(http, WebViewBotGuard(app)) }
@@ -437,6 +443,7 @@ class AppContainer(private val app: Application) {
                 }
                 withContext(Dispatchers.Main) {
                     safely { playback.engineBoot() }; safely { autoplay.start() }; safely { downloadFlow.start() }
+                    safely { discordPresence.start() }
                 }
                 // lib/reconnect.ts; the player's own retry is in PlaybackController.
                 mainScope.launch {

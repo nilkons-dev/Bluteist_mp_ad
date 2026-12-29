@@ -12,6 +12,7 @@ import android.os.Looper
 import android.os.PowerManager
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
@@ -20,6 +21,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import com.blutheist.music.presence.AudioInfo
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -133,6 +135,27 @@ class AudioEngine(
     fun isMainBuffering(): Boolean = players[mainDeck]?.playbackState == Player.STATE_BUFFERING
     fun mainPosition(): Long = players[mainDeck]?.currentPosition ?: 0L
     fun mainDuration(): Long = players[mainDeck]?.duration?.takeIf { it != C.TIME_UNSET } ?: -1L
+
+    /** What the main deck is decoding, for the Discord card. Main thread only. */
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    fun mainAudioInfo(): AudioInfo {
+        val f = players[mainDeck]?.audioFormat ?: return AudioInfo()
+        val mime = f.sampleMimeType
+        val lossless = mime == MimeTypes.AUDIO_FLAC || mime == MimeTypes.AUDIO_ALAC ||
+            mime == MimeTypes.AUDIO_RAW || mime == MimeTypes.AUDIO_WAV
+        val depth = when (f.pcmEncoding) {
+            C.ENCODING_PCM_16BIT -> 16
+            C.ENCODING_PCM_24BIT -> 24
+            C.ENCODING_PCM_32BIT, C.ENCODING_PCM_FLOAT -> 32
+            else -> 0
+        }
+        return AudioInfo(
+            sampleRateHz = f.sampleRate.coerceAtLeast(0),
+            bitDepth = if (lossless) depth else 0,
+            lossless = lossless,
+            atmos = mime == MimeTypes.AUDIO_E_AC3_JOC,
+        )
+    }
 
     // ------------------------------------------------------------------ players
     private fun nudgeEnded(id: Int, forGen: Int, attempt: Int) {

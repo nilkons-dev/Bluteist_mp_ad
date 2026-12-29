@@ -41,7 +41,8 @@ data class Settings(
     val smartFade: Boolean = false,
     val skipSilence: Boolean = false,
     val autoplay: Boolean = true,
-    val discordEnabled: Boolean = false,
+    val discordEnabled: Boolean = true,
+    val discordShowPaused: Boolean = false,
     val discordAppId: String = "",
     val playbackSpeed: Double = 1.0,
     val audioSinkId: String = "",
@@ -134,6 +135,7 @@ class SettingsStore(
     fun setSkipSilence(v: Boolean) = set { it.copy(skipSilence = v) }
     fun setAutoplay(v: Boolean) = set { it.copy(autoplay = v) }
     fun setDiscordEnabled(v: Boolean) = set { it.copy(discordEnabled = v) }
+    fun setDiscordShowPaused(v: Boolean) = set { it.copy(discordShowPaused = v) }
     fun setDiscordAppId(v: String) = set { it.copy(discordAppId = v.filter { c -> c in '0'..'9' }.take(22)) }
     fun setPlaybackSpeed(v: Double) = set { it.copy(playbackSpeed = minOf(2.0, maxOf(0.5, v))) }
     fun setAudioSinkId(v: String) = set { it.copy(audioSinkId = v) }
