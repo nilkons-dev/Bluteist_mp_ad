@@ -79,6 +79,7 @@ Adapted from LastWave (GPL-3.0, see `NOTICE`). The app binds to the Discord app'
 - `presence/DiscordIpcTransport.kt`: finds, binds and talks to Discord. `app/src/main/java/com/discord/socialsdk/rpc/`: the binder stubs (package names must not change).
 - `presence/DiscordPresenceManager.kt`: watches the player and settings. Started in `AppContainer.start()`, cleared by `PlaybackService`.
 - Settings -> Account: "Connect Discord" (`discordEnabled`, on for new installs) and "Show when paused" (`discordShowPaused`, off).
+- The small badge is `docs/logo.png` fetched from this repository's `main` (the asset key showed black from a phone). Keep the file public at that path.
 - The interface is Discord's internal one and can change. Debug with `adb logcat -s DiscordPresence DiscordIpcTransport`.
 - On a phone, still to check: card appears, song change, seek, pause, switch off, swipe away from recents.
 

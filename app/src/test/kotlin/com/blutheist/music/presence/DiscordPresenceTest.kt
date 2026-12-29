@@ -36,7 +36,9 @@ class DiscordPresenceTest {
 
     @Test fun localSongUsesLogoAndProjectLink() {
         val a = DiscordPresence.buildActivity(song.copy(videoId = null, artworkUrl = "localart://abc"), 0)
-        assertEquals("logo", a.getValue("assets").jsonObject.getValue("large_image").jsonPrimitive.content)
+        val assets = a.getValue("assets").jsonObject
+        assertEquals(DiscordPresence.LOGO_URL, assets.getValue("large_image").jsonPrimitive.content)
+        assertEquals(DiscordPresence.LOGO_URL, assets.getValue("small_image").jsonPrimitive.content)
         val first = a.getValue("buttons").jsonArray[0].jsonObject
         assertEquals(DiscordPresence.PROJECT_URL, first.getValue("url").jsonPrimitive.content)
     }

@@ -53,8 +53,11 @@ data class PresenceSong(
 object DiscordPresence {
     /** Blutheist's own Discord application (same as the desktop app, electron/discord-rpc.ts). Public, not a secret. */
     const val APPLICATION_ID = "1573610942950809600"
-    /** Art asset uploaded to that application. */
-    const val LOGO_ASSET = "logo"
+    /**
+     * The badge and the fallback cover, as a web address: the application's "logo" asset key works from the desktop app
+     * but drew an empty black badge when sent from a phone. Moving or hiding this file breaks the badge.
+     */
+    const val LOGO_URL = "https://raw.githubusercontent.com/nilkons-dev/Bluteist_mp_ad/main/docs/logo.png"
     const val PROJECT_URL = "https://github.com/nilkons-dev/Bluteist_mp_ad"
     const val BUTTON_LISTEN = "Listen On Blutheist"
     const val BUTTON_GET = "Get Blutheist"
@@ -107,7 +110,7 @@ object DiscordPresence {
     fun largeImage(artworkUrl: String?): String {
         val art = artworkUrl?.trim().orEmpty()
         val web = art.startsWith("http://") || art.startsWith("https://")
-        return if (web && art.length <= 256) art else LOGO_ASSET
+        return if (web && art.length <= 256) art else LOGO_URL
     }
 
     /** A playing song always shows; a paused one only if opted in, after real playback, and for a limited time. */
@@ -145,7 +148,7 @@ object DiscordPresence {
             put("assets", buildJsonObject {
                 put("large_image", largeImage(song.artworkUrl))
                 put("large_text", field(if (album.isEmpty()) title else clip(album)))
-                put("small_image", LOGO_ASSET)
+                put("small_image", LOGO_URL)
                 put("small_text", clip(smallText))
             })
             putJsonArray("buttons") {
