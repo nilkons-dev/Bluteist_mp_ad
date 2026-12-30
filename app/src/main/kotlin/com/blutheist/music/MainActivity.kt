@@ -45,9 +45,21 @@ class MainActivity : ComponentActivity() {
         container.openedFiles.onIntent(intent)
     }
 
+    /** Asks for the screen's fastest mode at its current size: some phones hold apps at 60 Hz. */
+    private fun preferHighRefresh() {
+        @Suppress("DEPRECATION")
+        val screen = (if (android.os.Build.VERSION.SDK_INT >= 30) display else windowManager.defaultDisplay) ?: return
+        val now = screen.mode
+        val best = screen.supportedModes
+            .filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }
+            .maxByOrNull { it.refreshRate } ?: return
+        window.attributes = window.attributes.also { it.preferredDisplayModeId = best.modeId }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        preferHighRefresh()
         // cold start through blutheist://oauth/callback (the browser handed Google's answer back)
         // A rebuilt activity still carries its old intent: don't reopen the Room panel for an invite already shown.
         intent?.dataString

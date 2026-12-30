@@ -5,7 +5,7 @@ This file is the source of truth for the project. A person or an AI should be ab
 ## 1. Status
 - **Version 2.0.0** (`versionCode 100`). The owner declared the project **complete** on 28 December 2026. No step is pending.
 - New work starts only when the owner asks for it.
-- **30 December 2026:** YouTube link import and YouTube Music connect requested (section 5b). **All 3 phases work on the phone. Now: UI bug fixes, section 5c (all 4 fix phases written; 1 and 2 confirmed, 3 and 4 await the test).**
+- **30 December 2026:** YouTube link import and YouTube Music connect requested (section 5b). **All 3 phases work on the phone. Now: UI bug fixes, section 5c (all 4 fix phases confirmed on the phone; new capsule menu bar, section 5d, awaits the test).**
 - **29 December 2026:** Discord Rich Presence added at the owner's request (section 5a). Not yet compiled by CI or tried on a phone.
 - Repository: `nilkons-dev/Bluteist_mp_ad` (public). `main` is the native app. `native` holds an older porting snapshot; `old-app-backup` holds the original Electron/React app.
 
@@ -164,6 +164,22 @@ $z="$HOME\Downloads\Blutheist-fix4.zip"; $d="$env:TEMP\blu-$(Get-Random)"; if (T
 Termux (once: `pkg install git unzip && termux-setup-storage`):
 ```sh
 z=~/storage/downloads/Blutheist-fix4.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && git add -A && git commit -m "Fix 4: songs of a pasted list link in search" && git push origin HEAD:main; cd ~
+```
+## 5d. Capsule menu bar (owner's design, 30 December 2026; waiting for CI and phone test)
+The owner supplied an HTML mock and asked for an exact native copy. Fix phases 3 and 4 were confirmed first.
+- `ui/shell/BottomNav.kt` rewritten (Compose, no WebView): 72 dp capsule, max 420 dp, radius 22; selected pill grows 1:2 in 450 ms; colours fade 300 ms; icon stroke drawn in 750 ms with 0/120/240/320 ms delays. No labels, as in the mock. Dark and light colours taken from it.
+- Tabs react on touch-down (not release). `MainActivity.preferHighRefresh()` asks for the fastest screen mode.
+- Scrolling code itself was not changed; if a screen still stutters, ask which one and profile it.
+- Checked here: syntax only. Not compiled for Android.
+
+### Push commands (menu bar; zip in Downloads)
+PowerShell:
+```powershell
+$z="$HOME\Downloads\Blutheist-nav1.zip"; $d="$env:TEMP\blu-$(Get-Random)"; if (Test-Path $z) { git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git $d; if ($LASTEXITCODE -eq 0) { Expand-Archive $z -DestinationPath $d -Force; git -C $d add -A; git -C $d commit -m "New capsule menu bar, faster tab switching"; git -C $d push origin HEAD:main } } else { Write-Host "Zip not found: $z" }
+```
+Termux (once: `pkg install git unzip && termux-setup-storage`):
+```sh
+z=~/storage/downloads/Blutheist-nav1.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && git add -A && git commit -m "New capsule menu bar, faster tab switching" && git push origin HEAD:main; cd ~
 ```
 ## 6. Fixed decisions
 - `ACCOUNTS_ENABLED = false` and `UPDATES_ENABLED = false`, as in the original. Accounts and room modals are unreachable and were not ported; Room shows "Coming soon".
