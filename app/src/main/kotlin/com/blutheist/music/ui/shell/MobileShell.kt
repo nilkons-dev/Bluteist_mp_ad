@@ -1,5 +1,11 @@
 package com.blutheist.music.ui.shell
 
+import com.blutheist.music.ui.theme.LocalAppearance
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
 import com.blutheist.music.ui.replay.ReplayView
 import com.blutheist.music.ui.library.MatchedPlaylistView
 import com.blutheist.music.ui.library.SpotifyView
@@ -133,8 +139,18 @@ fun MobileShell(container: AppContainer, minimize: () -> Unit) {
     val trail = remember { PointerTrail() }
     val menuBounds = remember { MenuBounds() }
     var origin by remember { mutableStateOf(Offset.Zero) }
+    // while the three-dot menu is up, everything behind it is softly blurred (Android 12+; older only dims)
+    val menuOpen by remember { derivedStateOf { uiState.value.contextMenu != null } }
+    val still = LocalAppearance.current.reduceMotion
+    val blur = animateFloatAsState(if (menuOpen) 1f else 0f, tween(if (still) 0 else 220), label = "menu-blur")
     CompositionLocalProvider(LocalPointerTrail provides trail, LocalMenuBounds provides menuBounds) {
-    Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInWindow() }.trackPointer(trail) { origin }.dismissMenuOnOutsidePress(container, menuBounds) { origin }) {
+    Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInWindow() }.trackPointer(trail) { origin }) {
+        Box(
+            Modifier.fillMaxSize().graphicsLayer {
+                val radius = 10.dp.toPx() * blur.value
+                renderEffect = if (android.os.Build.VERSION.SDK_INT >= 31 && radius > 0.5f) BlurEffect(radius, radius, TileMode.Clamp) else null
+            },
+        ) {
         Column(
             Modifier
                 .fillMaxSize()
@@ -208,6 +224,7 @@ fun MobileShell(container: AppContainer, minimize: () -> Unit) {
         DialogHost(container)
         PlaylistPickerHost(container) // z 120 too, later in the tree
         QueueSheet(container)
+        }
         ContextMenuHost(container, menuBounds) // z 300: over everything
     }
     }

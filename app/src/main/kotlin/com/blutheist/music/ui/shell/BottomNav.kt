@@ -10,8 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -22,13 +21,13 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,13 +43,9 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -66,15 +61,15 @@ private const val DRAW_MS = 750f
 private val DELAYS = floatArrayOf(0f, 120f, 240f, 320f)
 private const val CLOCK_END = 1070f
 
-/** One icon of the bar: the SVG path data of the design, in a 24 x 24 box. */
+/** One icon of the bar: the design's SVG paths in a 24 x 24 box. Arc flags must stay spaced: PathParser cannot read them packed. */
 private class NavIcon(val label: String, vararg data: String) {
     val paths: List<Path> = data.map { PathParser().parsePathString(it).toPath() }
 }
 
 private val ICONS = listOf(
-    NavIcon("Home", "M4 10l8-7 8 7v10a1 1 0 01-1 1h-4v-6H9v6H5a1 1 0 01-1-1z"),
-    NavIcon("Local", "M3 13l3-8h12l3 8v5a1 1 0 01-1 1H4a1 1 0 01-1-1z", "M3 13h18", "M7 16h.01", "M11 16h.01"),
-    NavIcon("Search", "M11 4a7 7 0 100 14 7 7 0 000-14z", "M16 16l5 5"),
+    NavIcon("Home", "M4 10l8-7 8 7v10a1 1 0 0 1 -1 1h-4v-6H9v6H5a1 1 0 0 1 -1 -1z"),
+    NavIcon("Local", "M3 13l3-8h12l3 8v5a1 1 0 0 1 -1 1H4a1 1 0 0 1 -1 -1z", "M3 13h18", "M7 16h.01", "M11 16h.01"),
+    NavIcon("Search", "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0 -14z", "M16 16l5 5"),
     NavIcon("Library", "M4 4v16", "M9 4v16", "M14 5l6 15"),
     NavIcon("Menu", "M4 6h16", "M4 12h16", "M4 18h16"),
 )
@@ -156,19 +151,14 @@ private fun NavButton(icon: NavIcon, active: Boolean, dark: Boolean, still: Bool
         },
         spec, label = "nav-ink",
     )
-    val tap by rememberUpdatedState(onTap)
+    val source = remember { MutableInteractionSource() }
     val measure = remember { PathMeasure() }
     val part = remember { Path() }
     Box(
         Modifier.fillMaxSize()
-            // switches the moment the finger lands, without waiting for it to lift
-            .pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume(); tap() } }
-            .semantics {
-                contentDescription = icon.label
-                role = Role.Tab
-                selected = active
-                onClick { tap(); true }
-            }
+            // on release only: a touch that slides off or turns into a gesture switches nothing
+            .selectable(selected = active, interactionSource = source, indication = null, role = Role.Tab, onClick = onTap)
+            .semantics { contentDescription = icon.label }
             .drawBehind {
                 val h = 46.dp.toPx()
                 drawRoundRect(fill.value, Offset(0f, (size.height - h) / 2f), Size(size.width, h), CornerRadius(30.dp.toPx()))

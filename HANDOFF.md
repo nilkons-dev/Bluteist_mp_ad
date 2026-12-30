@@ -181,6 +181,21 @@ Termux (once: `pkg install git unzip && termux-setup-storage`):
 ```sh
 z=~/storage/downloads/Blutheist-nav1.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && git add -A && git commit -m "New capsule menu bar, faster tab switching" && git push origin HEAD:main; cd ~
 ```
+## 5e. Fixes after the first phone test of 5d (waiting for CI and phone test)
+- Bar icons were deformed: Compose `PathParser` cannot read packed SVG arc flags; the data is spaced now.
+- Tabs switch on release again (owner: touch-down causes mistaken taps). Do not change this.
+- Three-dot sheet: rises from below (260 ms), with the cover's colour already on it; scrim dims and takes all outside taps; the shell behind blurs on Android 12+. The close-on-touch-down listener was removed.
+- Checked here: syntax only.
+
+### Push commands (menu fixes; zip in Downloads)
+PowerShell:
+```powershell
+$z="$HOME\Downloads\Blutheist-nav2.zip"; $d="$env:TEMP\blu-$(Get-Random)"; if (Test-Path $z) { git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git $d; if ($LASTEXITCODE -eq 0) { Expand-Archive $z -DestinationPath $d -Force; git -C $d add -A; git -C $d commit -m "Fix menu bar icons, tap on release, three-dot sheet"; git -C $d push origin HEAD:main } } else { Write-Host "Zip not found: $z" }
+```
+Termux (once: `pkg install git unzip && termux-setup-storage`):
+```sh
+z=~/storage/downloads/Blutheist-nav2.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && git add -A && git commit -m "Fix menu bar icons, tap on release, three-dot sheet" && git push origin HEAD:main; cd ~
+```
 ## 6. Fixed decisions
 - `ACCOUNTS_ENABLED = false` and `UPDATES_ENABLED = false`, as in the original. Accounts and room modals are unreachable and were not ported; Room shows "Coming soon".
 - `allowBackup = false`. No `RECORD_AUDIO`, `MANAGE_EXTERNAL_STORAGE`, battery-optimisation request or cleartext traffic.

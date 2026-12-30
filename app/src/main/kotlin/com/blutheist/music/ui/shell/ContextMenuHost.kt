@@ -8,8 +8,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -69,7 +67,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -90,6 +87,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import com.blutheist.music.AppContainer
 import com.blutheist.music.data.MenuItem
 import com.blutheist.music.data.MenuSubject
@@ -110,6 +108,9 @@ private val DangerInk = Color(0xFFFF8589)
 private val DangerInkLight = Color(0xFFC62828)
 private val DangerLight = Color(229, 72, 77)
 
+/** Cover lights already read, by thumb (main thread only). */
+private val Lights = HashMap<String, ImageBitmap>()
+
 /** Where the open sheets are, in window pixels: a press anywhere else dismisses the menu. */
 class MenuBounds {
     var main: Rect = Rect.Zero
@@ -121,24 +122,9 @@ class MenuBounds {
 val LocalMenuBounds = staticCompositionLocalOf<MenuBounds?> { null }
 
 /**
- * The web app's window `pointerdown` listener: watches presses on their way down and consumes nothing,
- * so the press that closes the menu still reaches what is under it.
- */
-fun Modifier.dismissMenuOnOutsidePress(container: AppContainer, bounds: MenuBounds, origin: () -> Offset): Modifier =
-    pointerInput(bounds) {
-        awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            val menu = container.ui.state.value.contextMenu ?: return@awaitEachGesture
-            val at = origin() + down.position
-            val onOwner = menu.owner?.let { bounds.anchors[it]?.contains(at) } == true
-            if (!onOwner && !bounds.main.contains(at) && !bounds.sub.contains(at)) container.ui.closeContextMenu()
-        }
-    }
-
-/**
  * components/ContextMenu.tsx as the phone shows it (mobile.css `.menu.fixed`): a solid sheet at the
  * bottom of the screen, whatever x/y the opener gave; a row's own menu is a second sheet over it.
- * Only the fade of `menu-open` shows there (the CSS pins `transform: none`).
+ * It rises from below over a dimmed scrim that takes every outside tap (the shell blurs what is behind).
  */
 @Composable
 fun ContextMenuHost(container: AppContainer, bounds: MenuBounds) {
@@ -153,6 +139,15 @@ fun ContextMenuHost(container: AppContainer, bounds: MenuBounds) {
         LaunchedEffect(Unit) { focusManager.clearFocus() }
         if (children == null) bounds.sub = Rect.Zero
         val close = container.ui::closeContextMenu
+        val still = LocalAppearance.current.reduceMotion
+        val dim = remember { Animatable(if (still) 1f else 0f) }
+        LaunchedEffect(Unit) { dim.animateTo(1f, tween(220)) }
+        // nothing under the menu can be touched; a tap (on release) closes it
+        Box(
+            Modifier.fillMaxSize()
+                .drawBehind { drawRect(Color.Black, alpha = 0.38f * dim.value) }
+                .pointerInput(Unit) { detectTapGestures { close() } },
+        )
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(8.dp)) {
             MenuSheet(container, menu.items, sub, { sub = it }, false, close, { bounds.main = it }, Modifier.align(Alignment.BottomCenter))
             if (children != null) {
@@ -179,10 +174,24 @@ private fun MenuSheet(
     val look = LocalAppearance.current
     val dark = look.dark
     val reduce = look.reduceMotion
-    val fade = remember { Animatable(if (reduce) 1f else 0f) }
-    LaunchedEffect(Unit) { fade.animateTo(1f, tween(170, easing = MenuEase)) }
-
     val subject = remember(items) { items.firstNotNullOfOrNull { it.subject } }
+    val thumb = subject?.thumb?.takeIf { it.isNotEmpty() }
+    var light by remember(thumb) { mutableStateOf(thumb?.let { Lights[it] }) }
+    val rise = remember { Animatable(if (reduce) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        if (thumb != null && light == null) {
+            val load = launch {
+                val px = container.artworkLoader.pixels(ArtworkUrl.upgrade(thumb), 8) ?: return@launch
+                val bitmap = android.graphics.Bitmap.createBitmap(px, 8, 8, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
+                if (Lights.size >= 64) Lights.clear()
+                Lights[thumb] = bitmap
+                light = bitmap
+            }
+            // the sheet rises already in the cover's colour; a slow cover holds it back only briefly
+            withTimeoutOrNull(250) { load.join() }
+        }
+        rise.animateTo(1f, tween(260, easing = MenuEase))
+    }
     val entries = remember(items) {
         menuEntries(items, { it.subject != null }, { it.separatorBefore }, { it.header }, subject != null)
     }
@@ -246,7 +255,8 @@ private fun MenuSheet(
         modifier
             .fillMaxWidth()
             .graphicsLayer {
-                alpha = fade.value
+                alpha = if (rise.value > 0f) 1f else 0f
+                translationY = (1f - rise.value) * (size.height + 8.dp.toPx())
                 compositingStrategy = CompositingStrategy.ModulateAlpha // keeps the shadow unclipped
             }
             .onGloballyPositioned { place(it.boundsInWindow()) }
@@ -277,7 +287,7 @@ private fun MenuSheet(
                 },
             ) {
                 if (subject != null) {
-                    Subject(container, subject)
+                    Subject(subject, light)
                     Separator()
                 }
                 entries.forEach { entry ->
@@ -396,14 +406,8 @@ private fun MenuLine(
 
 /** `.menu-subject`: cover, name and kind, lit by the cover (an 8×8 copy stretched stands in for blur(30px)). */
 @Composable
-private fun Subject(container: AppContainer, subject: MenuSubject) {
+private fun Subject(subject: MenuSubject, light: ImageBitmap?) {
     val c = LocalColors.current
-    var light by remember(subject.thumb) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(subject.thumb) {
-        val url = subject.thumb?.takeIf { it.isNotEmpty() } ?: return@LaunchedEffect
-        val px = container.artworkLoader.pixels(ArtworkUrl.upgrade(url), 8) ?: return@LaunchedEffect
-        light = android.graphics.Bitmap.createBitmap(px, 8, 8, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
-    }
     val saturate = remember { ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.6f) }) }
     Row(
         Modifier
