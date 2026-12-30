@@ -26,6 +26,7 @@ import com.blutheist.music.ui.components.ErrorState
 import com.blutheist.music.ui.components.FitText
 import com.blutheist.music.ui.components.HeroSkeleton
 import com.blutheist.music.ui.components.ListSkeleton
+import com.blutheist.music.ui.search.OutlineButton
 import com.blutheist.music.ui.theme.LocalAppearance
 import com.blutheist.music.ui.theme.LocalColors
 import com.blutheist.music.util.Format
@@ -75,12 +76,12 @@ fun RemotePlaylistView(container: AppContainer, playlistId: String, modifier: Mo
             HeroSkeleton()
             ListSkeleton(rows = 7)
         }
-        else -> Body(container, shown, modifier)
+        else -> Body(container, shown, playlistId, modifier)
     }
 }
 
 @Composable
-private fun Body(container: AppContainer, list: RemotePage, modifier: Modifier) {
+private fun Body(container: AppContainer, list: RemotePage, playlistId: String, modifier: Modifier) {
     val c = LocalColors.current
     val light = !LocalAppearance.current.dark
     val palette by produceState(remember { container.coverColors.initial(list.thumb, light) }, list.thumb, light) {
@@ -92,6 +93,12 @@ private fun Body(container: AppContainer, list: RemotePage, modifier: Modifier) 
 
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 48.dp)) {
         item(key = "hero") { Hero(container, list, Color(palette.background)) }
+        // a pasted link is an import: offer to keep it
+        if (tracks.isNotEmpty() && container.music.linkedList(playlistId) != null) item(key = "save") {
+            Box(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp), contentAlignment = Alignment.Center) {
+                OutlineButton("ListPlus", "Save to Your Library", filled = false) { container.sharing.saveLinkedList(playlistId) }
+            }
+        }
         if (tracks.isEmpty()) item(key = "empty") {
             BasicText(
                 "This playlist is empty.", Modifier.fillMaxWidth().padding(vertical = 40.dp),

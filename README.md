@@ -27,7 +27,7 @@ Blutheist is a thoughtfully engineered music player built around the art of list
 - Playlists, favorites and downloads in one unified library
 - Local music folders, each kept as its own collection
 - Offline downloads with selectable quality
-- Playlist import from a Spotify link, a CSV file or a list of songs
+- Playlist import from a shared link, a CSV file or a list of songs
 
 ### Precision in every sound
 - 10-band equalizer

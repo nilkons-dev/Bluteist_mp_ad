@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.blutheist.music.AppContainer
+import com.blutheist.music.backend.YouTubeListLink
 import com.blutheist.music.backend.JsSpace
 import com.blutheist.music.backend.Track
 import com.blutheist.music.data.MenuItem
@@ -135,8 +136,9 @@ fun SearchView(container: AppContainer, modifier: Modifier = Modifier) {
     val ui = container.ui.state.collectAsStateWithLifecycle()
     val typed by remember { derivedStateOf { ui.value.searchQuery } }
     val found = remember(typed) { Recs.youtubeLink(typed) }
-    if (found == null) SearchResults(container, modifier)
-    else key(found.toString()) { LinkResult(container, found, modifier) }
+    val list = remember(typed) { YouTubeListLink.parse(typed)?.takeUnless { it.isPrivate } }
+    if (found == null && list == null) SearchResults(container, modifier)
+    else key(found.toString(), list) { LinkResult(container, found, list, modifier) }
 }
 
 /**

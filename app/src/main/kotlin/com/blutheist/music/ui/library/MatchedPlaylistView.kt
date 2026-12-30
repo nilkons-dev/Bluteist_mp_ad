@@ -88,7 +88,7 @@ internal fun MatchedPlaylistView(container: AppContainer, spotifyId: String?, im
         return
     }
     if (spotifyId == null && playlist == null) {
-        ErrorState(Modifier.padding(top = 40.dp), "Nothing to import", "Import a playlist from the + in Your Library: a Spotify link, a CSV file, or a list of songs.")
+        ErrorState(Modifier.padding(top = 40.dp), "Nothing to import", "Import a playlist from the + in Your Library: a Spotify or YouTube link, a CSV file, or a list of songs.")
         return
     }
 

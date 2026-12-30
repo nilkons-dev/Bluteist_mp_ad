@@ -218,6 +218,9 @@ pub extern "system" fn Java_com_blutheist_music_nativebridge_NativeBridge_ytmPar
                         ytm::parse_remote_playlist_page(&v, &more)
                     }
                     15 => ytm::parse_radio_page(&v, &arg),
+                    23 => ytm::parse_mix_page(&v),
+                    24 => ytm::parse_library_playlists(&v),
+                    25 => ytm::parse_account(&v),
                     16 => ytm::parse_queue_credits(&v, &arg),
                     17 => ytm::browse_to_album(&v),
                     18 => ytm::browse_to_artist(&v),

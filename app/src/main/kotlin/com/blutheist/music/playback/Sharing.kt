@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.net.Uri
 import com.blutheist.music.backend.Track
+import com.blutheist.music.backend.YouTubeListLink
 import com.blutheist.music.data.DialogRequest
 import com.blutheist.music.data.ImportSong
 import com.blutheist.music.data.ImportedPlaylist
@@ -24,7 +25,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.int
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
 /** A file the listener picked: [name] without its extension, [ext] lower-case. */
@@ -44,6 +48,10 @@ class Sharing(
     private val library: LibraryStore,
     private val ui: UiStore,
     private val spotifyPublic: suspend (String) -> ImportedPlaylist,
+    /** Remembers a pasted YouTube list and returns its page id. */
+    private val openListLink: (YouTubeListLink) -> String,
+    /** The `{title, tracks}` page of a YouTube list. */
+    private val readList: suspend (String) -> JsonObject,
 ) {
     @Volatile var shareFiles: (List<File>) -> Unit = {}
     /** Opens the document picker; null = backed out. Read with [readPicked]. */
@@ -150,10 +158,48 @@ class Sharing(
         ui.navigate(View(ViewName.IMPORT, id))
     }
 
-    /** What the import dialog was given: a Spotify link, or a list of songs. */
+    /** Opens the page of a pasted YouTube playlist or Mix, where it can be played and saved. */
+    private fun openYouTubeList(link: YouTubeListLink) {
+        if (link.isPrivate) {
+            ui.toast("That list is private to a YouTube account, so a link can't open it.", ToastKind.ERROR)
+            return
+        }
+        ui.navigate(View(ViewName.YTPLAYLIST, openListLink(link)))
+    }
+
+    private val saving = HashSet<String>()
+
+    /** Saves a linked YouTube playlist or Mix to Your Library and opens it. A second tap meanwhile does nothing. */
+    fun saveLinkedList(browseId: String) {
+        if (!saving.add(browseId)) return
+        ui.toast("Saving to Your Library…")
+        scope.launch {
+            try {
+                val page = readList(browseId)
+                val tracks = Collections.tracksIn(page)
+                if (tracks.isEmpty()) {
+                    ui.toast("No songs to save", ToastKind.ERROR)
+                    return@launch
+                }
+                val name = (page["title"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+                val playlist = library.importPlaylist(name, tracks)
+                ui.toast("Saved \"${playlist.name}\"")
+                ui.navigate(View(ViewName.PLAYLIST, playlist.id))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                ui.toast("Couldn't save that list", ToastKind.ERROR)
+            } finally {
+                saving.remove(browseId)
+            }
+        }
+    }
+
+    /** What the import dialog was given: a Spotify or YouTube link, or a list of songs. */
     fun importFromText(text: String, name: String = "Imported playlist") {
         val input = text.trim()
         if (input.isEmpty()) return
+        YouTubeListLink.parse(input)?.let { return openYouTubeList(it) }
         scope.launch {
             if (Recs.isSpotifyLink(input)) {
                 ui.toast("Reading the Spotify playlist…")
@@ -167,7 +213,7 @@ class Sharing(
             }
             val songs = json.decodeFromJsonElement(ListSerializer(ImportSong.serializer()), Recs.parseSongList(input))
             if (songs.isEmpty()) {
-                ui.toast("No songs found. Paste a Spotify playlist link, or one song per line (Artist - Title).", ToastKind.ERROR)
+                ui.toast("No songs found. Paste a Spotify, YouTube Music or YouTube Mix link, or one song per line (Artist - Title).", ToastKind.ERROR)
                 return@launch
             }
             open(ImportedPlaylist(name = name, songs = songs, total = songs.size), false)
@@ -179,9 +225,9 @@ class Sharing(
         ui.openDialog(
             DialogRequest(
                 title = "Import a playlist",
-                body = "Paste a Spotify playlist link, or songs one per line (Artist - Title). Blutheist finds each song before you save. Spotify links are read from Spotify's public page, which isn't an official feature and may stop working.",
+                body = "Paste a Spotify playlist link, a YouTube Music playlist link, a YouTube Mix link, or songs one per line (Artist - Title). Links are read through unofficial access, which may stop working.",
                 initialValue = "",
-                placeholder = "https://open.spotify.com/playlist/…\n\nor\n\nTame Impala - Loser\nColdplay - Yellow",
+                placeholder = "https://open.spotify.com/playlist/…\nhttps://music.youtube.com/playlist?list=…\nhttps://youtube.com/watch?v=…&list=RD…\n\nor\n\nTame Impala - Loser\nColdplay - Yellow",
                 multiline = true,
                 confirmLabel = "Import",
                 onConfirm = { value -> importFromText(value) },

@@ -1238,23 +1238,38 @@ fn radio_row(row: &Value) -> Option<Value> {
     Some(Value::Object(m))
 }
 
+fn queue_panel(response: &Value) -> &Value {
+    let cont = o(o(response, "continuationContents"), "playlistPanelContinuation");
+    if cont.is_object() { cont } else { collect_renderers(response, "playlistPanelRenderer").into_iter().next().unwrap_or(&NULL) }
+}
+
+/// The row an entry of a queue panel stands for: the song side of a song/video pair.
+fn queue_row(item: &Value) -> &Value {
+    let mut row = o(item, "playlistPanelVideoRenderer");
+    let wrapper = o(item, "playlistPanelVideoWrapperRenderer");
+    if wrapper.is_object() {
+        let mut sides: Vec<&Value> = vec![o(o(wrapper, "primaryRenderer"), "playlistPanelVideoRenderer")];
+        for c in a(wrapper, "counterpart").map(|v| v.as_slice()).unwrap_or(&[]) {
+            sides.push(o(o(c, "counterpartRenderer"), "playlistPanelVideoRenderer"));
+        }
+        sides.retain(|x| x.is_object());
+        row = sides.iter().find(|side| radio_row(side).map_or(false, |t| t["videoType"] == "song")).or(sides.first()).copied().unwrap_or(&NULL);
+    }
+    row
+}
+
+fn queue_next(panel: &Value) -> Option<String> {
+    let cont = a(panel, "continuations").and_then(|v| v.first()).unwrap_or(&NULL);
+    s(o(cont, "nextRadioContinuationData"), "continuation").or_else(|| s(o(cont, "nextContinuationData"), "continuation"))
+}
+
 /// One page of a song's radio (first page or continuation).
 pub fn parse_radio_page(response: &Value, seed_id: &str) -> Value {
-    let cont_panel = o(o(response, "continuationContents"), "playlistPanelContinuation");
-    let panel = if cont_panel.is_object() { cont_panel } else { collect_renderers(response, "playlistPanelRenderer").into_iter().next().unwrap_or(&NULL) };
+    let panel = queue_panel(response);
     let mut tracks: Vec<Value> = Vec::new();
     let mut seed: Value = Value::Null;
     for item in a(panel, "contents").map(|v| v.as_slice()).unwrap_or(&[]) {
-        let mut row = o(item, "playlistPanelVideoRenderer");
-        let wrapper = o(item, "playlistPanelVideoWrapperRenderer");
-        if wrapper.is_object() {
-            let mut sides: Vec<&Value> = vec![o(o(wrapper, "primaryRenderer"), "playlistPanelVideoRenderer")];
-            for c in a(wrapper, "counterpart").map(|v| v.as_slice()).unwrap_or(&[]) {
-                sides.push(o(o(c, "counterpartRenderer"), "playlistPanelVideoRenderer"));
-            }
-            sides.retain(|x| x.is_object());
-            row = sides.iter().find(|side| radio_row(side).map_or(false, |t| t["videoType"] == "song")).or(sides.first()).copied().unwrap_or(&NULL);
-        }
+        let row = queue_row(item);
         if !row.is_object() || o(row, "unplayableText").is_object() {
             continue;
         }
@@ -1272,12 +1287,29 @@ pub fn parse_radio_page(response: &Value, seed_id: &str) -> Value {
         }
         tracks.push(track);
     }
-    let cont = a(panel, "continuations").and_then(|v| v.first()).unwrap_or(&NULL);
-    let next = s(o(cont, "nextRadioContinuationData"), "continuation").or_else(|| s(o(cont, "nextContinuationData"), "continuation"));
     let mut m = Map::new();
     m.insert("tracks".into(), json!(tracks));
-    m.insert("next".into(), opt_str(next));
+    m.insert("next".into(), opt_str(queue_next(panel)));
     m.insert("seed".into(), seed);
+    Value::Object(m)
+}
+
+/// One page of a pasted Mix: `{title, tracks, next}`. Unlike the radio, the first (selected) song stays in.
+pub fn parse_mix_page(response: &Value) -> Value {
+    let panel = queue_panel(response);
+    let tracks: Vec<Value> = a(panel, "contents")
+        .map(|v| v.as_slice())
+        .unwrap_or(&[])
+        .iter()
+        .map(queue_row)
+        .filter(|row| row.is_object() && !o(row, "unplayableText").is_object())
+        .filter_map(radio_row)
+        .collect();
+    let title = panel.get("title").and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| js_trim(&text(o(panel, "titleText"))).to_string());
+    let mut m = Map::new();
+    m.insert("title".into(), json!(title));
+    m.insert("tracks".into(), json!(tracks));
+    m.insert("next".into(), opt_str(queue_next(panel)));
     Value::Object(m)
 }
 
@@ -1305,4 +1337,30 @@ pub fn browse_to_artist(item: &Value) -> Value {
 
 fn opt_str(v: Option<String>) -> Value {
     v.map(Value::String).unwrap_or(Value::Null)
+}
+
+/// The signed-in library's playlists page (first page or continuation): `{items, next}`.
+pub fn parse_library_playlists(response: &Value) -> Value {
+    let mut items: Vec<Value> = Vec::new();
+    let rows = collect_renderers(response, "musicTwoRowItemRenderer").into_iter().chain(collect_renderers(response, "musicResponsiveListItemRenderer"));
+    for row in rows {
+        let Some(id) = s(o(o(row, "navigationEndpoint"), "browseEndpoint"), "browseId").and_then(|b| b.strip_prefix("VL").map(str::to_string)) else { continue };
+        let col = |i: usize| text(o(o(a(row, "flexColumns").and_then(|c| c.get(i)).unwrap_or(&NULL), "musicResponsiveListItemFlexColumnRenderer"), "text"));
+        let pick = |key: &str, i: usize| { let t = text(o(row, key)); if t.is_empty() { col(i) } else { t } };
+        let title = js_trim(&pick("title", 0)).to_string();
+        if title.is_empty() {
+            continue;
+        }
+        let holder = if row.get("thumbnailRenderer").is_some() { "thumbnailRenderer" } else { "thumbnail" };
+        let thumbs = o(o(o(row, holder), "musicThumbnailRenderer"), "thumbnail").get("thumbnails").unwrap_or(&NULL);
+        items.push(json!({"id": id, "title": title, "subtitle": pick("subtitle", 1), "thumb": best_thumb_url(thumbs)}));
+    }
+    json!({"items": items, "next": continuation_token(response)})
+}
+
+/// `account/account_menu`: `{name}` of the signed-in account, or null when nobody is.
+pub fn parse_account(response: &Value) -> Value {
+    let header = collect_renderers(response, "activeAccountHeaderRenderer").into_iter().next().unwrap_or(&NULL);
+    let name = js_trim(&text(o(header, "accountName"))).to_string();
+    if name.is_empty() { Value::Null } else { json!({"name": name}) }
 }

@@ -27,4 +27,6 @@ You are the maintainer of **Blutheist**, a finished native Android music player 
 
 If files were removed by a change, the push command must remove them from the repository too.
 
-**Start:** confirm you have read `HANDOFF.md`, then ask what I want changed.
+**Work in progress:** `HANDOFF.md` section 5b (YouTube import and YouTube Music connect), three phases. Phases 1 and 2 are written. If I send a CI log or bug for them, fix that first; otherwise do the next phase only, then stop for my test.
+
+**Start:** confirm you have read `HANDOFF.md`, then continue section 5b.

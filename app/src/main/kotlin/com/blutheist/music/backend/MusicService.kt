@@ -48,6 +48,7 @@ class MusicService(
         const val DURATION_CACHE_MAX = 2000
         const val LINK_CACHE_MAX = 200
         private val LINK_FATAL = Regex("private|removed|terminated|live|started|copyright|country", RegexOption.IGNORE_CASE)
+        private const val MIX_MAX = 100
         private val PLAYLIST_ID = Regex("^VL|^PL|^OLAK5uy")
         private val YEAR = Regex("^\\d{4}\\z")
     }
@@ -191,13 +192,13 @@ class MusicService(
     suspend fun getPodcasts(): JsonArray = YtmParser.podcastShelves(withRetry { main.browse("FEmusic_non_music_audio") })
 
     /** The rest of a paged shelf, following continuation tokens; a page that still fails after its retry ends the list. */
-    private suspend fun restOfShelf(first: String?, creditJson: String): List<JsonObject> {
+    private suspend fun restOfShelf(tube: InnerTube, first: String?, creditJson: String): List<JsonObject> {
         val out = ArrayList<JsonObject>()
         var token = first
         var page = 0
         while (!token.isNullOrEmpty() && page < MAX_SHELF_PAGES) {
             val t = token
-            val raw = try { withRetry { main.browseContinuation(t) } } catch (e: CancellationException) { throw e } catch (_: Throwable) { null } ?: break
+            val raw = try { withRetry { tube.browseContinuation(t) } } catch (e: CancellationException) { throw e } catch (_: Throwable) { null } ?: break
             val next = YtmParser.playlistContinuation(raw, creditJson)
             val songs = next.arr("songs").mapNotNull { it as? JsonObject }
             if (songs.isEmpty()) break
@@ -215,7 +216,7 @@ class MusicService(
         val tracks = parsed.arr("tracks").mapNotNull { it as? JsonObject }.toMutableList()
         val header = parsed.obj("header")
         parsed.str("continuation")?.takeIf { it.isNotEmpty() }?.let { cont ->
-            val more = restOfShelf(cont, YtmParser.pageCredit(raw).toString())
+            val more = restOfShelf(main, cont, YtmParser.pageCredit(raw).toString())
             val seen = tracks.mapNotNull { it.str("id") }.toHashSet()
             val thumb = header?.str("thumb") ?: ""
             for (t in more) {
@@ -243,11 +244,69 @@ class MusicService(
         return buildJsonObject { put("album", album); put("tracks", JsonArray(tracks)) }
     }
 
+    // ---- pasted list links ----
+
+    private val links = HashMap<String, YouTubeListLink>()
+    private val mixes = HashMap<String, JsonObject>()
+
+    /** Remembers a pasted list and returns the id its page opens with. A fresh paste reads a Mix anew. */
+    fun openListLink(link: YouTubeListLink): String {
+        synchronized(links) {
+            if (links[link.listId] != link) mixes.remove(link.listId)
+            links[link.listId] = link
+        }
+        return "VL${link.listId}"
+    }
+
+    /** The pasted link behind a playlist page, or null when the page wasn't opened from one. */
+    fun linkedList(playlistId: String): YouTubeListLink? = synchronized(links) { links[playlistId.removePrefix("VL")] }
+
+    /** A Mix never ends: the first [MIX_MAX] songs. Kept for the session, so what is shown is what plays and saves. */
+    private suspend fun mixPage(link: YouTubeListLink): JsonObject {
+        synchronized(links) { mixes[link.listId] }?.let { return it }
+        val seed = link.seedVideoId
+        val tracks = LinkedHashMap<String, JsonObject>()
+        var title = ""
+        var token: String? = null
+        do {
+            val page = try {
+                YtmParser.mixPage(withRetry { main.queue(link.listId, seed, token) })
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                if (tracks.isEmpty()) throw e
+                break // a later page that fails leaves the songs already read
+            }
+            if (title.isEmpty()) title = page.str("title").orEmpty()
+            val before = tracks.size
+            page.arr("tracks").forEach { t -> (t as? JsonObject)?.let { o -> o.str("id")?.let { tracks.putIfAbsent(it, o) } } }
+            token = page.str("next")
+        } while (tracks.size > before && tracks.size < MIX_MAX && !token.isNullOrEmpty())
+        if (tracks.isEmpty()) throw IllegalStateException("No songs in this Mix")
+        val list = tracks.values.take(MIX_MAX)
+        val result = buildJsonObject {
+            put("title", title.ifEmpty { "YouTube Mix" })
+            put("credit", "YouTube Mix")
+            put("meta", "MIX • ${list.size} TRACKS")
+            put("thumb", list.first().str("thumb").orEmpty())
+            put("tracks", JsonArray(list))
+        }
+        synchronized(links) { mixes[link.listId] = result }
+        return result
+    }
+
     /** A remote (YouTube) playlist page — title, credit line, "PLAYLIST • N TRACKS" metadata and its own tracks. */
     suspend fun getPlaylistPage(playlistId: String): JsonObject {
+        linkedList(playlistId)?.takeIf { it.isMix }?.let { return mixPage(it) }
+        return playlistPageVia(main, playlistId)
+    }
+
+    /** The playlist page as [tube]'s session sees it; [check] may refuse the first answer (a session that ran out). */
+    suspend fun playlistPageVia(tube: InnerTube, playlistId: String, check: (String) -> Unit = {}): JsonObject {
         val id = if (PLAYLIST_ID.containsMatchIn(playlistId)) playlistId else "VL$playlistId"
-        val raw = withRetry { main.browse(id) }
-        val more = restOfShelf(YtmParser.playlistShelfContinuation(raw), YtmParser.pageCredit(raw).toString())
+        val raw = withRetry { tube.browse(id) }
+        check(raw)
+        val more = restOfShelf(tube, YtmParser.playlistShelfContinuation(raw), YtmParser.pageCredit(raw).toString())
         return YtmParser.remotePlaylistPage(raw, JsonArray(more).toString())
     }
 

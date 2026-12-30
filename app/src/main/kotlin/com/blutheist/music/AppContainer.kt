@@ -237,7 +237,7 @@ class AppContainer(private val app: Application) {
 
     /** Playlist links, export/import files and the import page's pending lists (lib/playlistShare.ts, importSongs.ts). */
     val sharing: Sharing by lazy {
-        Sharing(app, scope, library, ui) { link -> spotify.publicPlaylist(link) }
+        Sharing(app, scope, library, ui, { link -> spotify.publicPlaylist(link) }, music::openListLink, music::getPlaylist)
     }
     /** Folder menus and drops on the collection pages (lib/collection.ts). */
     val collectionPages: CollectionPages by lazy { CollectionPages(scope, library, ui, music) }
@@ -348,6 +348,54 @@ class AppContainer(private val app: Application) {
         )
     }
 
+    // ---- YouTube Music account ----
+    val ytMusic: com.blutheist.music.data.YtMusic by lazy { com.blutheist.music.data.YtMusic(files, secrets, http, music) }
+    val ytMusicHub: com.blutheist.music.playback.YtMusicHub by lazy { com.blutheist.music.playback.YtMusicHub(files, ytMusic) }
+
+    /** "Connect" asks first: this sign-in is unofficial and reaches a whole Google account. */
+    fun connectYtMusic() {
+        if (ytMusicHub.state.value.connecting) return
+        ui.openDialog(
+            com.blutheist.music.data.DialogRequest(
+                title = "Connect YouTube Music?",
+                body = "You'll sign in to Google in a window of its own. The session stays encrypted on this device. This isn't " +
+                    "an official YouTube feature: it may stop working, it isn't allowed by YouTube's terms, and it could put your account at risk.",
+                confirmLabel = "Continue",
+                onConfirm = { signInToYtMusic() },
+            ),
+        )
+    }
+
+    private fun signInToYtMusic() {
+        mainScope.launch {
+            try {
+                if (!ytMusicHub.connect { YtMusicSignIn.request(app) }) return@launch
+                val s = ytMusicHub.state.value
+                val problem = s.status.problem
+                if (problem != null) ui.toast(problem, ToastKind.ERROR)
+                else ui.toast("Connected YouTube Music" + (s.status.name?.let { " as $it" } ?: "") + " • ${s.playlists.size} playlists", ToastKind.SUCCESS)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val message = (e as? com.blutheist.music.data.YtMusicSessionError)?.message
+                ui.toast(message ?: "Couldn't connect YouTube Music.", ToastKind.ERROR)
+            }
+        }
+    }
+
+    fun askToDisconnectYtMusic() {
+        ui.openDialog(
+            com.blutheist.music.data.DialogRequest(
+                title = "Disconnect YouTube Music?",
+                body = "Blutheist forgets your YouTube Music session and its playlists here. Playlists you saved to your library stay.",
+                confirmLabel = "Disconnect", danger = true,
+                onConfirm = { mainScope.launch { runQuietly { ytMusicHub.disconnect(); ui.toast("YouTube Music disconnected") } } },
+            ),
+        )
+    }
+
+    fun reloadYtMusic() { mainScope.launch { runQuietly { ytMusicHub.reload() } } }
+
     /** The menu's "Connect Spotify": the sign-in screen, then the account's playlists. */
     fun connectSpotify() {
         if (spotifyHub.state.value.connecting) return
@@ -457,6 +505,8 @@ class AppContainer(private val app: Application) {
                 // Someone already connected to Spotify: its web player is read before the first playlist needs it (lib/spotify.ts).
                 mainScope.launch { recs.introDone.await(); spotifyWatch.start() }
                 mainScope.launch { online.reconnected.collect { spotifyWatch.onOnline() } }
+                // a connected account's lists are read again once the app is up
+                mainScope.launch { recs.introDone.await(); runQuietly { ytMusicHub.refresh() } }
                 safely { updater.start() } // does nothing while updates are switched off
                 safely { music.setDiscoveryGlobal(true) }
                 safely { recs.start() }

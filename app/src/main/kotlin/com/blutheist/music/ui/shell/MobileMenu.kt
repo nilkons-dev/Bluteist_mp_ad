@@ -414,7 +414,7 @@ internal fun CreatePill(container: AppContainer, owner: String = "create-drawer"
         val items = listOf(
             MenuItem(label = "Playlist", note = "Create a playlist with songs", icon = "ListPlus", action = { newPlaylist() }),
             MenuItem(label = "Folder", note = "Organize your playlists", icon = "Folder", action = { container.collectionPages.askForNewFolder() }),
-            MenuItem(label = "Import from Spotify or a list", note = "Paste a playlist link or song names", icon = "ClipboardList", action = { container.sharing.askToImportPlaylist() }),
+            MenuItem(label = "Import from Spotify or YouTube", note = "Spotify, YT Music, Mix link or song list", icon = "ClipboardList", action = { container.sharing.askToImportPlaylist() }),
             MenuItem(label = "Import a file", note = ".csv, .txt, .m3u8 or Blutheist .json", icon = "FileUp", action = { container.sharing.importPlaylistFile() }),
         )
         val at = spot[0]

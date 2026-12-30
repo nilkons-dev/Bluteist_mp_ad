@@ -52,8 +52,14 @@ class InnerTube(
     private val country: String = Market.fromDevice(),
     private val language: String = Market.displayLanguage(),
     private val baseUrl: String = "https://music.youtube.com",
+    /** The cookie header of a signed-in session; only the library client has one. Search and playback stay anonymous. */
+    private val cookie: (() -> String?)? = null,
 ) {
-    private class Session(val clientVersion: String, val visitorData: String?, val apiKey: String)
+    private class Session(
+        val clientVersion: String, val visitorData: String?, val apiKey: String,
+        /** which of the signed-in accounts, and its brand channel */
+        val authUser: String? = null, val pageId: String? = null,
+    )
 
     private val lock = Mutex()
     @Volatile private var session: Session? = null
@@ -106,6 +112,19 @@ class InnerTube(
         if (!token.isNullOrEmpty()) put("continuation", token)
     })
 
+    /** The player's queue for any list (a pasted Mix), optionally starting at [videoId]. */
+    suspend fun queue(playlistId: String, videoId: String? = null, token: String? = null): String = call("next", buildJsonObject {
+        if (videoId != null) put("videoId", videoId)
+        put("playlistId", playlistId)
+        put("enablePersistentPlaylistPanel", true)
+        put("isAudioOnly", true)
+        put("tunerSettingValue", "AUTOMIX_SETTING_NORMAL")
+        if (!token.isNullOrEmpty()) put("continuation", token)
+    })
+
+    /** The signed-in account's menu (its name). */
+    suspend fun accountMenu(): String = call("account/account_menu", buildJsonObject { })
+
     /** Visitor id of the current session (the PO token is minted against it), bootstrapping if needed. */
     suspend fun visitorData(): String? = ensureSession().visitorData
 
@@ -157,6 +176,15 @@ class InnerTube(
             .header("X-YouTube-Client-Name", CLIENT_ID)
             .header("X-YouTube-Client-Version", s.clientVersion)
         s.visitorData?.let { builder.header("X-Goog-Visitor-Id", it) }
+        cookie?.invoke()?.let { signed ->
+            YtmAuth.authorization(signed, System.currentTimeMillis() / 1000)?.let { auth ->
+                builder.header("Cookie", signed)
+                    .header("Authorization", auth)
+                    .header("X-Origin", YtmAuth.ORIGIN)
+                    .header("X-Goog-AuthUser", s.authUser ?: "0")
+                s.pageId?.let { builder.header("X-Goog-PageId", it) }
+            }
+        }
         return execute(builder.build()) { r ->
             val text = r.body?.string().orEmpty()
             if (!r.isSuccessful) throw InnerTubeException("HTTP ${r.code} on $endpoint", r.code)
@@ -199,9 +227,9 @@ class InnerTube(
     /** Reads `ytcfg` off the music.youtube.com home page; any failure falls back to pinned values (a session without visitor id still works). */
     private suspend fun bootstrap(): Session {
         val html = try {
-            execute(
-                Request.Builder().url("$baseUrl/").header("User-Agent", USER_AGENT).header("Accept-Language", language).build()
-            ) { r -> if (r.isSuccessful) r.body?.string().orEmpty() else "" }
+            val page = Request.Builder().url("$baseUrl/").header("User-Agent", USER_AGENT).header("Accept-Language", language)
+            cookie?.invoke()?.let { page.header("Cookie", it) }
+            execute(page.build()) { r -> if (r.isSuccessful) r.body?.string().orEmpty() else "" }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -217,6 +245,8 @@ class InnerTube(
             clientVersion = grab("INNERTUBE_CONTEXT_CLIENT_VERSION")?.takeIf { VERSION.matches(it) } ?: FALLBACK_VERSION,
             visitorData = grab("VISITOR_DATA")?.let { unescape(it) },
             apiKey = grab("INNERTUBE_API_KEY")?.takeIf { KEY.matches(it) } ?: FALLBACK_KEY,
+            authUser = grab("SESSION_INDEX")?.takeIf { it.all(Char::isDigit) },
+            pageId = grab("DELEGATED_SESSION_ID")?.takeIf { it.all(Char::isDigit) },
         )
     }
 

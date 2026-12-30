@@ -66,6 +66,7 @@ import com.blutheist.music.playback.CollectionPages
 import com.blutheist.music.ui.components.Artwork
 import com.blutheist.music.ui.components.ProfileAvatar
 import com.blutheist.music.ui.components.SpotifyIcon
+import com.blutheist.music.ui.components.YtMusicIcon
 import com.blutheist.music.ui.theme.LocalAppearance
 import com.blutheist.music.ui.theme.LocalColors
 import java.util.Date
@@ -303,10 +304,14 @@ fun accountGroups(container: AppContainer, s: Settings, density: Float): List<Se
         "Connected services",
         note = "Connecting signs in to Spotify in a window of its own. Blutheist keeps that session on this device for this " +
             "Blutheist account, encrypted, and never uploads it. It reads your playlists the way Spotify's web player does, which " +
-            "isn't an official Spotify feature: it may stop working, and it isn't allowed by Spotify's terms. Songs are found to play.",
+            "isn't an official Spotify feature: it may stop working, and it isn't allowed by Spotify's terms. Songs are found to play. " +
+            "YouTube Music works the same way: your Google session stays encrypted on this device, it isn't an official feature, " +
+            "and it could put your account at risk.",
         rows = listOf(
             SetRow("", "Spotify", words = "Connect Disconnect Reconnect playlists", glyph = { SpotifyIcon(18.dp) },
                 control = { SpotifyButtons(container) }, wide = { SpotifyNote(container) }),
+            SetRow("", "YouTube Music", words = "Connect Disconnect Reconnect playlists liked Google", glyph = { YtMusicIcon(18.dp) },
+                control = { YtMusicButtons(container) }, wide = { YtMusicNote(container) }),
             SetRow(
                 "Languages", "Song versions", "When a song has versions in several languages, imports and Spotify playlists pick this one",
                 words = (listOf("") + Spotify.MATCH_LANGUAGES).joinToString(" ", transform = labels),
@@ -353,6 +358,36 @@ fun accountGroups(container: AppContainer, s: Settings, density: Float): List<Se
         )
     }
     return groups
+}
+
+@Composable
+private fun YtMusicNote(container: AppContainer) {
+    val c = LocalColors.current
+    val account by container.ytMusicHub.state.collectAsStateWithLifecycle()
+    val status = account.status
+    val note = if (account.connecting) {
+        "Finish signing in in the YouTube Music window"
+    } else if (status.connected) {
+        status.problem ?: ((status.name?.let { "Connected as $it" } ?: "Connected") + " • ${account.playlists.size} playlists")
+    } else {
+        "Your playlists and Liked Music"
+    }
+    BasicText(note, Modifier.padding(start = 50.dp), style = TextStyle(color = c.inkDim, fontSize = 13.sp, lineHeight = 18.sp))
+}
+
+@Composable
+private fun YtMusicButtons(container: AppContainer) {
+    val account by container.ytMusicHub.state.collectAsStateWithLifecycle()
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (account.status.connected) {
+            if (account.status.problem != null) Pill("Reconnect") { container.connectYtMusic() }
+            Pill("Disconnect") { container.askToDisconnectYtMusic() }
+        } else {
+            Pill(if (account.connecting) "Connecting\u2026" else "Connect", primary = true, enabled = !account.connecting) {
+                container.connectYtMusic()
+            }
+        }
+    }
 }
 
 /** The Spotify row's live line. */

@@ -5,6 +5,7 @@ This file is the source of truth for the project. A person or an AI should be ab
 ## 1. Status
 - **Version 2.0.0** (`versionCode 100`). The owner declared the project **complete** on 28 December 2026. No step is pending.
 - New work starts only when the owner asks for it.
+- **30 December 2026:** YouTube link import and YouTube Music connect requested (section 5b). **Phases 1 and 2 of 3 are written; no CI or phone result has been reported for either.**
 - **29 December 2026:** Discord Rich Presence added at the owner's request (section 5a). Not yet compiled by CI or tried on a phone.
 - Repository: `nilkons-dev/Bluteist_mp_ad` (public). `main` is the native app. `native` holds an older porting snapshot; `old-app-backup` holds the original Electron/React app.
 
@@ -83,10 +84,51 @@ Adapted from LastWave (GPL-3.0, see `NOTICE`). The app binds to the Discord app'
 - The interface is Discord's internal one and can change. Debug with `adb logcat -s DiscordPresence DiscordIpcTransport`.
 - On a phone, still to check: card appears, song change, seek, pause, switch off, swipe away from recents.
 
+## 5b. YouTube import and YouTube Music connect (requested 30 December 2026)
+
+One phase per delivery. After each: update this file and `MASTER_PROMPT.md`, give the source zip and the two push commands, then wait for the owner's CI result and phone test.
+
+### Phase 1 — paste a link (written)
+- `backend/YouTubeListLink.kt`: pure parser for playlist and Mix links (test: `YouTubeListLinkTest`).
+- `InnerTube.queue()`, `ytm::parse_mix_page` (Rust op 23, test `native/tests/mix_page.rs`), `MusicService.openListLink()` / `mixPage()` (first 100 songs, cached per session).
+- Search bar: a list link shows a Mix/playlist card (Open, Play, Save), plus the song card when the link also names a song.
+- Import dialog ("Import from Spotify or YouTube"): a YouTube link opens the list page, which has "Save to Your Library".
+- Old radio and pasted-song behaviour is unchanged.
+- Checked here: Rust tests (`--lib --tests`), the new Kotlin test, syntax check of the changed Kotlin files. **Not** checked: Android compile, real YouTube responses, phone.
+- Phone test: Mix link and YT Music playlist link in both places; Play, Save; a plain song link; a Spotify link; a song list.
+
+### Phase 2 — YouTube Music connect (written)
+The owner chose the web-sign-in cookie method (unofficial; the account risk was explained).
+- `YtMusicLoginActivity`: Google sign-in in a WebView; takes the `music.youtube.com` cookie header, then removes all WebView cookies. Google may refuse WebView sign-in; report it, do not work around it silently.
+- `data/YtMusic.kt`: cookie sealed with `KeystoreSecrets` in the `ytmusic` store (refused if it cannot be encrypted); not in sync or backup; removed on disconnect and data reset. Has its own `InnerTube` with `SAPISIDHASH` (`backend/YtmAuth.kt`) and no redirects, so search and playback stay anonymous.
+- `playback/YtMusicHub.kt`: status and playlists (`Liked Music` = `LM` first), cached in `ytmusic-ui-cache`.
+- `ytm::parse_library_playlists` / `parse_account` (ops 24, 25). Fixtures are hand-made, **not real responses**.
+- `YtMusic.playlistPage(id)` reads a list's songs through the signed-in session (ready for phase 3).
+- Settings -> Account -> Connected services: "YouTube Music" under Spotify (`YtMusicIcon`), with confirm dialogs.
+- Checked here: Rust tests, `YtmAuthTest`, stub type-check of `YtMusic`/`YtMusicHub`. **Not** checked: Android compile, real sign-in, real library responses.
+- Phone test: connect (note any Google refusal), name and playlist count, restart the app, disconnect; then that search, playback and Spotify still work.
+
+### Phase 3 — YouTube Music in the app (next, after the owner confirms Phase 2 on a phone)
+- Mirror every place Spotify appears (grep `spotify` in `ui/`): Library card and rows directly under the Spotify section, menu drawer, collection pages, play, queue, download, save. Data: `container.ytMusicHub.state`; songs: `container.ytMusic.playlistPage(id)`.
+- Route those pages through `YtMusic.playlistPage`, not `MusicService.getPlaylistPage` (which is anonymous).
+- Use `YtMusicIcon` wherever the Spotify mark is used.
+- With an account connected, private links (`LL`, `LM`, `WL`) and personal Mixes should use it.
+
+### Push commands (Phase 2; zip in Downloads)
+PowerShell:
+```powershell
+$z="$HOME\Downloads\Blutheist-phase2.zip"; $d="$env:TEMP\blu-$(Get-Random)"; if (Test-Path $z) { git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git $d; if ($LASTEXITCODE -eq 0) { Expand-Archive $z -DestinationPath $d -Force; git -C $d add -A; git -C $d commit -m "Phase 2: connect YouTube Music"; git -C $d push origin HEAD:main } } else { Write-Host "Zip not found: $z" }
+```
+Termux (once: `pkg install git unzip && termux-setup-storage`):
+```sh
+z=~/storage/downloads/Blutheist-phase2.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && git add -A && git commit -m "Phase 2: connect YouTube Music" && git push origin HEAD:main; cd ~
+```
+For later phases change the zip name and commit message. The commands overlay files only: add `git rm` for any file a phase deletes.
+
 ## 6. Fixed decisions
 - `ACCOUNTS_ENABLED = false` and `UPDATES_ENABLED = false`, as in the original. Accounts and room modals are unreachable and were not ported; Room shows "Coming soon".
 - `allowBackup = false`. No `RECORD_AUDIO`, `MANAGE_EXTERNAL_STORAGE`, battery-optimisation request or cleartext traffic.
-- YouTube cookies and the Spotify `sp_dc` value never go into sync or backup.
+- YouTube cookies (including the YouTube Music session) and the Spotify `sp_dc` value never go into sync or backup.
 - Supabase URL and key come from environment variables, never from the repository.
 - The README does not name streaming sources or APIs (owner's choice).
 - The live spectrum is computed from the player's own audio.

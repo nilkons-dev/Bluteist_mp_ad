@@ -102,11 +102,13 @@ class AccountFlows(private val c: AppContainer) {
         c.downloads.reset()
         c.localLibrary.reset()
         c.spotify.forgetAll()
+        c.ytMusic.disconnect()
         c.writer.discardAll()
         c.files.resetAll(listOf(c.localArt.dir))
         c.downloadedFiles.noteLibrary(null)
         c.rehydrate()
         c.reloadSpotify()
+        c.reloadYtMusic()
         c.refreshSession()
     }
 }

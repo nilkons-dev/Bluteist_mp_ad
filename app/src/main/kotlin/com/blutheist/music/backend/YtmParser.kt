@@ -49,6 +49,15 @@ object YtmParser {
     /** `{tracks, next, seed}`; the seed row and unplayable rows are left out. */
     fun radioPage(raw: String, seedId: String): JsonObject = run(15, raw, seedId) as? JsonObject ?: JsonObject(emptyMap())
 
+    /** `{title, tracks, next}` of a pasted Mix: every row of the queue, the first song included. */
+    fun mixPage(raw: String): JsonObject = run(23, raw) as? JsonObject ?: JsonObject(emptyMap())
+
+    /** `{items: [{id, title, subtitle, thumb}], next}` of the signed-in library's playlists. */
+    fun libraryPlaylists(raw: String): JsonObject = run(24, raw) as? JsonObject ?: JsonObject(emptyMap())
+
+    /** `{name}` of the signed-in account, or null. */
+    fun account(raw: String): JsonObject? = run(25, raw) as? JsonObject
+
     /** `{artist, album?, durationSec}` or null when the video isn't in the queue. */
     fun queueCredits(raw: String, videoId: String): JsonObject? = run(16, raw, videoId) as? JsonObject
     fun browseToAlbum(itemJson: String): JsonObject = run(17, itemJson) as? JsonObject ?: JsonObject(emptyMap())

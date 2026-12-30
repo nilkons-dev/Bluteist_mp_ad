@@ -16,6 +16,8 @@ run() {
 run util.FormatTest $M/util/Format.kt $T/util/FormatTest.kt
 run audio.EqMathTest $M/audio/EqMath.kt $T/audio/EqMathTest.kt
 run backend.StreamPickTest $M/backend/StreamPick.kt $T/backend/StreamPickTest.kt
+run backend.YtmAuthTest $M/backend/YtmAuth.kt $T/backend/YtmAuthTest.kt
+run backend.YouTubeListLinkTest $M/backend/YouTubeListLink.kt $T/backend/YouTubeListLinkTest.kt
 run backend.BackendHelpersTest $M/backend/LocalPaths.kt $M/backend/AudioTypes.kt $M/backend/HanFold.kt $T/backend/BackendHelpersTest.kt
 run data.SyncRestoreTest $M/util/Quiet.kt $M/data/SyncRestore.kt $T/data/SyncRestoreTest.kt
 run covers.CoversTest $M/covers/CoverDrum.kt $M/covers/CoverDrumData.kt $M/covers/PlaylistCovers.kt $T/covers/CoversTest.kt

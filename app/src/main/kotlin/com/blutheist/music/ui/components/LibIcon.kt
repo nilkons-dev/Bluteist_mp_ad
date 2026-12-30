@@ -1,5 +1,6 @@
 package com.blutheist.music.ui.components
 
+import androidx.compose.ui.graphics.Path
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -71,4 +72,18 @@ fun LibIcon(kind: String, size: Dp, color: Color, modifier: Modifier = Modifier,
 fun SpotifyIcon(size: Dp, modifier: Modifier = Modifier) {
     val path = remember { parse(SPOTIFY) }
     Canvas(modifier.size(size)) { scale(this.size.width / 24f, pivot = Offset.Zero) { drawPath(path, Color(0xFF1ED760)) } }
+}
+
+/** The red YouTube Music circle: a white ring around a play triangle (drawn on a 1932-unit square). */
+@Composable
+fun YtMusicIcon(size: Dp, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(size)) {
+        val u = this.size.width / 1932f
+        drawCircle(Color(0xFFFF0000), 966f * u)
+        drawCircle(Color.White, 483f * u, style = Stroke(44f * u))
+        drawPath(
+            Path().apply { moveTo(790f * u, 714f * u); lineTo(1218f * u, 955f * u); lineTo(790f * u, 1218f * u); close() },
+            Color.White,
+        )
+    }
 }

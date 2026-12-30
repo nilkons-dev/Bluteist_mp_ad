@@ -54,6 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.blutheist.music.AppContainer
 import com.blutheist.music.backend.Track
 import com.blutheist.music.backend.VideoUnavailableException
+import com.blutheist.music.backend.YouTubeListLink
 import com.blutheist.music.data.PlayerStore
 import com.blutheist.music.data.RecentItem
 import com.blutheist.music.data.View
@@ -73,13 +74,16 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-/** `LinkResult`: what a pasted YouTube link points at. */
+/** `LinkResult`: what a pasted YouTube link points at — a list, a song, or both (a song copied from inside a list). */
 @Composable
-internal fun LinkResult(container: AppContainer, link: JsonObject, modifier: Modifier = Modifier) {
-    val kind = (link["kind"] as? JsonPrimitive)?.content
+internal fun LinkResult(container: AppContainer, link: JsonObject?, list: YouTubeListLink?, modifier: Modifier = Modifier) {
+    val kind = (link?.get("kind") as? JsonPrimitive)?.content
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 24.dp)) {
-        if (kind == "playlist") LinkPlaylist(container, (link["listId"] as? JsonPrimitive)?.content.orEmpty())
-        else LinkVideo(container, (link["videoId"] as? JsonPrimitive)?.content.orEmpty())
+        if (list != null) LinkPlaylist(container, list)
+        if (kind == "video") {
+            if (list != null) Box(Modifier.size(24.dp))
+            LinkVideo(container, (link["videoId"] as? JsonPrimitive)?.content.orEmpty())
+        }
     }
 }
 
@@ -93,13 +97,15 @@ private fun LinkHeading(text: String) {
 
 private val CardShape = RoundedCornerShape(12.dp)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LinkPlaylist(container: AppContainer, listId: String) {
+private fun LinkPlaylist(container: AppContainer, list: YouTubeListLink) {
     val c = LocalColors.current
     val scope = rememberCoroutineScope()
-    val browseId = "VL$listId"
+    val browseId = remember(list) { container.music.openListLink(list) }
+    val noun = if (list.isMix) "Mix" else "playlist"
     Column(Modifier.fillMaxWidth().slideUpOnce()) {
-        LinkHeading("Playlist")
+        LinkHeading(if (list.isMix) "Mix" else "Playlist")
         Row(
             Modifier.fillMaxWidth().background(c.inkHi.copy(alpha = 0.04f), CardShape).padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -110,7 +116,7 @@ private fun LinkPlaylist(container: AppContainer, listId: String) {
             }
             Column(Modifier.weight(1f)) {
                 BasicText(
-                    "Playlist from your link",
+                    "${if (list.isMix) "Mix" else "Playlist"} from your link",
                     style = TextStyle(color = c.inkHi, fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp),
                 )
                 BasicText(
@@ -119,9 +125,13 @@ private fun LinkPlaylist(container: AppContainer, listId: String) {
                 )
             }
         }
-        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlineButton("ListMusic", "Open playlist", filled = false) { container.ui.navigate(View(ViewName.YTPLAYLIST, browseId)) }
+        FlowRow(
+            Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            OutlineButton("ListMusic", "Open $noun", filled = false) { container.ui.navigate(View(ViewName.YTPLAYLIST, browseId)) }
             OutlineButton("Play", "Play", filled = true) { scope.launch { container.collections.playPlaylist(browseId) } }
+            OutlineButton("ListPlus", "Save", filled = false) { container.sharing.saveLinkedList(browseId) }
         }
     }
 }

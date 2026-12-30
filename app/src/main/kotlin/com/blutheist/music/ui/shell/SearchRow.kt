@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Popup
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.blutheist.music.AppContainer
+import com.blutheist.music.backend.YouTubeListLink
 import com.blutheist.music.backend.Track
 import com.blutheist.music.data.*
 import com.blutheist.music.data.TrackJson
@@ -75,7 +76,7 @@ fun SearchRow(container: AppContainer) {
                         .jsonArray.filterIsInstance<JsonObject>()
                 }.getOrDefault(items)
             },
-            isLink = { Recs.youtubeLink(it) != null },
+            isLink = { Recs.youtubeLink(it) != null || YouTubeListLink.parse(it) != null },
         )
     }
     val uiState by ui.state.collectAsStateWithLifecycle()
@@ -101,7 +102,7 @@ fun SearchRow(container: AppContainer) {
         val t = text.trim()
         if (t.isEmpty()) return
         ui.setSearchQuery(t)
-        if (Recs.youtubeLink(t) == null) container.recents.pushSearch(t)
+        if (Recs.youtubeLink(t) == null && YouTubeListLink.parse(t) == null) container.recents.pushSearch(t)
         leave()
         ui.navigate(View(ViewName.SEARCH))
     }
@@ -157,7 +158,9 @@ fun SearchRow(container: AppContainer) {
                     }
                     field = v
                     // a pasted song link searches at once
-                    if (changed && Recs.youtubeLink(v.text)?.text("kind") == "video") submit(v.text)
+                    // so does a pasted playlist or Mix link: many characters at once, unlike typing
+                    val pastedList = v.text.length - query.length > 1 && YouTubeListLink.parse(v.text) != null
+                    if (changed && (Recs.youtubeLink(v.text)?.text("kind") == "video" || pastedList)) submit(v.text)
                     else if (changed) ui.setSearchQuery(v.text)
                 },
                 modifier = Modifier.weight(1f).focusRequester(requester).onFocusChanged { focused = it.isFocused; container.shellNav.mobile.setSearchFocused(it.isFocused); if (it.isFocused) suggest.focus() }
