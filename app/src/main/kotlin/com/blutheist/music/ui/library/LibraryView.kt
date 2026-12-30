@@ -79,6 +79,7 @@ private fun LibraryView(container: AppContainer) {
     LaunchedEffect(spotify.status.connected) { if (spotify.status.connected) runQuietly { container.spotifyHub.refresh() } }
     val ytMusic by container.ytMusicHub.state.collectAsStateWithLifecycle()
     LaunchedEffect(ytMusic.status.connected) { if (ytMusic.status.connected) runQuietly { container.ytMusicHub.refresh() } }
+    val hidden by container.hiddenLists.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val screen = LocalDensity.current.density
     val list = rememberLazyListState()
@@ -158,17 +159,19 @@ private fun LibraryView(container: AppContainer) {
                 folderEntry(container, f, library.playlists.filter { it.folderId == f.id }, touched) { touched = it }
             })
         }
-        if (spotify.status.connected && spotify.playlists.isNotEmpty()) {
-            shelf("From Spotify", 20, spotify.playlists.sortedByDescending { it.id == "liked" }.map { sp ->
-                spotifyEntry(container, sp, spotify.status.name, screen) { id ->
+        val shownSpotify = spotify.playlists.filter { "sp:${it.id}" !in hidden }
+        if (spotify.status.connected && shownSpotify.isNotEmpty()) {
+            shelf("From Spotify", 20, shownSpotify.sortedByDescending { it.id == "liked" }.map { sp ->
+                spotifyEntry(container, sp, spotify.status.name, screen, inLibrary = true) { id ->
                     val url = if (id == null || id == "liked") "https://open.spotify.com/collection/tracks"
                     else "https://open.spotify.com/playlist/" + android.net.Uri.encode(id)
                     runQuietly { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
                 }
             })
         }
-        if (ytMusic.status.connected && ytMusic.playlists.isNotEmpty()) {
-            shelf("From YouTube Music", 20, ytMusic.playlists.map { ytMusicEntry(container, it, context, screen) })
+        val shownYtMusic = ytMusic.playlists.filter { "yt:${it.id}" !in hidden }
+        if (ytMusic.status.connected && shownYtMusic.isNotEmpty()) {
+            shelf("From YouTube Music", 20, shownYtMusic.map { ytMusicEntry(container, it, context, screen, inLibrary = true) })
         }
         if (playlists.isNotEmpty()) {
             shelf("Playlists", 20, playlists.map { p -> playlistEntry(container, p, touched) { touched = it } })

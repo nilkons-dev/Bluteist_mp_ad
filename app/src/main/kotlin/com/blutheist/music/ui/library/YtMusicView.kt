@@ -43,11 +43,17 @@ internal fun openOnYtMusic(context: Context, id: String?) {
 }
 
 /** One YouTube Music playlist as a stack of covers; the Library page shows the same ones. */
-internal fun ytMusicEntry(container: AppContainer, p: YtMusicPlaylistInfo, context: Context, density: Float) =
+internal fun ytMusicEntry(container: AppContainer, p: YtMusicPlaylistInfo, context: Context, density: Float, inLibrary: Boolean = false) =
     Entry("yt:${p.id}") { modifier ->
         val isLiked = p.id == YtMusic.LIKED
         var at by remember { mutableStateOf(Offset.Zero) }
-        fun menu(x: Float, y: Float) = container.ui.openContextMenu(x, y, listOf(MenuItem("Open in YouTube Music", icon = "ExternalLink", action = { openOnYtMusic(context, p.id) })))
+        fun menu(x: Float, y: Float) = container.ui.openContextMenu(x, y, listOfNotNull(
+            MenuItem("Open in YouTube Music", icon = "ExternalLink", action = { openOnYtMusic(context, p.id) }),
+            if (!inLibrary) null else MenuItem("Remove from Library", icon = "Trash2", danger = true, separatorBefore = true, action = {
+            container.hiddenLists.hide("yt:${p.id}")
+            container.ui.toast("Removed from your library")
+        }),
+        ))
         CoverStack(
             covers = listOf(if (isLiked) null else p.thumb),
             title = p.name,

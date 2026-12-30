@@ -98,6 +98,13 @@ internal fun MatchedPlaylistView(container: AppContainer, spotifyId: String?, im
     val list = rememberLazyListState()
     val scroll = heroScroll(list)
     var moreAt by remember { mutableStateOf(Offset.Zero) }
+    val hidden by container.hiddenLists.state.collectAsStateWithLifecycle()
+    val removed = spotifyId != null && "sp:$spotifyId" in hidden
+
+    fun restore() {
+        container.hiddenLists.show("sp:$spotifyId")
+        container.ui.toast("Saved to your library", ToastKind.SUCCESS)
+    }
 
     val found = songs.indices.map { (states.getOrNull(it) as? MatchState.Matched)?.track }
     val matched = found.filterNotNull()
@@ -137,6 +144,7 @@ internal fun MatchedPlaylistView(container: AppContainer, spotifyId: String?, im
             MenuItem("Add all to queue", icon = "ListPlus", disabled = matched.isEmpty(), action = { container.player.addToQueue(matched); container.ui.toast("Added to queue") }),
             MenuItem("Download all", icon = "Download", disabled = matched.isEmpty(), action = { container.downloadFlow.downloadAll(matched, "this playlist") }),
         )
+        if (removed) items += MenuItem("Save to Your Library", icon = "Plus", action = ::restore)
         if (spotifyId != null) items += MenuItem("Open in Spotify", icon = "ExternalLink", separatorBefore = true, action = {
             val url = if (spotifyId == "liked") "https://open.spotify.com/collection/tracks" else "https://open.spotify.com/playlist/" + Uri.encode(spotifyId)
             runQuietly { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
@@ -153,7 +161,9 @@ internal fun MatchedPlaylistView(container: AppContainer, spotifyId: String?, im
             ) {
                 HeroPlay("Play $name", matched.isNotEmpty()) { play(0, false) }
                 HeroRound("Shuffle", "Shuffle", matched.isNotEmpty()) { play(matched.indices.random(), true) }
-                HeroRound("Plus", "Save to library", done && matched.isNotEmpty()) {
+                if (removed) HeroRound("Plus", "Save to Your Library", true, ::restore)
+                // a pasted link or file isn't in the library until it is saved
+                if (spotifyId == null) HeroRound("Plus", "Save to library", done && matched.isNotEmpty()) {
                     val saved = container.library.importPlaylist(name, matched)
                     container.ui.toast("Saved \u201c${saved.name}\u201d to your library", ToastKind.SUCCESS)
                     container.ui.navigate(View(ViewName.PLAYLIST, saved.id))
@@ -192,7 +202,7 @@ internal fun MatchedPlaylistView(container: AppContainer, spotifyId: String?, im
 /** A song as its source lists it; it plays the YouTube Music match once there is one. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun MatchRow(
+internal fun MatchRow(
     container: AppContainer, song: ImportSong, state: MatchState?, number: Int,
     current: Boolean, playing: Boolean, onRetry: () -> Unit, onPlay: () -> Unit,
 ) {

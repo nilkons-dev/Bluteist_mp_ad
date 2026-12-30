@@ -54,11 +54,20 @@ private val GREEN = Color(0xFF1ED760)
 
 /** One Spotify playlist as a stack of covers; the Library page shows the same ones. */
 internal fun spotifyEntry(
-    container: AppContainer, p: SpotifyPlaylistInfo, owner: String?, density: Float, openOnSpotify: (String?) -> Unit,
+    container: AppContainer, p: SpotifyPlaylistInfo, owner: String?, density: Float,
+    /** shown on Your Library, where a list can be removed */
+    inLibrary: Boolean = false,
+    openOnSpotify: (String?) -> Unit,
 ) = Entry("sp:${p.id}") { modifier ->
     val isLiked = p.id == LIKED_ID
     var at by remember { mutableStateOf(Offset.Zero) }
-    fun menu(x: Float, y: Float) = container.ui.openContextMenu(x, y, listOf(MenuItem("Open in Spotify", icon = "ExternalLink", action = { openOnSpotify(p.id) })))
+    fun menu(x: Float, y: Float) = container.ui.openContextMenu(x, y, listOfNotNull(
+        MenuItem("Open in Spotify", icon = "ExternalLink", action = { openOnSpotify(p.id) }),
+        if (!inLibrary) null else MenuItem("Remove from Library", icon = "Trash2", danger = true, separatorBefore = true, action = {
+            container.hiddenLists.hide("sp:${p.id}")
+            container.ui.toast("Removed from your library")
+        }),
+    ))
     CoverStack(
         covers = listOf(if (isLiked) null else p.thumb),
         title = p.name,
@@ -114,7 +123,7 @@ internal fun SpotifyView(container: AppContainer) {
     val liked = spotify.playlists.find { it.id == LIKED_ID }
     val own = spotify.playlists.filter { it.id != LIKED_ID }
 
-    fun entry(p: SpotifyPlaylistInfo) = spotifyEntry(container, p, status.name, density, ::openOnSpotify)
+    fun entry(p: SpotifyPlaylistInfo) = spotifyEntry(container, p, status.name, density, openOnSpotify = ::openOnSpotify)
 
     LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 64.dp)) {
         item(key = "hero") {

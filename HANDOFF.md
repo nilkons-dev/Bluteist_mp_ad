@@ -5,7 +5,7 @@ This file is the source of truth for the project. A person or an AI should be ab
 ## 1. Status
 - **Version 2.0.0** (`versionCode 100`). The owner declared the project **complete** on 28 December 2026. No step is pending.
 - New work starts only when the owner asks for it.
-- **30 December 2026:** YouTube link import and YouTube Music connect requested (section 5b). **All 3 phases work on the phone. Now: UI bug fixes, section 5c (fix phases 1 and 2 of 4 written).**
+- **30 December 2026:** YouTube link import and YouTube Music connect requested (section 5b). **All 3 phases work on the phone. Now: UI bug fixes, section 5c (all 4 fix phases written; 1 and 2 confirmed, 3 and 4 await the test).**
 - **29 December 2026:** Discord Rich Presence added at the owner's request (section 5a). Not yet compiled by CI or tried on a phone.
 - Repository: `nilkons-dev/Bluteist_mp_ad` (public). `main` is the native app. `native` holds an older porting snapshot; `old-app-backup` holds the original Electron/React app.
 
@@ -139,30 +139,32 @@ The owner reports section 5b works on the phone. One phase per delivery, same ru
 - (9) "Isn't responding": **likely** causes fixed, not proven (no ANR trace): the Home feed's native build ran on the UI thread (`Feed.sectionsFor`), playlist/Mix parsing did too, and the YT Music cookie was decrypted by Keystore on every request. If it happens again ask for a bug report / `adb` ANR trace.
 - Checked here: Rust tests (new `faint_noise_does_not_raise_the_treble`), syntax check of changed Kotlin, stub type-check of `YtMusic`. Not compiled for Android.
 
-### Fix phase 2 — floating posters (done, waiting for CI and phone test)
+### Fix phase 2 — floating posters (done)
 - (3, 8) `playback/AccountCovers.kt` reads the song covers of the first page of up to 12 lists per account (16 each), once a session, cached in `account-covers`. `ui/library/AccountWall.kt` gives them to the headers of Library (mixed with own songs), the Spotify page and the YouTube Music page. Collage list pictures are no longer used on those walls.
 - Checked here: stub type-check of `AccountCovers`, a small run of the cover mixing; syntax of the UI files. Not compiled for Android.
 
-### Fix phase 3 — account playlist page and library removal
-- (7) A YouTube Music playlist page must look exactly like the Spotify playlist page (floating covers of its songs header; see how `SpotifyView`/`MatchedPlaylistView`/`PlaylistView` open a Spotify list and reuse that). Today it is `RemotePlaylistView(account = true)`.
-- Remove "Save to Your Library" there: account lists already show in Library.
-- Long press on an account list (YouTube Music and Spotify) in Library offers "Remove from Library" (hide it there only). Opened again from the menu, that list then offers "Save to Your Library", which puts it back. Persist hidden ids; clear on disconnect.
-- Keep the Save button for pasted links (not account lists).
+### Fix phase 3 — account playlist page and library removal (done, waiting for CI and phone test)
+The owner confirmed fix phases 1 and 2 (build and phone).
+- (7) `ui/library/YtMusicPlaylistView.kt` replaces `RemotePlaylistView` for account lists: same header and rows (`MatchRow`) as the Spotify page. No save button.
+- `playback/HiddenLists.kt` (`hidden-account-lists`): long press on a Spotify or YouTube Music list in Your Library -> "Remove from Library" (Library shelves only; menu, Home and account pages still show it). Its page then has a + / "Save to Your Library" that restores it. Cleared on disconnect.
+- The Spotify account list page no longer offers "save a local copy"; pasted links and files still do.
+- Checked here: syntax only. Not compiled for Android.
 
-### Fix phase 4 — pasted list links show their songs in the search bar
-- (1, 2) Search bar with a Spotify playlist, YouTube Mix or YT Music playlist link must list the songs right there (today only a card with buttons: `ui/search/LinkResult.kt`, `SearchView.kt`). YouTube: `container.music.getPlaylistPage(openListLink(link))`. Spotify: `spotify.publicPlaylist` + the matching used by `MatchedPlaylistView`. Keep Play / Save / Import. Single YouTube song links already work; do not change them.
+### Fix phase 4 — pasted list links show their songs in the search bar (done, waiting for CI and phone test)
+- (1, 2) `ui/search/LinkResult.kt` is now a `LazyColumn`. YouTube Mix / playlist link: the card (Open, Play, Save), the song card if the link names one, then every song (`getPlaylistPage`, rows are `SongRow`; a tap plays the list from there). The card's hint turns into the song count once read.
+- Spotify playlist link: heading, Import button, list name and count, then `MatchRow`s matched like `MatchedPlaylistView`. No Play/Save there; Import works as before.
+- Checked here: syntax only. Not compiled for Android.
+- Phone test: Mix link, YT Music playlist link, Spotify playlist link (and a spotify.link short one), a plain song link; scroll, tap a song, Play, Save, Import, then normal search.
 
-### Push commands (fix phase 2; zip in Downloads)
+### Push commands (fix phase 4; zip in Downloads)
 PowerShell:
 ```powershell
-$z="$HOME\Downloads\Blutheist-fix2.zip"; $d="$env:TEMP\blu-$(Get-Random)"; if (Test-Path $z) { git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git $d; if ($LASTEXITCODE -eq 0) { Expand-Archive $z -DestinationPath $d -Force; git -C $d add -A; git -C $d commit -m "Fix 2: song posters in the floating headers"; git -C $d push origin HEAD:main } } else { Write-Host "Zip not found: $z" }
+$z="$HOME\Downloads\Blutheist-fix4.zip"; $d="$env:TEMP\blu-$(Get-Random)"; if (Test-Path $z) { git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git $d; if ($LASTEXITCODE -eq 0) { Expand-Archive $z -DestinationPath $d -Force; git -C $d add -A; git -C $d commit -m "Fix 4: songs of a pasted list link in search"; git -C $d push origin HEAD:main } } else { Write-Host "Zip not found: $z" }
 ```
 Termux (once: `pkg install git unzip && termux-setup-storage`):
 ```sh
-z=~/storage/downloads/Blutheist-fix2.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && git add -A && git commit -m "Fix 2: song posters in the floating headers" && git push origin HEAD:main; cd ~
+z=~/storage/downloads/Blutheist-fix4.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && git add -A && git commit -m "Fix 4: songs of a pasted list link in search" && git push origin HEAD:main; cd ~
 ```
-For later phases change the zip name and commit message.
-
 ## 6. Fixed decisions
 - `ACCOUNTS_ENABLED = false` and `UPDATES_ENABLED = false`, as in the original. Accounts and room modals are unreachable and were not ported; Room shows "Coming soon".
 - `allowBackup = false`. No `RECORD_AUDIO`, `MANAGE_EXTERNAL_STORAGE`, battery-optimisation request or cleartext traffic.

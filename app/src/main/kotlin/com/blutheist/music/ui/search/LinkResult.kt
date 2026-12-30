@@ -1,6 +1,9 @@
 package com.blutheist.music.ui.search
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloat
@@ -16,17 +19,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -55,7 +60,10 @@ import com.blutheist.music.AppContainer
 import com.blutheist.music.backend.Track
 import com.blutheist.music.backend.VideoUnavailableException
 import com.blutheist.music.backend.YouTubeListLink
+import com.blutheist.music.playback.Collections
+import com.blutheist.music.playback.MatchState
 import com.blutheist.music.recs.Recs
+import com.blutheist.music.data.ImportedPlaylist
 import com.blutheist.music.data.PlayerStore
 import com.blutheist.music.data.RecentItem
 import com.blutheist.music.data.View
@@ -67,41 +75,155 @@ import com.blutheist.music.ui.components.FitLines
 import com.blutheist.music.ui.components.ListSkeleton
 import com.blutheist.music.ui.components.slideUpOnce
 import com.blutheist.music.ui.icons.LucideIcon
+import com.blutheist.music.ui.library.MatchRow
 import com.blutheist.music.ui.theme.LocalAppearance
 import com.blutheist.music.ui.theme.LocalColors
 import com.blutheist.music.util.Format
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+
+/** The songs of a pasted YouTube list, as far as they have been read. */
+private sealed interface ListState {
+    data object Loading : ListState
+    data object Failed : ListState
+    class Ready(val tracks: List<Track>) : ListState
+}
 
 /** `LinkResult`: what a pasted YouTube link points at — a list, a song, or both (a song copied from inside a list). */
 @Composable
 internal fun LinkResult(container: AppContainer, link: JsonObject?, list: YouTubeListLink?, modifier: Modifier = Modifier) {
     val kind = (link?.get("kind") as? JsonPrimitive)?.content
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 24.dp)) {
-        if (list != null) LinkPlaylist(container, list)
-        if (kind == "video") {
-            if (list != null) Box(Modifier.size(24.dp))
-            LinkVideo(container, (link["videoId"] as? JsonPrimitive)?.content.orEmpty())
+    val videoId = if (kind == "video") (link?.get("videoId") as? JsonPrimitive)?.content.orEmpty() else null
+    // Both reads are held here, not in a list item, so scrolling an item away does not start them again.
+    val browseId = remember(list) { list?.let { container.music.openListLink(it) } }
+    var songs by remember { mutableStateOf<ListState>(ListState.Loading) }
+    var retry by remember { mutableIntStateOf(0) }
+    LaunchedEffect(browseId, retry) {
+        if (browseId == null) return@LaunchedEffect
+        songs = ListState.Loading
+        songs = try {
+            val tracks = Collections.tracksIn(container.music.getPlaylistPage(browseId))
+            container.playback.prewarmStreams(tracks, 8)
+            ListState.Ready(tracks)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            ListState.Failed
+        }
+    }
+    var videoRetry by remember { mutableIntStateOf(0) }
+    var video by remember { mutableStateOf<LinkState>(LinkState.Loading) }
+    LaunchedEffect(videoId, videoRetry) {
+        if (videoId == null) return@LaunchedEffect
+        video = LinkState.Loading
+        video = try {
+            LinkState.Ready(container.music.resolveVideo(videoId))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: VideoUnavailableException) {
+            LinkState.Failed(e.message.orEmpty())
+        } catch (_: Exception) {
+            LinkState.Failed("Couldn't load that video. Check your connection and try again.")
+        }
+    }
+    val player = container.player.state.collectAsStateWithLifecycle()
+    val currentId by remember { derivedStateOf { player.value.queue.getOrNull(player.value.index)?.id } }
+    val tracks = (songs as? ListState.Ready)?.tracks.orEmpty()
+
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 24.dp)) {
+        if (list != null && browseId != null) item(key = "list") { LinkPlaylist(container, list, browseId, (songs as? ListState.Ready)?.tracks?.size) }
+        if (videoId != null) item(key = "video") {
+            Column {
+                if (list != null) Box(Modifier.size(24.dp))
+                LinkVideo(container, video) { videoRetry++ }
+            }
+        }
+        if (list != null) {
+            item(key = "gap") { Box(Modifier.size(24.dp)) }
+            when (songs) {
+                ListState.Loading -> item(key = "loading") { ListSkeleton(rows = 7) }
+                ListState.Failed -> item(key = "error") {
+                    ErrorState(Modifier.fillMaxWidth(), title = "Couldn't load these songs", body = "Check your connection and try again.", onRetry = { retry++ })
+                }
+                is ListState.Ready -> itemsIndexed(tracks, key = { i, t -> "$i:${t.id}" }) { i, song ->
+                    SongRow(container, song) { container.player.playQueue(tracks, i) }
+                }
+            }
         }
     }
 }
 
-/** A pasted Spotify link: a playlist can be imported, matched to songs on the import page. */
+/** A pasted Spotify link: a playlist's songs are listed and matched right here, and it can be imported. */
 @Composable
 internal fun SpotifyLinkResult(container: AppContainer, link: String, modifier: Modifier = Modifier) {
     val c = LocalColors.current
     val playlist = remember(link) { Recs.spotPlaylistId(link) != null || Recs.spotIsShortLink(link) }
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 24.dp)) {
-        LinkHeading(if (playlist) "Spotify playlist" else "Spotify link")
-        BasicText(
-            if (playlist) "Import it: every song is found here before you save."
-            else "Only Spotify playlist links can be imported. Copy the link of a playlist.",
-            style = TextStyle(color = c.inkDim, fontSize = 14.sp, lineHeight = 20.sp),
-        )
-        if (playlist) Box(Modifier.padding(top = 16.dp)) {
-            OutlineButton("ListPlus", "Import playlist", filled = false) { container.sharing.importFromText(link) }
+    val prefer = container.settings.state.collectAsStateWithLifecycle().value.matchLanguage
+    var loaded by remember { mutableStateOf<ImportedPlaylist?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var retry by remember { mutableIntStateOf(0) }
+    var attempt by remember { mutableIntStateOf(0) }
+    LaunchedEffect(retry) {
+        if (!playlist) return@LaunchedEffect
+        error = null
+        delay(300) // a link being typed or edited is not read on every keystroke
+        try {
+            loaded = withContext(Dispatchers.IO) { container.spotify.publicPlaylist(link) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = e.message?.ifEmpty { null } ?: "Couldn't read that playlist."
+        }
+    }
+    val songs = loaded?.songs.orEmpty()
+    val matches = remember(loaded, prefer, attempt) { container.songMatches.states(loaded?.songs, prefer) }
+    val states by matches.collectAsState(emptyList())
+    val found = songs.indices.map { (states.getOrNull(it) as? MatchState.Matched)?.track }
+    val matched = found.filterNotNull()
+    val gone = songs.indices.map { states.getOrNull(it) == MatchState.Missing }
+    val numbers = gone.runningFold(0) { n, out -> if (out) n else n + 1 }
+    val player = container.player.state.collectAsStateWithLifecycle()
+    val currentId by remember { derivedStateOf { player.value.queue.getOrNull(player.value.index)?.id } }
+    val playing by remember { derivedStateOf { player.value.playing } }
+
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp)) {
+        item(key = "head") {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+                LinkHeading(if (playlist) "Spotify playlist" else "Spotify link")
+                BasicText(
+                    if (playlist) "Import it: every song is found here before you save."
+                    else "Only Spotify playlist links can be imported. Copy the link of a playlist.",
+                    style = TextStyle(color = c.inkDim, fontSize = 14.sp, lineHeight = 20.sp),
+                )
+                if (playlist) Box(Modifier.padding(top = 16.dp)) {
+                    OutlineButton("ListPlus", "Import playlist", filled = false) { container.sharing.importFromText(link) }
+                }
+                loaded?.let {
+                    val count = if (it.total > songs.size) "first ${songs.size} of ${it.total} songs" else Format.plural(songs.size, "song", "songs")
+                    BasicText(
+                        "${it.name} \u00b7 $count", Modifier.padding(top = 24.dp, bottom = 6.dp),
+                        style = TextStyle(color = c.inkHi, fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.2).sp),
+                    )
+                }
+            }
+        }
+        val failure = error
+        if (failure != null) item(key = "error") {
+            ErrorState(Modifier.fillMaxWidth(), title = "Couldn't load this playlist", body = failure, onRetry = { retry++ })
+        } else if (playlist && loaded == null) item(key = "loading") {
+            ListSkeleton(Modifier.padding(start = 14.dp, end = 14.dp, top = 24.dp), 7)
+        }
+        itemsIndexed(songs, key = { i, s -> "${s.spotifyId ?: s.title}-$i" }) { i, song ->
+            AnimatedVisibility(!gone[i], exit = shrinkVertically(tween(380)) + fadeOut(tween(380))) {
+                MatchRow(container, song, states.getOrNull(i), numbers[i] + 1, found[i]?.id != null && found[i]?.id == currentId, playing, { attempt++ }) {
+                    found[i]?.let { container.player.playQueue(matched, matched.indexOf(it)) }
+                }
+            }
         }
     }
 }
@@ -118,10 +240,9 @@ private val CardShape = RoundedCornerShape(12.dp)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LinkPlaylist(container: AppContainer, list: YouTubeListLink) {
+private fun LinkPlaylist(container: AppContainer, list: YouTubeListLink, browseId: String, count: Int?) {
     val c = LocalColors.current
     val scope = rememberCoroutineScope()
-    val browseId = remember(list) { container.music.openListLink(list) }
     val noun = if (list.isMix) "Mix" else "playlist"
     Column(Modifier.fillMaxWidth().slideUpOnce()) {
         LinkHeading(if (list.isMix) "Mix" else "Playlist")
@@ -139,7 +260,7 @@ private fun LinkPlaylist(container: AppContainer, list: YouTubeListLink) {
                     style = TextStyle(color = c.inkHi, fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp),
                 )
                 BasicText(
-                    "Open it to see every song, then play or save it.", Modifier.padding(top = 4.dp),
+                    if (count == null) "Open it to see every song, then play or save it." else Format.plural(count, "song", "songs"), Modifier.padding(top = 4.dp),
                     style = TextStyle(color = c.inkDim, fontSize = 13.sp),
                 )
             }
@@ -162,23 +283,9 @@ private sealed interface LinkState {
 }
 
 @Composable
-private fun LinkVideo(container: AppContainer, videoId: String) {
+private fun LinkVideo(container: AppContainer, state: LinkState, onRetry: () -> Unit) {
     val c = LocalColors.current
-    var state by remember { mutableStateOf<LinkState>(LinkState.Loading) }
-    var retry by remember { mutableIntStateOf(0) }
-    LaunchedEffect(videoId, retry) {
-        state = LinkState.Loading
-        state = try {
-            LinkState.Ready(container.music.resolveVideo(videoId))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: VideoUnavailableException) {
-            LinkState.Failed(e.message.orEmpty())
-        } catch (_: Exception) {
-            LinkState.Failed("Couldn't load that video. Check your connection and try again.")
-        }
-    }
-    when (val s = state) {
+    when (state) {
         LinkState.Loading -> Column(Modifier.fadeInOnce(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Spinner()
@@ -186,8 +293,8 @@ private fun LinkVideo(container: AppContainer, videoId: String) {
             }
             ListSkeleton(rows = 1)
         }
-        is LinkState.Failed -> ErrorState(Modifier.fillMaxWidth(), title = "Couldn't open that link", body = s.message, onRetry = { retry++ })
-        is LinkState.Ready -> Column(Modifier.fillMaxWidth().slideUpOnce()) { LinkSong(container, s.track) }
+        is LinkState.Failed -> ErrorState(Modifier.fillMaxWidth(), title = "Couldn't open that link", body = state.message, onRetry = onRetry)
+        is LinkState.Ready -> Column(Modifier.fillMaxWidth().slideUpOnce()) { LinkSong(container, state.track) }
     }
 }
 

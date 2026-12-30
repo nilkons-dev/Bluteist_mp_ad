@@ -22,7 +22,6 @@ import com.blutheist.music.AppContainer
 import com.blutheist.music.backend.Track
 import com.blutheist.music.data.MenuItem
 import com.blutheist.music.data.TrackJson
-import com.blutheist.music.data.YtMusicSessionError
 import com.blutheist.music.ui.components.ErrorState
 import com.blutheist.music.ui.components.FitText
 import com.blutheist.music.ui.components.HeroSkeleton
@@ -46,33 +45,23 @@ private fun parse(o: JsonObject) = RemotePage(
     (o["tracks"] as? JsonArray).orEmpty().mapNotNull { TrackJson.decode(it as? JsonObject) },
 )
 
-private fun RemotePage.named(name: String?): RemotePage =
-    if (name.isNullOrEmpty()) this else RemotePage(name, credit, meta, thumb, tracks)
-
 /** views/RemotePlaylistView.tsx: a YouTube playlist's cover hero, shuffle and play, and its own track rows. */
 @Composable
-fun RemotePlaylistView(container: AppContainer, playlistId: String, modifier: Modifier = Modifier, account: Boolean = false) {
+fun RemotePlaylistView(container: AppContainer, playlistId: String, modifier: Modifier = Modifier) {
     var page by remember(playlistId) { mutableStateOf<RemotePage?>(null) }
     var failed by remember(playlistId) { mutableStateOf(false) }
-    /** why, when it is not the connection */
-    var reason by remember(playlistId) { mutableStateOf<String?>(null) }
     var retry by remember { mutableIntStateOf(0) }
     LaunchedEffect(playlistId, retry) {
         page = null
         failed = false
         try {
             container.ready.await()
-            val loaded = if (account) {
-                // the account's own list name, where the page has none
-                val name = container.ytMusicHub.state.value.playlists.find { it.id == playlistId }?.name
-                parse(container.ytMusic.playlistPage(playlistId)).named(name)
-            } else parse(container.music.getPlaylistPage(playlistId))
+            val loaded = parse(container.music.getPlaylistPage(playlistId))
             page = loaded
             container.playback.prewarmStreams(loaded.tracks, 12)
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
-            reason = (e as? YtMusicSessionError)?.message
+        } catch (_: Exception) {
             failed = true
         }
     }
@@ -81,18 +70,18 @@ fun RemotePlaylistView(container: AppContainer, playlistId: String, modifier: Mo
     when {
         failed -> ErrorState(
             modifier.fillMaxWidth().padding(top = 40.dp), title = "Couldn't load this playlist",
-            body = reason ?: "This is usually a connection hiccup. Give it another try.", onRetry = { retry++ },
+            body = "This is usually a connection hiccup. Give it another try.", onRetry = { retry++ },
         )
         shown == null -> Column(modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 24.dp)) {
             HeroSkeleton()
             ListSkeleton(rows = 7)
         }
-        else -> Body(container, shown, playlistId, account, modifier)
+        else -> Body(container, shown, playlistId, modifier)
     }
 }
 
 @Composable
-private fun Body(container: AppContainer, list: RemotePage, playlistId: String, account: Boolean, modifier: Modifier) {
+private fun Body(container: AppContainer, list: RemotePage, playlistId: String, modifier: Modifier) {
     val c = LocalColors.current
     val light = !LocalAppearance.current.dark
     val palette by produceState(remember { container.coverColors.initial(list.thumb, light) }, list.thumb, light) {
@@ -105,12 +94,9 @@ private fun Body(container: AppContainer, list: RemotePage, playlistId: String, 
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 48.dp)) {
         item(key = "hero") { Hero(container, list, Color(palette.background)) }
         // a pasted link is an import: offer to keep it
-        if (tracks.isNotEmpty() && (account || container.music.linkedList(playlistId) != null)) item(key = "save") {
+        if (tracks.isNotEmpty() && container.music.linkedList(playlistId) != null) item(key = "save") {
             Box(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp), contentAlignment = Alignment.Center) {
-                OutlineButton("ListPlus", "Save to Your Library", filled = false) {
-                    if (account) container.sharing.saveLinkedList(playlistId, list.title) { container.ytMusic.playlistPage(playlistId) }
-                    else container.sharing.saveLinkedList(playlistId)
-                }
+                OutlineButton("ListPlus", "Save to Your Library", filled = false) { container.sharing.saveLinkedList(playlistId) }
             }
         }
         if (tracks.isEmpty()) item(key = "empty") {

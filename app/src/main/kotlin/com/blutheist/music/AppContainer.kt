@@ -378,18 +378,21 @@ class AppContainer(private val app: Application) {
         }
     }
 
+    /** account lists the listener removed from Your Library */
+    val hiddenLists: com.blutheist.music.playback.HiddenLists by lazy { com.blutheist.music.playback.HiddenLists(files, scope) }
+
     fun askToDisconnectYtMusic() {
         ui.openDialog(
             com.blutheist.music.data.DialogRequest(
                 title = "Disconnect YouTube Music?",
                 body = "Blutheist forgets your YouTube Music session and its playlists here. Playlists you saved to your library stay.",
                 confirmLabel = "Disconnect", danger = true,
-                onConfirm = { mainScope.launch { runQuietly { ytMusicHub.disconnect(); ui.toast("YouTube Music disconnected") } } },
+                onConfirm = { mainScope.launch { runQuietly { ytMusicHub.disconnect(); hiddenLists.clear("yt"); ui.toast("YouTube Music disconnected") } } },
             ),
         )
     }
 
-    fun reloadYtMusic() { mainScope.launch { runQuietly { ytMusicHub.reload() } } }
+    fun reloadYtMusic() { mainScope.launch { hiddenLists.reload(); runQuietly { ytMusicHub.reload() } } }
 
     /** The menu's "Connect Spotify": the sign-in screen, then the account's playlists. */
     fun connectSpotify() {
@@ -416,7 +419,7 @@ class AppContainer(private val app: Application) {
                 title = "Disconnect Spotify?",
                 body = "Blutheist forgets your Spotify session and its playlists here. Playlists you saved to your library stay.",
                 confirmLabel = "Disconnect", danger = true,
-                onConfirm = { mainScope.launch { runQuietly { spotifyHub.disconnect(); ui.toast("Spotify disconnected") } } },
+                onConfirm = { mainScope.launch { runQuietly { spotifyHub.disconnect(); hiddenLists.clear("sp"); ui.toast("Spotify disconnected") } } },
             ),
         )
     }

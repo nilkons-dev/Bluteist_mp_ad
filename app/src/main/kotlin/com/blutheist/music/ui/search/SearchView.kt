@@ -138,7 +138,7 @@ fun SearchView(container: AppContainer, modifier: Modifier = Modifier) {
     val found = remember(typed) { Recs.youtubeLink(typed) }
     val list = remember(typed) { YouTubeListLink.parse(typed)?.takeUnless { it.isPrivate } }
     val spotifyLink = remember(typed) { Recs.isSpotifyLink(typed) }
-    if (spotifyLink) SpotifyLinkResult(container, typed.trim(), modifier)
+    if (spotifyLink) key(typed.trim()) { SpotifyLinkResult(container, typed.trim(), modifier) }
     else if (found == null && list == null) SearchResults(container, modifier)
     else key(found.toString(), list) { LinkResult(container, found, list, modifier) }
 }
@@ -424,7 +424,7 @@ private fun RowButton(icon: String, label: String, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun SongRow(container: AppContainer, song: Track, onPlay: () -> Unit) {
+internal fun SongRow(container: AppContainer, song: Track, onPlay: () -> Unit) {
     val c = LocalColors.current
     val player = container.player.state.collectAsStateWithLifecycle()
     val current by remember(song.id) { derivedStateOf { player.value.queue.getOrNull(player.value.index)?.id == song.id } }

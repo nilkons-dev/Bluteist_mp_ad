@@ -104,7 +104,7 @@ class DataFiles(private val dir: File, private val clock: () -> Long = System::c
     companion object {
         val RESET_NAMES = setOf(
             "player", "library", "settings", "recent-searches", "listening-signals", "listening-history", "artist-meta-cache",
-            "account", "profile", "auth", "sync-meta", "approved-dirs", "local-library", "opened-files", "spotify", "track-matches", "ytmusic", "ytmusic-ui-cache", "account-covers",
+            "account", "profile", "auth", "sync-meta", "approved-dirs", "local-library", "opened-files", "spotify", "track-matches", "ytmusic", "ytmusic-ui-cache", "account-covers", "hidden-account-lists",
             "room-stash", "data-owner", "may-like-sp-artists", "lyrics-nudges", "recent-items", "listen-journal", "home-engagement",
         )
     }
