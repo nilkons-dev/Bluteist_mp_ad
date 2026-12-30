@@ -1,6 +1,8 @@
 package com.blutheist.music.backend
 
 import com.blutheist.music.util.runQuietly
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -262,7 +264,9 @@ class MusicService(
     fun linkedList(playlistId: String): YouTubeListLink? = synchronized(links) { links[playlistId.removePrefix("VL")] }
 
     /** A Mix never ends: the first [MIX_MAX] songs. Kept for the session, so what is shown is what plays and saves. */
-    private suspend fun mixPage(link: YouTubeListLink): JsonObject {
+    private suspend fun mixPage(link: YouTubeListLink): JsonObject = withContext(Dispatchers.Default) { readMix(link) }
+
+    private suspend fun readMix(link: YouTubeListLink): JsonObject {
         synchronized(links) { mixes[link.listId] }?.let { return it }
         val seed = link.seedVideoId
         val tracks = LinkedHashMap<String, JsonObject>()
@@ -302,12 +306,12 @@ class MusicService(
     }
 
     /** The playlist page as [tube]'s session sees it; [check] may refuse the first answer (a session that ran out). */
-    suspend fun playlistPageVia(tube: InnerTube, playlistId: String, check: (String) -> Unit = {}): JsonObject {
+    suspend fun playlistPageVia(tube: InnerTube, playlistId: String, check: (String) -> Unit = {}): JsonObject = withContext(Dispatchers.Default) {
         val id = if (PLAYLIST_ID.containsMatchIn(playlistId)) playlistId else "VL$playlistId"
         val raw = withRetry { tube.browse(id) }
         check(raw)
         val more = restOfShelf(tube, YtmParser.playlistShelfContinuation(raw), YtmParser.pageCredit(raw).toString())
-        return YtmParser.remotePlaylistPage(raw, JsonArray(more).toString())
+        YtmParser.remotePlaylistPage(raw, JsonArray(more).toString())
     }
 
     /** Title + de-duplicated tracks of a playlist (imports, Home playlist cards), read from the same page parse. */

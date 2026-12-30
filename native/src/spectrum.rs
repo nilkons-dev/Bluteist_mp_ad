@@ -109,7 +109,11 @@ pub fn band_levels(pcm: &[f32], sample_rate: f32, bands: usize) -> Vec<f32> {
                 }
                 0.5 * peak + 0.5 * (sq / (b - a + 1) as f64).sqrt()
             };
-            let db = 20.0 * (level + 1.0).log10() + 3.0 * (centre / 1000.0).ln() / 2.0f64.ln();
+            // The treble boost only lifts what is really there: added in full to near-silence it stood the
+            // right-hand bars up in quiet passages with nothing playing in them.
+            let raw = 20.0 * (level + 1.0).log10();
+            let tilt = 3.0 * (centre / 1000.0).ln() / 2.0f64.ln();
+            let db = raw + if tilt > 0.0 { tilt * (raw / 12.0).min(1.0) } else { tilt };
             let val = ((db - 4.0) / 40.0).clamp(0.0, 1.0) * 100.0;
             ((val * 10.0).round() / 10.0) as f32
         })
@@ -127,6 +131,14 @@ mod tests {
     #[test]
     fn silence_is_zero() {
         assert!(band_levels(&vec![0.0; FFT_SIZE], 44100.0, 30).iter().all(|&v| v == 0.0));
+    }
+
+    #[test]
+    fn faint_noise_does_not_raise_the_treble() {
+        // alternating-ish dither far below hearing, not digital silence
+        let noise: Vec<f32> = (0..FFT_SIZE).map(|i| if (i * 7919) % 13 < 6 { 2e-5 } else { -2e-5 }).collect();
+        let out = band_levels(&noise, 44100.0, 30);
+        assert!(out.iter().all(|&v| v < 1.0), "{out:?}");
     }
 
     #[test]

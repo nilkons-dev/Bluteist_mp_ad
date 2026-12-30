@@ -99,6 +99,7 @@ internal fun SpotifyView(container: AppContainer) {
         }
     }
     // opening the page reads the library again
+    val covers = spotifyCovers(container)
     LaunchedEffect(Unit) { if (container.spotifyHub.state.value.status.connected) refresh() }
 
     fun openOnSpotify(id: String?) {
@@ -130,7 +131,7 @@ internal fun SpotifyView(container: AppContainer) {
                 else -> "No playlists yet"
             }
             WallHero(
-                "ListMusic", kind, "Spotify", if (off) emptyList() else own.map { it.thumb }, scroll, AnnotatedString(facts),
+                "ListMusic", kind, "Spotify", if (off) emptyList() else covers, scroll, AnnotatedString(facts),
                 mark = { SpotifyIcon(24.dp) }, glow = GREEN,
             ) {
                 if (off) {

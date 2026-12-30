@@ -2,6 +2,8 @@ package com.blutheist.music.recs
 
 import com.blutheist.music.data.DataFiles
 import com.blutheist.music.data.DocStore
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
@@ -228,11 +230,11 @@ class HomeFeed(
     }
 
     /** How you use Home, read at build time: the rows you play from (they rise) and your "Not interested" songs. */
-    private fun sectionsFor(
+    private suspend fun sectionsFor(
         profile: JsonObject, bundlesJson: JsonArray, ytShelves: JsonArray?, market: JsonArray?,
     ): JsonArray {
         val searches = (profile["searches"] as? JsonArray)?.map { (it as JsonPrimitive).content } ?: emptyList()
-        return Recs.buildHomeSections(buildJsonObject {
+        val args = buildJsonObject {
             put("profile", profile)
             put("bundles", bundlesJson)
             put("ytShelves", ytShelves ?: JsonNull)
@@ -243,7 +245,9 @@ class HomeFeed(
             put("variant", refreshVariant)
             put("now", now())
             put("tzOffsetMin", tzOffsetMin())
-        })
+        }
+        // writing the arguments out, the native build and reading its answer froze the screen on a big library
+        return withContext(Dispatchers.Default) { Recs.buildHomeSections(args) }
     }
 
     private suspend fun orchestrate(initial: JsonObject, apply: (JsonArray) -> Unit) {

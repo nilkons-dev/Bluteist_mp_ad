@@ -371,6 +371,13 @@ class AppContainer(private val app: Application) {
         }
     }
 
+    /** song covers of the connected accounts' lists, for the floating poster headers */
+    val accountCovers: com.blutheist.music.playback.AccountCovers by lazy {
+        com.blutheist.music.playback.AccountCovers(files, scope) { service, id ->
+            if (service == "yt") ytMusic.coverSample(id) else spotify.coverSample(id)
+        }
+    }
+
     fun askToDisconnectYtMusic() {
         ui.openDialog(
             com.blutheist.music.data.DialogRequest(

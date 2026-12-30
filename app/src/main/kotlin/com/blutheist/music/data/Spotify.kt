@@ -416,6 +416,18 @@ class Spotify(
         } else readPlaylist(id, token)
     }
 
+    /** The song covers on the first page of one list, for the floating posters. */
+    suspend fun coverSample(id: String): List<String> = signedIn { token ->
+        val parse = if (id == LIKED_ID) {
+            Recs.spotParseLiked(query("fetchLibraryTracks", buildJsonObject { put("offset", 0); put("limit", 50) }, token))
+        } else {
+            Recs.spotParsePlaylist(query("fetchPlaylist", buildJsonObject {
+                put("uri", "spotify:playlist:$id"); put("offset", 0); put("limit", 50); put("enableWatchFeedEntrypoint", false)
+            }, token))
+        }
+        importedOf(parsed(parse)).songs.mapNotNull { it.thumb }
+    }
+
     /** Keeps a captured session for this Blutheist owner: checks it's a signed-in one, and learns the account's name. */
     private suspend fun adopt(cookie: String) {
         val s = here()

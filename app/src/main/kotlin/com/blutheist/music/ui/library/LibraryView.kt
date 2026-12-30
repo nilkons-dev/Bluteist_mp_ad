@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.blutheist.music.AppContainer
+import com.blutheist.music.playback.AccountCoverSet
 import com.blutheist.music.backend.LocalTrack
 import com.blutheist.music.backend.toTrack
 import com.blutheist.music.data.DownloadStatus
@@ -84,8 +85,12 @@ private fun LibraryView(container: AppContainer) {
     val saved = remember(library.downloads) { library.downloads.values.filter { it.status == DownloadStatus.DONE }.map { it.track } }
     val unfiled = library.playlists.filter { it.folderId.isNullOrEmpty() }
     val playlists = unfiled.filter { it.pinned == true } + unfiled.filter { it.pinned != true }
-    val wall = remember(library.liked, library.playlists, saved, local) {
-        (library.liked + library.playlists.flatMap { it.tracks } + saved).map<_, String?> { it.thumb } + local.map { it.art }
+    // every song on the page floats up top: your own, and those of the connected accounts
+    val fromSpotify = spotifyCovers(container)
+    val fromYtMusic = ytMusicCovers(container)
+    val wall = remember(library.liked, library.playlists, saved, local, fromSpotify, fromYtMusic) {
+        val own = (library.liked + library.playlists.flatMap { it.tracks } + saved).map { it.thumb } + local.map { it.art }
+        AccountCoverSet.interleave(listOf(own.filterNotNull().filter { it.isNotEmpty() }.distinct(), fromSpotify, fromYtMusic))
     }
     val facts = listOfNotNull(
         Format.plural(library.playlists.size, "playlist", "playlists"),

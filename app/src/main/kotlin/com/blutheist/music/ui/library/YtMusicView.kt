@@ -72,6 +72,7 @@ internal fun YtMusicView(container: AppContainer) {
     val list = rememberLazyListState()
     val scroll = heroScroll(list)
     val scope = rememberCoroutineScope()
+    val covers = ytMusicCovers(container)
     var refreshing by remember { mutableStateOf(false) }
     var moreAt by remember { mutableStateOf(Offset.Zero) }
 
@@ -99,7 +100,7 @@ internal fun YtMusicView(container: AppContainer) {
                 else -> "No playlists yet"
             }
             WallHero(
-                "ListMusic", kind, "YouTube Music", if (off) emptyList() else account.playlists.map { it.thumb }.filter { it.isNotEmpty() }, scroll, AnnotatedString(facts),
+                "ListMusic", kind, "YouTube Music", if (off) emptyList() else covers, scroll, AnnotatedString(facts),
                 mark = { YtMusicIcon(24.dp) }, glow = RED,
             ) {
                 if (!status.connected) {

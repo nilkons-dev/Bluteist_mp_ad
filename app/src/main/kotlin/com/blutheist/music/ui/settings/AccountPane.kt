@@ -34,7 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -187,12 +187,13 @@ fun IdentityCard(container: AppContainer) {
     val name = shown ?: if (signedIn) "Account" else if (session.mode == "guest") "Guest" else "No account"
     val shape = RoundedCornerShape(20.dp)
     Box(
-        Modifier.fillMaxWidth().clipToBounds()
+        Modifier.fillMaxWidth().clip(shape)
             .background(if (light) c.panel else c.inkHi.copy(alpha = 0.045f), shape)
             .border(1.dp, c.inkHi.copy(alpha = 0.07f), shape),
     ) {
         if (covers.isNotEmpty()) {
-            Box(Modifier.matchParentSize().clipToBounds()) { Wall(covers, if (light) 0.5f else 0.55f) }
+            // the border is drawn again above the wall, which would otherwise hide it
+            Box(Modifier.matchParentSize().border(1.dp, c.inkHi.copy(alpha = 0.07f), shape)) { Wall(covers, if (light) 0.5f else 0.55f) }
         }
         Column(Modifier.padding(24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -239,7 +240,11 @@ private fun Wall(covers: List<String>, strength: Float) {
     Column(
         Modifier.fillMaxWidth()
             .wrapContentHeight(Alignment.Top, unbounded = true)
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            // alpha belongs to this upright layer: on the rotated one it buffered the wall at its own size and cut its corner off
+            .graphicsLayer {
+                compositingStrategy = CompositingStrategy.Offscreen
+                alpha = strength
+            }
             .drawWithContent {
                 drawContent()
                 drawRect(
@@ -247,10 +252,7 @@ private fun Wall(covers: List<String>, strength: Float) {
                     blendMode = BlendMode.DstIn,
                 )
             }
-            .graphicsLayer {
-                rotationZ = -8f
-                alpha = strength
-            }
+            .graphicsLayer { rotationZ = -8f }
             .offset(y = (-24).dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {

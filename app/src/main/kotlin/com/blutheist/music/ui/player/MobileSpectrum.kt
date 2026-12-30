@@ -70,7 +70,8 @@ fun MobileSpectrum(container: AppContainer, seeking: State<Boolean>, modifier: M
                     val level = when {
                         !playing -> PlayerMath.BAR_BASE
                         live != null -> PlayerMath.liveLevel(live.getOrElse(i) { 0f } / 100.0, meter.ref)
-                        else -> PlayerMath.synthLevel(i, now / 1e9)
+                        // no real levels (loading, stalled): flat, never made-up movement
+                        else -> PlayerMath.BAR_BASE
                     }
                     val target = maxOf(PlayerMath.BAR_BASE, level)
                     val before = meter.v[i]

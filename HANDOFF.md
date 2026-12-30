@@ -5,7 +5,7 @@ This file is the source of truth for the project. A person or an AI should be ab
 ## 1. Status
 - **Version 2.0.0** (`versionCode 100`). The owner declared the project **complete** on 28 December 2026. No step is pending.
 - New work starts only when the owner asks for it.
-- **30 December 2026:** YouTube link import and YouTube Music connect requested (section 5b). **All 3 phases are written. The owner confirmed 1 and 2 on a phone; 3 is not yet built.**
+- **30 December 2026:** YouTube link import and YouTube Music connect requested (section 5b). **All 3 phases work on the phone. Now: UI bug fixes, section 5c (fix phases 1 and 2 of 4 written).**
 - **29 December 2026:** Discord Rich Presence added at the owner's request (section 5a). Not yet compiled by CI or tried on a phone.
 - Repository: `nilkons-dev/Bluteist_mp_ad` (public). `main` is the native app. `native` holds an older porting snapshot; `old-app-backup` holds the original Electron/React app.
 
@@ -127,6 +127,41 @@ Termux (once: `pkg install git unzip && termux-setup-storage`):
 z=~/storage/downloads/Blutheist-phase3.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && git add -A && git commit -m "Phase 3: YouTube Music in the menu and library, Spotify link in search" && git push origin HEAD:main; cd ~
 ```
 The commands overlay files only: add `git rm` for any file a change deletes.
+
+## 5c. UI bugs reported 30 December 2026 (nine screenshots)
+
+The owner reports section 5b works on the phone. One phase per delivery, same rules as 5b (update both files, source zip, both push commands, wait for the test). Item numbers = the owner's screenshot numbers.
+
+### Fix phase 1 — done
+- (4) Spectrum: the treble tilt in `spectrum.rs` raised right-hand bars out of near-silence; it now scales with the real level. `MobileSpectrum` no longer falls back to synthetic movement: flat unless real levels exist.
+- (5) Settings identity card: `clip(shape)` (posters poked out of the rounded corner) and wall alpha moved off the rotated layer (which cut the top-right).
+- (6) Context menu: cover light clipped to the sheet's rounded shape.
+- (9) "Isn't responding": **likely** causes fixed, not proven (no ANR trace): the Home feed's native build ran on the UI thread (`Feed.sectionsFor`), playlist/Mix parsing did too, and the YT Music cookie was decrypted by Keystore on every request. If it happens again ask for a bug report / `adb` ANR trace.
+- Checked here: Rust tests (new `faint_noise_does_not_raise_the_treble`), syntax check of changed Kotlin, stub type-check of `YtMusic`. Not compiled for Android.
+
+### Fix phase 2 — floating posters (done, waiting for CI and phone test)
+- (3, 8) `playback/AccountCovers.kt` reads the song covers of the first page of up to 12 lists per account (16 each), once a session, cached in `account-covers`. `ui/library/AccountWall.kt` gives them to the headers of Library (mixed with own songs), the Spotify page and the YouTube Music page. Collage list pictures are no longer used on those walls.
+- Checked here: stub type-check of `AccountCovers`, a small run of the cover mixing; syntax of the UI files. Not compiled for Android.
+
+### Fix phase 3 — account playlist page and library removal
+- (7) A YouTube Music playlist page must look exactly like the Spotify playlist page (floating covers of its songs header; see how `SpotifyView`/`MatchedPlaylistView`/`PlaylistView` open a Spotify list and reuse that). Today it is `RemotePlaylistView(account = true)`.
+- Remove "Save to Your Library" there: account lists already show in Library.
+- Long press on an account list (YouTube Music and Spotify) in Library offers "Remove from Library" (hide it there only). Opened again from the menu, that list then offers "Save to Your Library", which puts it back. Persist hidden ids; clear on disconnect.
+- Keep the Save button for pasted links (not account lists).
+
+### Fix phase 4 — pasted list links show their songs in the search bar
+- (1, 2) Search bar with a Spotify playlist, YouTube Mix or YT Music playlist link must list the songs right there (today only a card with buttons: `ui/search/LinkResult.kt`, `SearchView.kt`). YouTube: `container.music.getPlaylistPage(openListLink(link))`. Spotify: `spotify.publicPlaylist` + the matching used by `MatchedPlaylistView`. Keep Play / Save / Import. Single YouTube song links already work; do not change them.
+
+### Push commands (fix phase 2; zip in Downloads)
+PowerShell:
+```powershell
+$z="$HOME\Downloads\Blutheist-fix2.zip"; $d="$env:TEMP\blu-$(Get-Random)"; if (Test-Path $z) { git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git $d; if ($LASTEXITCODE -eq 0) { Expand-Archive $z -DestinationPath $d -Force; git -C $d add -A; git -C $d commit -m "Fix 2: song posters in the floating headers"; git -C $d push origin HEAD:main } } else { Write-Host "Zip not found: $z" }
+```
+Termux (once: `pkg install git unzip && termux-setup-storage`):
+```sh
+z=~/storage/downloads/Blutheist-fix2.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && git add -A && git commit -m "Fix 2: song posters in the floating headers" && git push origin HEAD:main; cd ~
+```
+For later phases change the zip name and commit message.
 
 ## 6. Fixed decisions
 - `ACCOUNTS_ENABLED = false` and `UPDATES_ENABLED = false`, as in the original. Accounts and room modals are unreachable and were not ported; Room shows "Coming soon".

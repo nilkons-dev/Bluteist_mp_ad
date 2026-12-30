@@ -43,8 +43,19 @@ class YtMusic(
     // a redirect must not carry the cookie anywhere else
     private val tube = InnerTube(
         http.newBuilder().followRedirects(false).followSslRedirects(false).build(),
-        cookie = { trial ?: saved("cookie")?.let { secrets.open(it) }?.takeIf { it.isNotEmpty() } },
+        cookie = { trial ?: session() },
     )
+
+    /** the opened cookie, kept: the Android keystore can take long, and every request asks */
+    @Volatile private var opened: Pair<String, String>? = null
+
+    private fun session(): String? {
+        val sealed = saved("cookie") ?: return null
+        opened?.let { if (it.first == sealed) return it.second }
+        val plain = secrets.open(sealed).takeIf { it.isNotEmpty() } ?: return null
+        opened = sealed to plain
+        return plain
+    }
 
     private fun JsonObject.string(k: String): String? = (this[k] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
     private fun saved(k: String): String? = (files.read(STORE) as? JsonObject)?.string(k)
@@ -52,7 +63,7 @@ class YtMusic(
     private fun refuseSignedOut(raw: String) { if (YtmAuth.isSignedOut(raw)) throw YtMusicSessionError(EXPIRED) }
 
     fun status(): YtMusicStatus =
-        if (secrets.open(saved("cookie")).isEmpty()) YtMusicStatus(false) else YtMusicStatus(true, saved("name"))
+        if (session() == null) YtMusicStatus(false) else YtMusicStatus(true, saved("name"))
 
     /** Keeps [cookie] only when YouTube Music names an account for it. */
     suspend fun connect(cookie: String) {
@@ -73,6 +84,7 @@ class YtMusic(
 
     suspend fun disconnect() {
         runQuietly { files.write(STORE, null) }
+        opened = null
         tube.resetSession()
     }
 
@@ -97,6 +109,14 @@ class YtMusic(
             raw = tube.browseContinuation(next)
         }
         return out.values.toList()
+    }
+
+    /** The song covers on the first page of one list, for the floating posters. */
+    suspend fun coverSample(id: String): List<String> {
+        val raw = tube.browse("VL${id.removePrefix("VL")}")
+        refuseSignedOut(raw)
+        val tracks = YtmParser.remotePlaylistPage(raw, "[]")["tracks"] as? JsonArray
+        return tracks.orEmpty().mapNotNull { (it as? JsonObject)?.string("thumb") }
     }
 
     /** The `{title, credit, meta, thumb, tracks}` page of one of the account's lists, private ones included. */
