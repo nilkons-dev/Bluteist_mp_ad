@@ -131,7 +131,7 @@ class CollectionPages(
         /** Whether a left-panel row is the page open in the middle panel. */
         fun rowIsOpen(rowId: String, rowKind: String, rowArtistId: String?, view: View): Boolean = when (view.name) {
             ViewName.LIBRARY -> (view.param == "liked" && rowId == "__liked__") || (view.param == "downloaded" && rowKind == "downloads")
-            ViewName.DOWNLOADS, ViewName.LOCAL, ViewName.REPLAY, ViewName.SPOTIFY -> rowKind == view.name.id
+            ViewName.DOWNLOADS, ViewName.LOCAL, ViewName.REPLAY, ViewName.SPOTIFY, ViewName.YTMUSIC -> rowKind == view.name.id
             ViewName.PLAYLIST, ViewName.FOLDER -> rowKind == view.name.id && rowId == view.param
             ViewName.ARTIST -> (rowKind == "artist" && rowId == view.param) ||
                 (rowKind == "playlist" && !rowArtistId.isNullOrEmpty() && rowArtistId == view.param)

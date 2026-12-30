@@ -137,7 +137,9 @@ fun SearchView(container: AppContainer, modifier: Modifier = Modifier) {
     val typed by remember { derivedStateOf { ui.value.searchQuery } }
     val found = remember(typed) { Recs.youtubeLink(typed) }
     val list = remember(typed) { YouTubeListLink.parse(typed)?.takeUnless { it.isPrivate } }
-    if (found == null && list == null) SearchResults(container, modifier)
+    val spotifyLink = remember(typed) { Recs.isSpotifyLink(typed) }
+    if (spotifyLink) SpotifyLinkResult(container, typed.trim(), modifier)
+    else if (found == null && list == null) SearchResults(container, modifier)
     else key(found.toString(), list) { LinkResult(container, found, list, modifier) }
 }
 

@@ -45,6 +45,7 @@ fun HomeShortcuts(container: AppContainer) {
     val c = LocalColors.current
     val library by container.library.state.collectAsStateWithLifecycle()
     val spotify by container.spotifyHub.state.collectAsStateWithLifecycle()
+    val ytMusic by container.ytMusicHub.state.collectAsStateWithLifecycle()
     val downloaded = remember(library.downloads) { library.downloads.values.count { it.status == DownloadStatus.DONE } }
     val doors = listOf(
         Door("liked", "Liked Songs", "Heart", Color(0xFF4B3FE0), Color(0xFF9EA3FF), View(ViewName.LIBRARY, "liked")),
@@ -57,7 +58,8 @@ fun HomeShortcuts(container: AppContainer) {
             .sortedWith(compareByDescending<com.blutheist.music.data.Playlist> { it.pinned == true }.thenByDescending { it.createdAt })
     }
     val theirs = if (spotify.status.connected) spotify.playlists else emptyList()
-    val count = mine.size + theirs.size
+    val tube = if (ytMusic.status.connected) ytMusic.playlists else emptyList()
+    val count = mine.size + theirs.size + tube.size
 
     Column(Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -109,6 +111,14 @@ fun HomeShortcuts(container: AppContainer) {
                             Box(Modifier.align(Alignment.BottomEnd).padding(3.dp).size(16.dp).clip(CircleShape).background(Color.Black)) {
                                 SpotifyIcon(16.dp)
                             }
+                        }
+                    }
+                }
+                items(tube, key = { "yt:" + it.id }) { p ->
+                    ShortcutTile(p.name, Modifier.width(column), { container.ui.navigate(View(ViewName.YTMUSIC, p.id)) }) {
+                        Box(Modifier.size(56.dp).background(Color(0xFF1B1B1F)), Alignment.Center) {
+                            if (p.thumb.isEmpty()) YtMusicIcon(24.dp) else Artwork(p.thumb, Modifier.fillMaxSize(), radius = 0.dp)
+                            Box(Modifier.align(Alignment.BottomEnd).padding(3.dp).size(16.dp)) { YtMusicIcon(16.dp) }
                         }
                     }
                 }

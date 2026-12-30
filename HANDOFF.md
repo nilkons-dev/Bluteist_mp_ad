@@ -5,7 +5,7 @@ This file is the source of truth for the project. A person or an AI should be ab
 ## 1. Status
 - **Version 2.0.0** (`versionCode 100`). The owner declared the project **complete** on 28 December 2026. No step is pending.
 - New work starts only when the owner asks for it.
-- **30 December 2026:** YouTube link import and YouTube Music connect requested (section 5b). **Phases 1 and 2 of 3 are written; no CI or phone result has been reported for either.**
+- **30 December 2026:** YouTube link import and YouTube Music connect requested (section 5b). **All 3 phases are written. The owner confirmed 1 and 2 on a phone; 3 is not yet built.**
 - **29 December 2026:** Discord Rich Presence added at the owner's request (section 5a). Not yet compiled by CI or tried on a phone.
 - Repository: `nilkons-dev/Bluteist_mp_ad` (public). `main` is the native app. `native` holds an older porting snapshot; `old-app-backup` holds the original Electron/React app.
 
@@ -104,26 +104,29 @@ The owner chose the web-sign-in cookie method (unofficial; the account risk was 
 - `playback/YtMusicHub.kt`: status and playlists (`Liked Music` = `LM` first), cached in `ytmusic-ui-cache`.
 - `ytm::parse_library_playlists` / `parse_account` (ops 24, 25). Fixtures are hand-made, **not real responses**.
 - `YtMusic.playlistPage(id)` reads a list's songs through the signed-in session (ready for phase 3).
-- Settings -> Account -> Connected services: "YouTube Music" under Spotify (`YtMusicIcon`), with confirm dialogs.
+- Settings -> Account -> Connected services: "YouTube Music" under Spotify (`YtMusicIcon`), with a confirm dialog before disconnecting.
 - Checked here: Rust tests, `YtmAuthTest`, stub type-check of `YtMusic`/`YtMusicHub`. **Not** checked: Android compile, real sign-in, real library responses.
 - Phone test: connect (note any Google refusal), name and playlist count, restart the app, disconnect; then that search, playback and Spotify still work.
 
-### Phase 3 — YouTube Music in the app (next, after the owner confirms Phase 2 on a phone)
-- Mirror every place Spotify appears (grep `spotify` in `ui/`): Library card and rows directly under the Spotify section, menu drawer, collection pages, play, queue, download, save. Data: `container.ytMusicHub.state`; songs: `container.ytMusic.playlistPage(id)`.
-- Route those pages through `YtMusic.playlistPage`, not `MusicService.getPlaylistPage` (which is anonymous).
-- Use `YtMusicIcon` wherever the Spotify mark is used.
-- With an account connected, private links (`LL`, `LM`, `WL`) and personal Mixes should use it.
+### Phase 3 — YouTube Music in the app (written)
+The owner reported on 30 December 2026 that phases 1 and 2 work on the phone.
+- Removed the warning dialog before "Connect YouTube Music" (owner's request). The Settings group note still says it is unofficial.
+- `ViewName.YTMUSIC`: without a param `ui/library/YtMusicView.kt`; with a list id `RemotePlaylistView(account = true)` (play, queue, download, "Save to Your Library").
+- Menu (card under Spotify, with playlists), Library shelf "From YouTube Music", Home shortcuts, pull to refresh.
+- Search bar: a Spotify playlist link shows an "Import playlist" card. Spotify song and album links are not supported.
+- Checked here: syntax only for the UI files. **Not** compiled for Android or tried on a phone.
+- Possible later work, only if asked: private links (`LL`, `LM`, `WL`) and personal Mixes read through the connected account.
 
-### Push commands (Phase 2; zip in Downloads)
+### Push commands (Phase 3; zip in Downloads)
 PowerShell:
 ```powershell
-$z="$HOME\Downloads\Blutheist-phase2.zip"; $d="$env:TEMP\blu-$(Get-Random)"; if (Test-Path $z) { git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git $d; if ($LASTEXITCODE -eq 0) { Expand-Archive $z -DestinationPath $d -Force; git -C $d add -A; git -C $d commit -m "Phase 2: connect YouTube Music"; git -C $d push origin HEAD:main } } else { Write-Host "Zip not found: $z" }
+$z="$HOME\Downloads\Blutheist-phase3.zip"; $d="$env:TEMP\blu-$(Get-Random)"; if (Test-Path $z) { git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git $d; if ($LASTEXITCODE -eq 0) { Expand-Archive $z -DestinationPath $d -Force; git -C $d add -A; git -C $d commit -m "Phase 3: YouTube Music in the menu and library, Spotify link in search"; git -C $d push origin HEAD:main } } else { Write-Host "Zip not found: $z" }
 ```
 Termux (once: `pkg install git unzip && termux-setup-storage`):
 ```sh
-z=~/storage/downloads/Blutheist-phase2.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && git add -A && git commit -m "Phase 2: connect YouTube Music" && git push origin HEAD:main; cd ~
+z=~/storage/downloads/Blutheist-phase3.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && git add -A && git commit -m "Phase 3: YouTube Music in the menu and library, Spotify link in search" && git push origin HEAD:main; cd ~
 ```
-For later phases change the zip name and commit message. The commands overlay files only: add `git rm` for any file a phase deletes.
+The commands overlay files only: add `git rm` for any file a change deletes.
 
 ## 6. Fixed decisions
 - `ACCOUNTS_ENABLED = false` and `UPDATES_ENABLED = false`, as in the original. Accounts and room modals are unreachable and were not ported; Room shows "Coming soon".

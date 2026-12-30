@@ -55,6 +55,7 @@ import com.blutheist.music.AppContainer
 import com.blutheist.music.backend.Track
 import com.blutheist.music.backend.VideoUnavailableException
 import com.blutheist.music.backend.YouTubeListLink
+import com.blutheist.music.recs.Recs
 import com.blutheist.music.data.PlayerStore
 import com.blutheist.music.data.RecentItem
 import com.blutheist.music.data.View
@@ -83,6 +84,24 @@ internal fun LinkResult(container: AppContainer, link: JsonObject?, list: YouTub
         if (kind == "video") {
             if (list != null) Box(Modifier.size(24.dp))
             LinkVideo(container, (link["videoId"] as? JsonPrimitive)?.content.orEmpty())
+        }
+    }
+}
+
+/** A pasted Spotify link: a playlist can be imported, matched to songs on the import page. */
+@Composable
+internal fun SpotifyLinkResult(container: AppContainer, link: String, modifier: Modifier = Modifier) {
+    val c = LocalColors.current
+    val playlist = remember(link) { Recs.spotPlaylistId(link) != null || Recs.spotIsShortLink(link) }
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 24.dp)) {
+        LinkHeading(if (playlist) "Spotify playlist" else "Spotify link")
+        BasicText(
+            if (playlist) "Import it: every song is found here before you save."
+            else "Only Spotify playlist links can be imported. Copy the link of a playlist.",
+            style = TextStyle(color = c.inkDim, fontSize = 14.sp, lineHeight = 20.sp),
+        )
+        if (playlist) Box(Modifier.padding(top = 16.dp)) {
+            OutlineButton("ListPlus", "Import playlist", filled = false) { container.sharing.importFromText(link) }
         }
     }
 }

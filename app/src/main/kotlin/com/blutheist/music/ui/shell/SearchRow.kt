@@ -76,7 +76,7 @@ fun SearchRow(container: AppContainer) {
                         .jsonArray.filterIsInstance<JsonObject>()
                 }.getOrDefault(items)
             },
-            isLink = { Recs.youtubeLink(it) != null || YouTubeListLink.parse(it) != null },
+            isLink = { Recs.youtubeLink(it) != null || YouTubeListLink.parse(it) != null || Recs.isSpotifyLink(it) },
         )
     }
     val uiState by ui.state.collectAsStateWithLifecycle()
@@ -102,7 +102,7 @@ fun SearchRow(container: AppContainer) {
         val t = text.trim()
         if (t.isEmpty()) return
         ui.setSearchQuery(t)
-        if (Recs.youtubeLink(t) == null && YouTubeListLink.parse(t) == null) container.recents.pushSearch(t)
+        if (Recs.youtubeLink(t) == null && YouTubeListLink.parse(t) == null && !Recs.isSpotifyLink(t)) container.recents.pushSearch(t)
         leave()
         ui.navigate(View(ViewName.SEARCH))
     }
@@ -159,7 +159,7 @@ fun SearchRow(container: AppContainer) {
                     field = v
                     // a pasted song link searches at once
                     // so does a pasted playlist or Mix link: many characters at once, unlike typing
-                    val pastedList = v.text.length - query.length > 1 && YouTubeListLink.parse(v.text) != null
+                    val pastedList = v.text.length - query.length > 1 && (YouTubeListLink.parse(v.text) != null || Recs.isSpotifyLink(v.text))
                     if (changed && (Recs.youtubeLink(v.text)?.text("kind") == "video" || pastedList)) submit(v.text)
                     else if (changed) ui.setSearchQuery(v.text)
                 },

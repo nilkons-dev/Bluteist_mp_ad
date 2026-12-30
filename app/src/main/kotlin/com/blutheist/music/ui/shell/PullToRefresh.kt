@@ -97,6 +97,13 @@ fun PullToRefresh(container: AppContainer, modifier: Modifier = Modifier, conten
                                 throw e
                             } catch (_: Exception) { }
                         }
+                        container.scope.launch {
+                            try {
+                                container.ytMusicHub.refresh()
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) { }
+                        }
                         delay(750)
                         shown.animateTo(0f, tween(240, easing = SNAP))
                         turn.snapTo(0f)

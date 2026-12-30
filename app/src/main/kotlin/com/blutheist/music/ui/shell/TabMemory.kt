@@ -80,6 +80,6 @@ class TabMemory<V, E>(
     }
 
     private companion object {
-        val REMEMBERED = setOf("album", "playlist", "ytplaylist", "folder", "spotify")
+        val REMEMBERED = setOf("album", "playlist", "ytplaylist", "folder", "spotify", "ytmusic")
     }
 }

@@ -352,21 +352,9 @@ class AppContainer(private val app: Application) {
     val ytMusic: com.blutheist.music.data.YtMusic by lazy { com.blutheist.music.data.YtMusic(files, secrets, http, music) }
     val ytMusicHub: com.blutheist.music.playback.YtMusicHub by lazy { com.blutheist.music.playback.YtMusicHub(files, ytMusic) }
 
-    /** "Connect" asks first: this sign-in is unofficial and reaches a whole Google account. */
+    /** The menu's and Settings' "Connect YouTube Music": the sign-in screen, then the account's playlists. */
     fun connectYtMusic() {
         if (ytMusicHub.state.value.connecting) return
-        ui.openDialog(
-            com.blutheist.music.data.DialogRequest(
-                title = "Connect YouTube Music?",
-                body = "You'll sign in to Google in a window of its own. The session stays encrypted on this device. This isn't " +
-                    "an official YouTube feature: it may stop working, it isn't allowed by YouTube's terms, and it could put your account at risk.",
-                confirmLabel = "Continue",
-                onConfirm = { signInToYtMusic() },
-            ),
-        )
-    }
-
-    private fun signInToYtMusic() {
         mainScope.launch {
             try {
                 if (!ytMusicHub.connect { YtMusicSignIn.request(app) }) return@launch

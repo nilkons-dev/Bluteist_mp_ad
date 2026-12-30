@@ -203,11 +203,11 @@ private fun Pill(label: String, icon: String?, solid: Boolean, enabled: Boolean,
 
 /** Liked Songs has no artwork on Spotify: a white heart in Spotify's green light. */
 @Composable
-private fun LikedSleeve() {
+internal fun LikedSleeve(tint: Color = GREEN) {
     BoxWithConstraints(
         Modifier.fillMaxSize().background(Color(0xFF0C120E)).drawBehind {
             val center = Offset(size.width * 0.5f, size.height * 1.15f)
-            drawRect(Brush.radialGradient(0f to GREEN.copy(alpha = 0.95f), 0.45f to GREEN.copy(alpha = 0.3f), 1f to GREEN.copy(alpha = 0f), center = center, radius = size.width))
+            drawRect(Brush.radialGradient(0f to tint.copy(alpha = 0.95f), 0.45f to tint.copy(alpha = 0.3f), 1f to tint.copy(alpha = 0f), center = center, radius = size.width))
         },
     ) {
         LucideIcon("Heart", maxWidth * 0.3f, Color.White, Modifier.offset(maxWidth * 0.35f, maxHeight * 0.342f), fill = Color.White)

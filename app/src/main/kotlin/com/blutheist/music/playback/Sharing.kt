@@ -170,18 +170,18 @@ class Sharing(
     private val saving = HashSet<String>()
 
     /** Saves a linked YouTube playlist or Mix to Your Library and opens it. A second tap meanwhile does nothing. */
-    fun saveLinkedList(browseId: String) {
+    fun saveLinkedList(browseId: String, title: String? = null, read: suspend () -> JsonObject = { readList(browseId) }) {
         if (!saving.add(browseId)) return
         ui.toast("Saving to Your Library…")
         scope.launch {
             try {
-                val page = readList(browseId)
+                val page = read()
                 val tracks = Collections.tracksIn(page)
                 if (tracks.isEmpty()) {
                     ui.toast("No songs to save", ToastKind.ERROR)
                     return@launch
                 }
-                val name = (page["title"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+                val name = title ?: (page["title"] as? JsonPrimitive)?.contentOrNull.orEmpty()
                 val playlist = library.importPlaylist(name, tracks)
                 ui.toast("Saved \"${playlist.name}\"")
                 ui.navigate(View(ViewName.PLAYLIST, playlist.id))

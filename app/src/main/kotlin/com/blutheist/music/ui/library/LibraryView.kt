@@ -76,6 +76,8 @@ private fun LibraryView(container: AppContainer) {
     // the connected Spotify account's Liked Songs and playlists show here by themselves
     val spotify by container.spotifyHub.state.collectAsStateWithLifecycle()
     LaunchedEffect(spotify.status.connected) { if (spotify.status.connected) runQuietly { container.spotifyHub.refresh() } }
+    val ytMusic by container.ytMusicHub.state.collectAsStateWithLifecycle()
+    LaunchedEffect(ytMusic.status.connected) { if (ytMusic.status.connected) runQuietly { container.ytMusicHub.refresh() } }
     val context = LocalContext.current
     val screen = LocalDensity.current.density
     val list = rememberLazyListState()
@@ -159,6 +161,9 @@ private fun LibraryView(container: AppContainer) {
                     runQuietly { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
                 }
             })
+        }
+        if (ytMusic.status.connected && ytMusic.playlists.isNotEmpty()) {
+            shelf("From YouTube Music", 20, ytMusic.playlists.map { ytMusicEntry(container, it, context, screen) })
         }
         if (playlists.isNotEmpty()) {
             shelf("Playlists", 20, playlists.map { p -> playlistEntry(container, p, touched) { touched = it } })

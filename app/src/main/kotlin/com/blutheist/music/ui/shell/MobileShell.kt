@@ -3,6 +3,7 @@ package com.blutheist.music.ui.shell
 import com.blutheist.music.ui.replay.ReplayView
 import com.blutheist.music.ui.library.MatchedPlaylistView
 import com.blutheist.music.ui.library.SpotifyView
+import com.blutheist.music.ui.library.YtMusicView
 import com.blutheist.music.ui.settings.SettingsView
 import com.blutheist.music.ui.explore.ExploreView
 import com.blutheist.music.ui.collection.PodcastView
@@ -172,6 +173,10 @@ fun MobileShell(container: AppContainer, minimize: () -> Unit) {
                     if (replayPage) key(reload) { ReplayView(container) }
                     val spotifyPage by remember { derivedStateOf { uiState.value.view.name == ViewName.SPOTIFY && uiState.value.view.param == null && !uiState.value.lyricsCenter } }
                     if (spotifyPage) key(reload) { SpotifyView(container) }
+                    val ytMusicPage by remember { derivedStateOf { uiState.value.view.name == ViewName.YTMUSIC && uiState.value.view.param == null && !uiState.value.lyricsCenter } }
+                    if (ytMusicPage) key(reload) { YtMusicView(container) }
+                    val ytMusicList by remember { derivedStateOf { uiState.value.view.takeIf { it.name == ViewName.YTMUSIC && !uiState.value.lyricsCenter }?.param } }
+                    ytMusicList?.let { id -> key(reload, id) { RemotePlaylistView(container, id, account = true) } }
                     val matchedPage by remember { derivedStateOf { uiState.value.view.takeIf { (it.name == ViewName.IMPORT || (it.name == ViewName.SPOTIFY && it.param != null)) && !uiState.value.lyricsCenter } } }
                     matchedPage?.let { v -> key(reload, v.name, v.param) { MatchedPlaylistView(container, v.param.takeIf { v.name == ViewName.SPOTIFY }, v.param.orEmpty()) } }
                     val shelves by remember {

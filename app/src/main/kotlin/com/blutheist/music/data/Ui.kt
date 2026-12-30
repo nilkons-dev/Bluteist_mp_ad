@@ -17,7 +17,9 @@ enum class ViewName(val id: String) {
     /** a playlist being imported */
     IMPORT("import"),
     /** the connected Spotify account's playlists; with a param, one of them (its id, or "liked") */
-    SPOTIFY("spotify");
+    SPOTIFY("spotify"),
+    /** the connected YouTube Music account's playlists; with a param, one of them */
+    YTMUSIC("ytmusic");
 
     companion object { fun of(id: String): ViewName? = values().firstOrNull { it.id == id } }
 }

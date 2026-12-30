@@ -65,6 +65,7 @@ import com.blutheist.music.ui.components.LibIcon
 import com.blutheist.music.ui.components.PlaylistThumb
 import com.blutheist.music.ui.components.ProfileAvatar
 import com.blutheist.music.ui.components.SpotifyIcon
+import com.blutheist.music.ui.components.YtMusicIcon
 import com.blutheist.music.ui.cssShadow
 import com.blutheist.music.ui.icons.LucideIcon
 import com.blutheist.music.ui.theme.LocalAppearance
@@ -111,6 +112,7 @@ fun MobileMenu(container: AppContainer, modifier: Modifier = Modifier) {
     val ui = container.ui
     val library by container.library.state.collectAsStateWithLifecycle()
     val spotify by container.spotifyHub.state.collectAsStateWithLifecycle()
+    val ytMusic by container.ytMusicHub.state.collectAsStateWithLifecycle()
     val session by container.session.info.collectAsStateWithLifecycle()
     val name = shownName(session) ?: if (session.mode == "guest") "Guest" else "Profile"
 
@@ -186,10 +188,10 @@ fun MobileMenu(container: AppContainer, modifier: Modifier = Modifier) {
             item("spotify") {
                 if (spotify.status.connected) {
                     Column(Modifier.padding(bottom = 14.dp)) {
-                        SpotifyHead(
+                        AccountHead(
                             "Spotify",
                             spotify.status.problem ?: "Connected as ${spotify.status.name ?: "your account"}",
-                            green,
+                            green, { SpotifyIcon(24.dp) },
                             onClick = open(ViewName.SPOTIFY),
                         )
                         if (spotify.playlists.isNotEmpty()) {
@@ -214,13 +216,53 @@ fun MobileMenu(container: AppContainer, modifier: Modifier = Modifier) {
                         }
                     }
                 } else {
-                    SpotifyHead(
+                    AccountHead(
                         if (spotify.connecting) "Connecting…" else "Connect Spotify",
                         "See all your Spotify playlists here",
-                        green,
+                        green, { SpotifyIcon(24.dp) },
                         Modifier.padding(bottom = 14.dp),
                         enabled = !spotify.connecting,
                         onClick = container::connectSpotify,
+                    )
+                }
+            }
+            item("ytmusic") {
+                val red = Color(0xFFFF0000)
+                if (ytMusic.status.connected) {
+                    Column(Modifier.padding(bottom = 14.dp)) {
+                        AccountHead(
+                            "YouTube Music",
+                            ytMusic.status.problem ?: "Connected as ${ytMusic.status.name ?: "your account"}",
+                            red, { YtMusicIcon(24.dp) },
+                            onClick = open(ViewName.YTMUSIC),
+                        )
+                        if (ytMusic.playlists.isNotEmpty()) {
+                            LazyColumn(
+                                Modifier.padding(top = 6.dp).fillMaxWidth().heightIn(max = spotifyMax),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                items(ytMusic.playlists, key = { it.id }) { p ->
+                                    PlaylistRow(p.name, "YouTube Music", open(ViewName.YTMUSIC, p.id)) {
+                                        Box(
+                                            Modifier.size(46.dp).clip(RoundedCornerShape(8.dp)).background(c.tint.copy(alpha = 0.07f)),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            if (p.thumb.isEmpty()) LibIcon("playlist", 28.dp, c.inkDim)
+                                            else Artwork(p.thumb, Modifier.fillMaxSize(), radius = 0.dp)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    AccountHead(
+                        if (ytMusic.connecting) "Connecting…" else "Connect YouTube Music",
+                        "See all your YouTube Music playlists here",
+                        red, { YtMusicIcon(24.dp) },
+                        Modifier.padding(bottom = 14.dp),
+                        enabled = !ytMusic.connecting,
+                        onClick = container::connectYtMusic,
                     )
                 }
             }
@@ -326,17 +368,17 @@ private fun TileCard(tile: Tile, modifier: Modifier) {
 }
 
 @Composable
-private fun SpotifyHead(title: String, sub: String, green: Color, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+private fun AccountHead(title: String, sub: String, tint: Color, mark: @Composable () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val c = LocalColors.current
     Row(
         modifier.fillMaxWidth()
-            .tap(14.dp, green.copy(alpha = 0.12f), green.copy(alpha = 0.22f), enabled, onClick)
+            .tap(14.dp, tint.copy(alpha = 0.12f), tint.copy(alpha = 0.22f), enabled, onClick)
             .heightIn(min = 60.dp)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(40.dp).clip(CircleShape), contentAlignment = Alignment.Center) { SpotifyIcon(24.dp) }
+        Box(Modifier.size(40.dp).clip(CircleShape), contentAlignment = Alignment.Center) { mark() }
         Column(Modifier.weight(1f)) {
             Line(title, c.inkHi, 15.sp, FontWeight.SemiBold)
             Line(sub, c.inkFaint, 12.5.sp)
