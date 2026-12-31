@@ -5,7 +5,7 @@ This file is the source of truth for the project. A person or an AI should be ab
 ## 1. Status
 - **Version 2.0.0** (`versionCode 100`). The owner declared the project **complete** on 28 December 2026. No step is pending.
 - New work starts only when the owner asks for it.
-- **31 December 2026:** mini player morph + scroll-hiding menu bar, section 5f. All 4 phases written; waiting for CI and the phone test.
+- **31 December 2026:** mini player morph + scroll-hiding menu bar, section 5f. All 4 phases written; phases 1-4 built in CI. Fixed after the phone test: the page behind showed through the player (opaque floor in `PlayerSheet`).
 - **30 December 2026:** YouTube link import and YouTube Music connect requested (section 5b). **All 3 phases work on the phone. Now: UI bug fixes, section 5c (all 4 fix phases confirmed on the phone; new capsule menu bar, section 5d, awaits the test).**
 - **29 December 2026:** Discord Rich Presence added at the owner's request (section 5a). Not yet compiled by CI or tried on a phone.
 - Repository: `nilkons-dev/Bluteist_mp_ad` (public). `main` is the native app. `native` holds an older porting snapshot; `old-app-backup` holds the original Electron/React app.
@@ -263,11 +263,11 @@ Read p only inside `layout`, `graphicsLayer` or draw lambdas, never in compositi
 ### Push commands (morph phase 4; zip in Downloads)
 PowerShell:
 ```powershell
-$z="$HOME\Downloads\Blutheist-morph4.zip"; $d="$env:TEMP\blu-$(Get-Random)"; if (Test-Path $z) { git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git $d; if ($LASTEXITCODE -eq 0) { Expand-Archive $z -DestinationPath $d -Force; git -C $d add -A; git -C $d commit -m "Mini player morph, phases 1-4"; git -C $d push origin HEAD:main } } else { Write-Host "Zip not found: $z" }
+$z="$HOME\Downloads\Blutheist-morph5.zip"; $d="$env:TEMP\blu-$(Get-Random)"; if (Test-Path $z) { git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git $d; if ($LASTEXITCODE -eq 0) { Expand-Archive $z -DestinationPath $d -Force; git -C $d add -A; git -C $d commit -m "Mini player morph, phases 1-4"; git -C $d push origin HEAD:main } } else { Write-Host "Zip not found: $z" }
 ```
 Termux (once: `pkg install git unzip && termux-setup-storage`):
 ```sh
-z=~/storage/downloads/Blutheist-morph4.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && git add -A && git commit -m "Mini player morph, phases 1-4" && git push origin HEAD:main; cd ~
+z=~/storage/downloads/Blutheist-morph5.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && git add -A && git commit -m "Mini player morph, phases 1-4" && git push origin HEAD:main; cd ~
 ```
 
 ## 6. Fixed decisions

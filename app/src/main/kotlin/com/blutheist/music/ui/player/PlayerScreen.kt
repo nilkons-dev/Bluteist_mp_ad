@@ -166,11 +166,14 @@ private fun PlayerSheet(container: AppContainer, track: Track, morph: PlayerMorp
                         0f to Color(palette.glow).copy(alpha = 0.6f), 0.74f to Color(palette.glow).copy(alpha = 0f),
                         center = centre, radius = ry,
                     )
+                    // the wash is slightly see-through: an opaque floor keeps the page behind from showing
+                    val floor = Color(palette.background).copy(alpha = 1f)
                     onDrawBehind {
                         val p = morph.progress
                         val top = if (p < 1f) MorphMath.lerp(morph.card(size, this).top, 0f, p) else 0f
                         val tone = MorphMath.smooth(p * 2.2f)
-                        if (tone < 1f) drawRect(c.mini)
+                        if (tone < 1f) drawRect(c.mini.copy(alpha = 1f))
+                        drawRect(floor, alpha = tone)
                         translate(top = top) {
                             drawRect(wash, alpha = tone)
                             scale(sx, 1f, centre) { drawCircle(glow, radius = ry, center = centre, alpha = tone) }
