@@ -5,6 +5,7 @@ This file is the source of truth for the project. A person or an AI should be ab
 ## 1. Status
 - **Version 2.0.0** (`versionCode 100`). The owner declared the project **complete** on 28 December 2026. No step is pending.
 - New work starts only when the owner asks for it.
+- **31 December 2026:** mini player morph + scroll-hiding menu bar, section 5f. All 4 phases written; waiting for CI and the phone test.
 - **30 December 2026:** YouTube link import and YouTube Music connect requested (section 5b). **All 3 phases work on the phone. Now: UI bug fixes, section 5c (all 4 fix phases confirmed on the phone; new capsule menu bar, section 5d, awaits the test).**
 - **29 December 2026:** Discord Rich Presence added at the owner's request (section 5a). Not yet compiled by CI or tried on a phone.
 - Repository: `nilkons-dev/Bluteist_mp_ad` (public). `main` is the native app. `native` holds an older porting snapshot; `old-app-backup` holds the original Electron/React app.
@@ -196,6 +197,79 @@ Termux (once: `pkg install git unzip && termux-setup-storage`):
 ```sh
 z=~/storage/downloads/Blutheist-nav2.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && git add -A && git commit -m "Fix menu bar icons, tap on release, three-dot sheet" && git push origin HEAD:main; cd ~
 ```
+## 5f. Mini player morph and scroll-hiding menu bar (approved by the owner, 31 December 2026)
+
+**Reference:** `docs/design/mini-player-morph.html` (open it in a browser). The owner approved it and wants the app to look **exactly** like it, with no lag and no reduced quality. When this text and the file differ, the file wins. Its cover art and list rows are placeholders.
+
+One phase per delivery. After each: update this section and `MASTER_PROMPT.md`, give the source zip and the PowerShell + Termux commands, then **wait** for the CI result and phone test.
+
+| Phase | Content | State |
+|---|---|---|
+| 1 | Menu bar hides on scroll | written; not compiled, not phone-tested |
+| 2 | One progress value drives mini player <-> full player: card grows, follows the finger | written; not compiled, not phone-tested |
+| 3 | Shared elements travel (cover, title, buttons, seek line) | written; not compiled, not phone-tested |
+| 4 | Eye button morph, fade timing, polish, performance pass | written; not compiled, not phone-tested |
+
+### Phase 1 (done)
+`ui/BarMath.kt` (+ `BarMathTest`), `ui/shell/HidingBar.kt`, wiring in `MobileShell.kt`.
+Down the page: bar slides off with blur (Android 12+; older: slide and fade only), mini player follows it down, the page grows.
+Returns 2.5 s after scrolling rests, at once when scrolled back, on a new page or the drawer. Spring: damping 1, stiffness 121.
+The page is re-measured while the bar moves (about 0.4 s). If the phone test shows stutter there, profile it first.
+
+### Phases 2+ code map
+`ui/MorphMath.kt` (+ test) holds the numbers, `ui/player/PlayerMorph.kt` the state and modifiers (`miniAnchor`, `fullAnchor`, `reveal`, `CardShape`). The holder lives in `MobileShell`, provided as `LocalPlayerMorph`. The specs below describe what each phase does.
+
+### Phase 2: container and gesture
+- Old animation to remove: `PlayerSheet` rise/drop (`Rise`, `Drop`, `Held`, sheet scale/radius) and the mini player's upward pull (`MiniMath.pulled` with pull < 0). **Keep** pull-down-to-dismiss, left/right song swipe, Back, the close button.
+- New holder (for example `PlayerMorph`): `Animatable` p, 0 = mini, 1 = full. `nowPlayingOpen` changes animate p (tap, Back, button). The sheet must be composed while p > 0.
+- Measure the mini card's window rect (it moves with the phase 1 bar) and use it at p = 0.
+- Drag up on the mini player: p = start + (-dy / distance), distance = mini card top. Drag down on the full player: the same, reversed.
+- Release: flick faster than 0.4 dp/ms decides by direction (ignore velocity if the finger rested 80 ms); else from mini open when p > 0.2, from full stay open when p >= 0.8. Spring: damping 1, stiffness 169, starting with the finger's velocity.
+- Card: clip rect lerps from mini rect to full screen. Radius = lerp(16, 30, s(5p)) * (1 - s((p - .8) / .2)), where s(x) = smoothstep of x clamped to 0..1.
+- Sheet gradient over the mini colour, opacity s(2.2p), its top moves with the card top.
+- Menu bar: translate down 110 dp * p, opacity 1 - s(3.5p). Shell behind: scale 1 - .04p, alpha 1 - .7p.
+- In this phase the full player content may simply fade with s((p - .78) / .22).
+
+### Phase 3: shared elements (written)
+`Modifier.shared` / `sharedText` in `PlayerMorph.kt`: the full-player element is the only copy and travels from the mini one's centre (`miniAnchor` keys in `MiniPlayer.kt`). Cover in `PlayerScreen.Cover`, seek line drawn at the in-between place in `EyeTransport.SeekBar`. The times travel too, as in the reference.
+- Previous / next keep the app's own transport glyphs (scaled to 0.75 at p = 0), so their shape changes at the hand-off from the card.
+- At p = 0 the right time reads the total (the card shows time remaining).
+- Checked here: syntax check of all Kotlin, `MorphMathTest`. **Not** checked: Android compile, phone.
+- Phone test: tap open, slow drag up and down, flick, Back; long title, paused cover, liked and unliked song, light theme.
+
+The specification:
+Draw one element only; hide the mini copy while p > 0. Move with `graphicsLayer` translation/scale from measured mini and full anchors.
+- Cover: size lerps with p^2.2, position with p, corner 10 -> 22 dp. Keep the paused scale 0.9 of the full player.
+- Title and artist: y with p; x goes left -> 30 dp with s((p - .25) / .35), then to centre with s((p - .45) / .55). Scale the text, do not change `sp` per frame.
+- Previous, next, more: straight line with p. Heart: fades out 1 - s(12p), back with s((p - .8) / .2) at its full-player place.
+- Cover's three-dot button: stays on the cover's corner, opacity s((p - .8) / .2).
+- Seek line: lerps to the full seek bar; knob opacity s((p - .4) / .45).
+
+### Phase 4: polish (written)
+- `PlayButton`: one shape from the round button to the eye (`MorphMath.circle` blended with `EyeBrand.BODY`); play and pause glyphs blend too and turn from dark to light. Paths are reused.
+- Header fades in at s((p - .93) / .07) without rising. The sheet's brushes are cached (`drawWithCache`).
+- Reduced motion: release and taps jump (`PlayerMorph.still`); a drag still follows the finger.
+- Checked here: syntax check, `MorphMathTest`. **Not** checked: Android compile, phone, light theme and short screens on a device.
+- Phone test: slow drag while playing and while paused (watch the button), light theme, reduced motion, stutter.
+
+The specification:
+- One play button, never two cross-faded: a circle that morphs into the eye (`EyeBrand.BODY`, 12 cubic segments against a 12-segment circle) with progress s((p - .15) / .7); almond scales 0 -> 1; the play/pause glyph turns black -> white at (k - .42) / .16. See `morph()` in the reference. Handle the pause glyph the same way.
+- Header opacity s((p - .93) / .07). Spectrum, shuffle, repeat, add-to-playlist, chips, extras: s((p - .78) / .22), moving up 14 dp.
+- Light theme, reduced motion (jump, no animation), tall/short screens.
+
+### Performance rules (all phases)
+Read p only inside `layout`, `graphicsLayer` or draw lambdas, never in composition. No allocation-heavy work per frame (reuse `Path`). No JNI per frame. Pure math goes in a tested object. No overlapping or doubled elements at any p: check 0, .1 ... 1.
+
+### Push commands (morph phase 4; zip in Downloads)
+PowerShell:
+```powershell
+$z="$HOME\Downloads\Blutheist-morph4.zip"; $d="$env:TEMP\blu-$(Get-Random)"; if (Test-Path $z) { git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git $d; if ($LASTEXITCODE -eq 0) { Expand-Archive $z -DestinationPath $d -Force; git -C $d add -A; git -C $d commit -m "Mini player morph, phases 1-4"; git -C $d push origin HEAD:main } } else { Write-Host "Zip not found: $z" }
+```
+Termux (once: `pkg install git unzip && termux-setup-storage`):
+```sh
+z=~/storage/downloads/Blutheist-morph4.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && git add -A && git commit -m "Mini player morph, phases 1-4" && git push origin HEAD:main; cd ~
+```
+
 ## 6. Fixed decisions
 - `ACCOUNTS_ENABLED = false` and `UPDATES_ENABLED = false`, as in the original. Accounts and room modals are unreachable and were not ported; Room shows "Coming soon".
 - `allowBackup = false`. No `RECORD_AUDIO`, `MANAGE_EXTERNAL_STORAGE`, battery-optimisation request or cleartext traffic.

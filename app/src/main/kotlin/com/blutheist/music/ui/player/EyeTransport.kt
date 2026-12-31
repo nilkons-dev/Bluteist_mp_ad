@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
@@ -67,6 +68,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.blutheist.music.AppContainer
 import com.blutheist.music.data.DownloadStatus
 import com.blutheist.music.data.shownTrack
+import com.blutheist.music.ui.MorphMath
 import com.blutheist.music.ui.components.EyeBrand
 import com.blutheist.music.ui.theme.LocalAppearance
 import com.blutheist.music.ui.theme.LocalColors
@@ -102,6 +104,34 @@ private val glyphPlay by lazy { path("M575 488Q608 600 575 712Q697 668 788 600Q6
 private val glyphPause by lazy {
     listOf(path("M588 488C612 555 612 645 588 712C564 645 564 555 588 488Z"), path("M666 488C690 555 690 645 666 712C642 645 642 555 666 488Z"))
 }
+// The card's round button and its glyphs, in the eye's coordinates; blended into the eye number by number.
+private val eyeFrom by lazy { MorphMath.circle(EyeBrand.CX, EyeBrand.CY, 306f) }
+private val eyeTo by lazy { MorphMath.numbers(EyeBrand.BODY) }
+private val playFrom = floatArrayOf(550f, 498f, 550f, 600f, 550f, 702f, 639.5f, 651f, 729f, 600f, 639.5f, 549f, 550f, 498f)
+private val playTo = floatArrayOf(575f, 488f, 608f, 600f, 575f, 712f, 697f, 668f, 788f, 600f, 697f, 532f, 575f, 488f)
+private fun bar(x: Float, w: Float, top: Float, bottom: Float, upper: Float = top, lower: Float = bottom) =
+    floatArrayOf(x, top, x + w, upper, x + w, lower, x, bottom, x - w, lower, x - w, upper, x, top)
+private val pauseFrom = listOf(bar(575f, 35f, 495f, 705f), bar(679f, 35f, 495f, 705f))
+private val pauseTo = listOf(bar(588f, 24f, 488f, 712f, 555f, 645f), bar(666f, 24f, 488f, 712f, 555f, 645f))
+
+private fun Path.cubics(from: FloatArray, to: FloatArray, k: Float): Path {
+    fun at(i: Int) = MorphMath.lerp(from[i], to[i], k)
+    reset()
+    moveTo(at(0), at(1))
+    for (i in 2 until from.size step 6) cubicTo(at(i), at(i + 1), at(i + 2), at(i + 3), at(i + 4), at(i + 5))
+    close()
+    return this
+}
+
+private fun Path.quads(from: FloatArray, to: FloatArray, k: Float): Path {
+    fun at(i: Int) = MorphMath.lerp(from[i], to[i], k)
+    reset()
+    moveTo(at(0), at(1))
+    for (i in 2 until from.size step 4) quadraticTo(at(i), at(i + 1), at(i + 2), at(i + 3))
+    close()
+    return this
+}
+
 private val knobStar by lazy { path("M24 2C24 15 33 24 46 24C33 24 24 33 24 46C24 33 15 24 2 24C15 24 24 15 24 2Z") }
 private val sparkle by lazy { path("M50 0L60 40L100 50L60 60L50 100L40 60L0 50L40 40Z") }
 
@@ -114,18 +144,19 @@ fun EyeTransport(container: AppContainer, seeking: MutableState<Boolean>, modifi
     val state = container.player.state.collectAsStateWithLifecycle()
     val shuffle by remember { derivedStateOf { state.value.shuffle } }
     val repeat by remember { derivedStateOf { state.value.repeat } }
+    val morph = LocalPlayerMorph.current
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy((10 * K).dp)) {
-            LoopButton(shuffle, if (shuffle) "Disable Shuffle" else "Enable Shuffle", shufflePaths, listOf(40f to 14f, 40f to 34f), flip = true) {
+            LoopButton(shuffle, if (shuffle) "Disable Shuffle" else "Enable Shuffle", shufflePaths, listOf(40f to 14f, 40f to 34f), flip = true, modifier = Modifier.reveal(morph)) {
                 container.player.toggleShuffle()
             }
-            SkipButton(-1, "Previous") { container.player.prev() }
+            SkipButton(-1, "Previous", Modifier.shared(morph, MorphKey.PREV, 0.75f)) { container.player.prev() }
             PlayButton(container)
-            SkipButton(1, "Next") { container.player.next(true) }
+            SkipButton(1, "Next", Modifier.shared(morph, MorphKey.NEXT, 0.75f)) { container.player.next(true) }
             LoopButton(
                 repeat != Repeat.OFF,
                 when (repeat) { Repeat.OFF -> "Enable repeat"; Repeat.ALL -> "Enable repeat one"; Repeat.ONE -> "Disable repeat" },
-                repeatPaths, listOf(39f to 12f, 9f to 36f), flip = false, one = repeat == Repeat.ONE,
+                repeatPaths, listOf(39f to 12f, 9f to 36f), flip = false, one = repeat == Repeat.ONE, modifier = Modifier.reveal(morph),
             ) { container.player.cycleRepeat() }
         }
         SeekBar(container, seeking)
@@ -134,7 +165,7 @@ fun EyeTransport(container: AppContainer, seeking: MutableState<Boolean>, modifi
 
 /** `.et-btn`: the icon shrinks to .82 while held; [fx] is read while drawing. */
 @Composable
-private fun TransportButton(on: Boolean, label: String, onClick: () -> Unit, one: Boolean = false, content: @Composable (Color, Modifier) -> Unit) {
+private fun TransportButton(on: Boolean, label: String, onClick: () -> Unit, one: Boolean = false, modifier: Modifier = Modifier, content: @Composable (Color, Modifier) -> Unit) {
     val c = LocalColors.current
     val still = LocalAppearance.current.reduceMotion
     val source = remember { MutableInteractionSource() }
@@ -142,7 +173,7 @@ private fun TransportButton(on: Boolean, label: String, onClick: () -> Unit, one
     val ink by animateColorAsState(if (on) c.inkHi else c.inkDim, tween(200, easing = Ease), label = "et-ink")
     val press by animateFloatAsState(if (pressed) 0.82f else 1f, tween(120, easing = Ease), label = "et-press")
     Box(
-        Modifier
+        modifier
             .size((46 * K).dp)
             .semantics { contentDescription = label }
             .clickable(source, indication = null, role = Role.Button, onClick = onClick),
@@ -182,7 +213,7 @@ internal val Even3 = floatArrayOf(0f, 0.5f, 1f)
 
 /** `skipFx`: stretch out and wrap around, ghost trails, speed streaks, bar squash, 3D tilt. [s] is the direction. */
 @Composable
-private fun SkipButton(s: Int, label: String, onClick: () -> Unit) {
+private fun SkipButton(s: Int, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val scope = rememberCoroutineScope()
     val clock = remember { Animatable(SKIP_MS.toFloat()) }
     val tri = if (s < 0) triL else triR
@@ -195,6 +226,7 @@ private fun SkipButton(s: Int, label: String, onClick: () -> Unit) {
             scope.launch { clock.snapTo(0f); clock.animateTo(SKIP_MS.toFloat(), tween(SKIP_MS, easing = LinearEasing)) }
             onClick()
         },
+        modifier = modifier,
     ) { ink, sizing ->
         Canvas(
             sizing.graphicsLayer {
@@ -245,7 +277,8 @@ private fun SkipButton(s: Int, label: String, onClick: () -> Unit) {
 /** Shuffle / repeat with `loopFx`: the strokes redraw in turn, the stars spin and pop, the icon flips or turns. */
 @Composable
 private fun LoopButton(
-    on: Boolean, label: String, strokes: List<Path>, stars: List<Pair<Float, Float>>, flip: Boolean, one: Boolean = false, onClick: () -> Unit,
+    on: Boolean, label: String, strokes: List<Path>, stars: List<Pair<Float, Float>>, flip: Boolean, one: Boolean = false, modifier: Modifier = Modifier,
+    onClick: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val clock = remember { Animatable(LOOP_MS.toFloat()) }
@@ -258,6 +291,7 @@ private fun LoopButton(
             onClick()
         },
         one,
+        modifier,
     ) { ink, sizing ->
         Canvas(
             sizing.graphicsLayer {
@@ -315,10 +349,16 @@ private fun PlayButton(container: AppContainer) {
     val fade = animateFloatAsState(if (playing) 1f else 0f, tween(250, easing = Ease), label = "eye-fade")
     val open = remember { Animatable(1f) }
     val pulse = if (buffering) loadPulse() else null
+    val morph = LocalPlayerMorph.current
+    // rebuilt only while the morph runs; reused, so a frame allocates no path
+    val body = remember { Path() }
+    val playShape = remember { Path() }
+    val pauseShapes = remember { listOf(Path(), Path()) }
     Box(
         Modifier
             .padding(horizontal = (6 * K).dp)
             .size((84 * K).dp, (70 * K).dp)
+            .shared(morph, MorphKey.PLAY, 1.03f)
             .semantics { contentDescription = if (playing) "Pause" else "Play" }
             .clickable(source, indication = null, role = Role.Button) {
                 container.player.toggle() // the sound first; the blink is only decoration
@@ -338,24 +378,34 @@ private fun PlayButton(container: AppContainer) {
             translate((size.width - EyeBrand.VIEW_W * k) / 2f, (size.height - EyeBrand.VIEW_H * k) / 2f) {
                 scale(k, k, Offset.Zero) {
                     translate(0f, -EyeBrand.VIEW_TOP) {
-                        drawPath(eyeBody, c.inkHi)
-                        scale(1f, open.value, Offset(EyeBrand.CX, EyeBrand.CY)) {
-                            drawPath(eyeAlmond, c.onPrimary)
-                            clipPath(eyeAlmond) {
-                                val load = pulse?.value ?: 1f
-                                val t = turn.value
-                                val a = fade.value
+                        // 0 = the card's round button, 1 = the eye: one shape all the way
+                        val m = MorphMath.eye(morph.progress)
+                        val whole = m >= 1f
+                        drawPath(if (whole) eyeBody else body.cubics(eyeFrom, eyeTo, m), c.inkHi)
+                        val centre = Offset(EyeBrand.CX, EyeBrand.CY)
+                        scale(1f, open.value, centre) {
+                            if (m > 0f) scale(m, m, centre) { drawPath(eyeAlmond, c.onPrimary) }
+                            val load = pulse?.value ?: 1f
+                            val t = turn.value
+                            val a = fade.value
+                            // dark on the round button, light on the pupil
+                            val ink = lerp(c.onPrimary, c.inkHi, MorphMath.step(m, 0.42f, 0.16f))
+                            fun DrawScope.glyphs() {
                                 val playAt = Offset(681.5f, 600f)
+                                val play = if (whole) glyphPlay else playShape.quads(playFrom, playTo, m)
                                 rotate(90f * t, playAt) {
-                                    scale(1f - 0.7f * t, 1f - 0.7f * t, playAt) { drawPath(glyphPlay, c.inkHi, alpha = ((1f - a) * load).coerceIn(0f, 1f)) }
+                                    scale(1f - 0.7f * t, 1f - 0.7f * t, playAt) { drawPath(play, ink, alpha = ((1f - a) * load).coerceIn(0f, 1f)) }
                                 }
-                                val pauseAt = Offset(627f, 600f)
-                                rotate(-90f * (1f - t), pauseAt) {
-                                    scale(0.3f + 0.7f * t, 0.3f + 0.7f * t, pauseAt) {
-                                        for (p in glyphPause) drawPath(p, c.inkHi, alpha = (a * load).coerceIn(0f, 1f))
+                                rotate(-90f * (1f - t), centre) {
+                                    scale(0.3f + 0.7f * t, 0.3f + 0.7f * t, centre) {
+                                        for (n in 0..1) {
+                                            val pause = if (whole) glyphPause[n] else pauseShapes[n].cubics(pauseFrom[n], pauseTo[n], m)
+                                            drawPath(pause, ink, alpha = (a * load).coerceIn(0f, 1f))
+                                        }
                                     }
                                 }
                             }
+                            if (whole) clipPath(eyeAlmond) { glyphs() } else glyphs()
                         }
                     }
                 }
@@ -380,6 +430,7 @@ private fun SeekBar(container: AppContainer, seeking: MutableState<Boolean>) {
     val still = LocalAppearance.current.reduceMotion
     val state = container.player.state.collectAsStateWithLifecycle()
     val library = container.library.state.collectAsStateWithLifecycle()
+    val morph = LocalPlayerMorph.current
     var drag by remember { mutableStateOf<Float?>(null) }
     var sought by remember { mutableStateOf<Sought?>(null) }
     val songId by remember { derivedStateOf { shownTrack(state.value)?.id } }
@@ -433,11 +484,12 @@ private fun SeekBar(container: AppContainer, seeking: MutableState<Boolean>) {
     }
 
     Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        BasicText(Format.fmtTime(elapsed), ticking, style = time.copy(textAlign = TextAlign.End))
+        BasicText(Format.fmtTime(elapsed), Modifier.shared(morph, MorphKey.ELAPSED, 10.5f / 12f).then(ticking), style = time.copy(textAlign = TextAlign.End))
         Canvas(
             Modifier
                 .weight(1f)
                 .height(44.dp)
+                .fullAnchor(morph, MorphKey.SEEK)
                 .semantics { contentDescription = "Seek" }
                 .pointerInput(Unit) {
                     awaitEachGesture {
@@ -469,21 +521,30 @@ private fun SeekBar(container: AppContainer, seeking: MutableState<Boolean>) {
                 },
         ) {
             val r = ratio()
-            val mid = size.height / 2f
-            val h = 3.dp.toPx()
+            // the line travels from the card's: drawn at the in-between place, so the knob is never stretched
+            val p = morph.progress
+            val a = if (p < 1f) morph.mini[MorphKey.SEEK] else null
+            val b = if (p < 1f) morph.full[MorphKey.SEEK] else null
+            val moving = a != null && b != null
+            val x = if (a != null && b != null) (a.left - b.left) * (1f - p) else 0f
+            val width = if (a != null && b != null) MorphMath.lerp(a.width, size.width, p) else size.width
+            val mid = size.height / 2f + if (a != null && b != null) (a.center.y - b.center.y) * (1f - p) else 0f
+            val h = MorphMath.lerp(4f, 3f, p).dp.toPx()
             val round = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx())
-            fun rail(width: Float, color: Color) {
-                if (width > 0f) drawRoundRect(color, Offset(0f, mid - h / 2f), Size(width, h), round)
+            val shown = if (p < 1f && !moving) MorphMath.step(p, 0.78f, 0.22f) else 1f
+            fun rail(length: Float, color: Color) {
+                if (length > 0f) drawRoundRect(color, Offset(x, mid - h / 2f), Size(length, h), round, alpha = shown)
             }
-            rail(size.width, c.tint.copy(alpha = 0.18f))
-            rail(size.width * buffered.value, c.tint.copy(alpha = 0.27f))
-            rail(size.width * r, c.inkHi)
+            rail(width, c.tint.copy(alpha = 0.18f))
+            rail(width * buffered.value, c.tint.copy(alpha = 0.27f))
+            rail(width * r, c.inkHi)
             val knob = 22.dp.toPx()
             val grow = if (drag != null) 1.5f else 1f
-            translate(size.width * r - knob / 2f, mid - knob / 2f) {
-                scale(grow, grow, Offset(knob / 2f, knob / 2f)) { scale(knob / 48f, knob / 48f, Offset.Zero) { drawPath(knobStar, c.inkHi) } }
+            val knobAlpha = MorphMath.step(p, 0.4f, 0.45f)
+            translate(x + width * r - knob / 2f, mid - knob / 2f) {
+                scale(grow, grow, Offset(knob / 2f, knob / 2f)) { scale(knob / 48f, knob / 48f, Offset.Zero) { drawPath(knobStar, c.inkHi, alpha = knobAlpha) } }
             }
         }
-        BasicText(Format.fmtTime(total), ticking, style = time)
+        BasicText(Format.fmtTime(total), Modifier.shared(morph, MorphKey.TOTAL, 10.5f / 12f).then(ticking), style = time)
     }
 }

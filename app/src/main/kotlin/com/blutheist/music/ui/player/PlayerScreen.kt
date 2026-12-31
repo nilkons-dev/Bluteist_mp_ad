@@ -1,5 +1,9 @@
 package com.blutheist.music.ui.player
 
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.translate
+import com.blutheist.music.ui.MorphMath
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -37,10 +41,10 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -62,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
+import kotlin.math.pow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.blutheist.music.AppContainer
 import com.blutheist.music.backend.Track
@@ -80,9 +85,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.blutheist.music.util.Artwork as ArtworkUrl
 
-private val Rise = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
-private val Drop = CubicBezierEasing(0.5f, 0f, 0.9f, 0.45f)
-private val CssEase = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
 private val Spring = CubicBezierEasing(0.34f, 1.3f, 0.64f, 1f)
 private val Enter = CubicBezierEasing(0.2f, 0.8f, 0.3f, 1f)
 
@@ -101,19 +103,18 @@ fun PlayerScreen(container: AppContainer) {
     // The lyrics page opens in the main area: step out of the player to it.
     LaunchedEffect(open, lyricsCenter) { if (open && lyricsCenter) container.ui.toggleNowPlaying() }
 
+    val morph = LocalPlayerMorph.current
+    morph.still = LocalAppearance.current.reduceMotion
+    LaunchedEffect(open) { morph.follow(open) }
     val t = track
-    if (open && t != null) PlayerSheet(container, t)
+    if ((open || morph.active) && t != null) PlayerSheet(container, t, morph)
 }
 
-/** What the finger holds the sheet at; null when the animations own it. Offset and radius in dp. */
-private data class Held(val y: Float, val scale: Float, val radius: Float)
-
 @Composable
-private fun PlayerSheet(container: AppContainer, track: Track) {
+private fun PlayerSheet(container: AppContainer, track: Track, morph: PlayerMorph) {
     val c = LocalColors.current
     val look = LocalAppearance.current
     val light = !look.dark
-    val still = look.reduceMotion
     val palette by produceState(remember { container.coverColors.initial(track.thumb, light) }, track.thumb, light) {
         container.coverColors.palettes(track.thumb, light).collect { value = it }
     }
@@ -123,87 +124,57 @@ private fun PlayerSheet(container: AppContainer, track: Track) {
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            // the web app stops drawing the pages underneath (html.m-layer-player): only the shell colour is behind the sheet
-            .background(c.shell)
             // nothing underneath is touched while the player is up
             .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } },
     ) {
         val height = maxHeight.value
-        val y = remember { Animatable(height) }
-        val s = remember { Animatable(1f) }
-        val r = remember { Animatable(0f) }
-        var held by remember { mutableStateOf<Held?>(null) }
-        var closing by remember { mutableStateOf(false) }
-
-        LaunchedEffect(Unit) { y.animateTo(0f, tween(if (still) 0 else 460, easing = Rise)) }
-
-        suspend fun take() {
-            val h = held ?: return
-            y.snapTo(h.y)
-            s.snapTo(h.scale)
-            r.snapTo(h.radius)
-            held = null
-        }
-
         fun close() {
-            if (closing) return
-            closing = true
-            scope.launch {
-                take()
-                launch { y.animateTo(height, tween(if (still) 0 else 300, easing = Drop)) }
-                launch { s.animateTo(0.93f, tween(if (still) 0 else 300, easing = Drop)) }
-                launch { r.animateTo(34f, tween(if (still) 0 else 200, easing = CssEase)) }
-                delay(290)
-                // Back may have closed it already
-                if (container.ui.state.value.nowPlayingOpen) container.ui.toggleNowPlaying()
-            }
-        }
-
-        fun settle() {
-            scope.launch {
-                take()
-                launch { y.animateTo(0f, tween(if (still) 0 else 420, easing = Rise)) }
-                launch { s.animateTo(1f, tween(if (still) 0 else 420, easing = Rise)) }
-                launch { r.animateTo(0f, tween(if (still) 0 else 300, easing = CssEase)) }
-            }
+            if (container.ui.state.value.nowPlayingOpen) container.ui.toggleNowPlaying()
         }
 
         Box(
             Modifier
                 .fillMaxSize()
+                .fullAnchor(morph, MorphKey.SHEET)
+                // the card: the mini player's rectangle growing into the screen
                 .graphicsLayer {
-                    translationY = (held?.y ?: y.value).dp.toPx()
-                    val k = held?.scale ?: s.value
-                    scaleX = k
-                    scaleY = k
-                    transformOrigin = TransformOrigin(0.5f, 0f)
+                    val p = morph.progress
+                    if (p < 1f) {
+                        val from = morph.card(size, this)
+                        val rect = Rect(
+                            MorphMath.lerp(from.left, 0f, p), MorphMath.lerp(from.top, 0f, p),
+                            MorphMath.lerp(from.right, size.width, p), MorphMath.lerp(from.bottom, size.height, p),
+                        )
+                        shape = CardShape(rect, MorphMath.radius(p).dp.toPx())
+                        clip = true
+                    } else {
+                        clip = false
+                    }
                 }
-                .cssShadow(Color.Black.copy(alpha = 0.35f), 70.dp, (-24).dp, 34.dp)
-                .graphicsLayer {
-                    val radius = held?.radius ?: r.value
-                    shape = RoundedCornerShape(radius.coerceAtLeast(0f).dp)
-                    clip = true
-                }
-                .drawBehind {
+                .drawWithCache {
+                    // brushes are built once per size and palette, not on every frame of the morph
                     val e = cssGradientEnds(180f, size.width, size.height)
-                    drawRect(
-                        Brush.linearGradient(
-                            0f to Color(palette.wash).copy(alpha = 0.95f), 0.58f to Color(palette.background), 1f to Color(palette.end),
-                            start = Offset(e[0], e[1]), end = Offset(e[2], e[3]),
-                        ),
+                    val wash = Brush.linearGradient(
+                        0f to Color(palette.wash).copy(alpha = 0.95f), 0.58f to Color(palette.background), 1f to Color(palette.end),
+                        start = Offset(e[0], e[1]), end = Offset(e[2], e[3]),
                     )
                     // radial-gradient(120% 52% at 50% 20%): an ellipse drawn as a stretched circle
                     val centre = Offset(size.width / 2f, size.height * 0.2f)
                     val ry = size.height * 0.52f
                     val sx = size.width * 1.2f / ry
-                    scale(sx, 1f, centre) {
-                        drawCircle(
-                            Brush.radialGradient(
-                                0f to Color(palette.glow).copy(alpha = 0.6f), 0.74f to Color(palette.glow).copy(alpha = 0f),
-                                center = centre, radius = ry,
-                            ),
-                            radius = ry, center = centre,
-                        )
+                    val glow = Brush.radialGradient(
+                        0f to Color(palette.glow).copy(alpha = 0.6f), 0.74f to Color(palette.glow).copy(alpha = 0f),
+                        center = centre, radius = ry,
+                    )
+                    onDrawBehind {
+                        val p = morph.progress
+                        val top = if (p < 1f) MorphMath.lerp(morph.card(size, this).top, 0f, p) else 0f
+                        val tone = MorphMath.smooth(p * 2.2f)
+                        if (tone < 1f) drawRect(c.mini)
+                        translate(top = top) {
+                            drawRect(wash, alpha = tone)
+                            scale(sx, 1f, centre) { drawCircle(glow, radius = ry, center = centre, alpha = tone) }
+                        }
                     }
                 }
                 .semantics { contentDescription = "Now playing" }
@@ -215,37 +186,46 @@ private fun PlayerSheet(container: AppContainer, track: Track) {
                     Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .pointerInput(height) {
+                        .pointerInput(Unit) {
                             awaitEachGesture {
                                 // a press that began on a button belongs to the button
                                 val down = awaitFirstDown()
-                                if (closing) return@awaitEachGesture
                                 var dx = 0f
                                 var dy = 0f
                                 var last = down.uptimeMillis
+                                var velocity = 0f // dp per ms
                                 var axis = PlayerMath.Axis.NONE
                                 var cancelled = true
-                                while (true) {
-                                    val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                                    if (change.isConsumed) break
-                                    // the sheet moves under the finger, so deltas are added up rather than read as positions
-                                    val d = change.positionChange()
-                                    dx += d.x.toDp().value
-                                    dy += d.y.toDp().value
-                                    last = change.uptimeMillis
-                                    if (!change.pressed) { cancelled = false; break }
-                                    axis = PlayerMath.axis(axis, dx, dy)
-                                    if (axis != PlayerMath.Axis.NONE) change.consume()
+                                var done = false
+                                val distance = morph.mini[MorphKey.CARD]?.top?.toDp()?.value ?: 600f
+                                try {
+                                    while (true) {
+                                        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                                        if (change.isConsumed) break
+                                        val d = change.positionChange()
+                                        dx += d.x.toDp().value
+                                        dy += d.y.toDp().value
+                                        if (!change.pressed) {
+                                            if (change.uptimeMillis - last > 80) velocity = 0f
+                                            cancelled = false
+                                            break
+                                        }
+                                        velocity = 0.4f * velocity + 0.6f * d.y.toDp().value / maxOf(8L, change.uptimeMillis - last)
+                                        last = change.uptimeMillis
+                                        axis = PlayerMath.axis(axis, dx, dy)
+                                        if (axis != PlayerMath.Axis.NONE) change.consume()
+                                        if (axis == PlayerMath.Axis.VERTICAL) morph.drag(MorphMath.drag(1f, dy, distance))
+                                    }
+                                    done = true
+                                } finally {
                                     if (axis == PlayerMath.Axis.VERTICAL) {
-                                        val o = PlayerMath.sheetOffset(dy)
-                                        held = Held(o, PlayerMath.sheetScale(o, height), PlayerMath.sheetRadius(o, height))
+                                        val stay = !done || cancelled || MorphMath.opens(1f, morph.progress, velocity)
+                                        morph.release(stay, -velocity * 1000f / distance)
+                                        if (stay != container.ui.state.value.nowPlayingOpen) container.ui.toggleNowPlaying()
                                     }
                                 }
-                                val what = PlayerMath.release(axis, dx, dy, (last - down.uptimeMillis).toFloat(), height, cancelled)
-                                if (what == PlayerMath.Release.CLOSE) {
-                                    close()
-                                } else {
-                                    settle()
+                                if (axis == PlayerMath.Axis.HORIZONTAL) {
+                                    val what = PlayerMath.release(axis, dx, dy, (last - down.uptimeMillis).toFloat(), height, cancelled)
                                     if (what == PlayerMath.Release.NEXT) container.player.next(true)
                                     if (what == PlayerMath.Release.PREV) container.player.prev()
                                 }
@@ -254,26 +234,26 @@ private fun PlayerSheet(container: AppContainer, track: Track) {
                 ) {
                     Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
                         // margin: 0 -8px
-                        IconButton(46.dp, "Close player", { close() }, Modifier.graphicsLayer { translationX = -8.dp.toPx() }) {
+                        IconButton(46.dp, "Close player", { close() }, Modifier.graphicsLayer { translationX = -8.dp.toPx() }.reveal(morph, 0.93f, 0.07f, rise = false)) {
                             LucideIcon("ChevronDown", 28.dp, c.tint.copy(alpha = 0.92f))
                         }
-                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        Box(Modifier.weight(1f).reveal(morph, 0.93f, 0.07f, rise = false), contentAlignment = Alignment.Center) {
                             BasicText(
                                 "NOW PLAYING",
                                 style = TextStyle(color = c.tint.copy(alpha = 0.7f), fontSize = 12.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.14.em),
                             )
                         }
-                        MenuButton(container, track, 46.dp, Modifier.graphicsLayer { translationX = 8.dp.toPx() }) {
+                        MenuButton(container, track, 46.dp, Modifier.graphicsLayer { translationX = 8.dp.toPx() }.shared(morph, MorphKey.MORE, 22f / 24f)) {
                             LucideIcon("MoreHorizontal", 24.dp, c.tint.copy(alpha = 0.92f))
                         }
                     }
                     Cover(container, track, Modifier.weight(1f).fillMaxWidth().padding(top = 10.dp, bottom = 14.dp))
                 }
                 TitleRow(container, track)
-                MobileSpectrum(container, seeking, Modifier.padding(top = 12.dp, bottom = 6.dp).fillMaxWidth().height(56.dp))
+                MobileSpectrum(container, seeking, Modifier.reveal(morph).padding(top = 12.dp, bottom = 6.dp).fillMaxWidth().height(56.dp))
                 EyeTransport(container, seeking, Modifier.padding(top = 2.dp))
-                PlayerChips(container, track, Modifier.padding(top = 10.dp, bottom = 12.dp))
-                EyeExtras(container, Modifier.padding(bottom = 4.dp))
+                PlayerChips(container, track, Modifier.reveal(morph).padding(top = 10.dp, bottom = 12.dp))
+                EyeExtras(container, Modifier.reveal(morph).padding(bottom = 4.dp))
             }
         }
     }
@@ -286,15 +266,43 @@ private fun Cover(container: AppContainer, track: Track, modifier: Modifier) {
     val state = container.player.state.collectAsStateWithLifecycle()
     val playing by remember { derivedStateOf { state.value.playing } }
     val grow by animateFloatAsState(if (playing) 1f else 0.9f, tween(if (still) 0 else 400, easing = Spring), label = "art")
+    val morph = LocalPlayerMorph.current
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val side = min(maxWidth, maxHeight)
-        val shape = RoundedCornerShape(22.dp)
         Box(
             Modifier
                 .size(side)
-                .graphicsLayer { scaleX = grow; scaleY = grow }
+                .fullAnchor(morph, MorphKey.COVER)
+                // one cover from the card to here: its place follows p, its size p^2.2
+                .graphicsLayer {
+                    val p = morph.progress
+                    val a = morph.mini[MorphKey.COVER]
+                    val b = morph.full[MorphKey.COVER]
+                    if (p >= 1f || a == null || b == null || b.width <= 0f) {
+                        scaleX = grow
+                        scaleY = grow
+                        if (p < 1f) alpha = MorphMath.step(p, 0.78f, 0.22f)
+                    } else {
+                        val rest = b.width * (1f - grow) / 2f // the paused cover sits inside its box
+                        val k = MorphMath.lerp(a.width, b.width * grow, p.pow(2.2f)) / b.width
+                        transformOrigin = TransformOrigin(0f, 0f)
+                        translationX = (a.left - b.left - rest) * (1f - p) + rest
+                        translationY = (a.top - b.top - rest) * (1f - p) + rest
+                        scaleX = k
+                        scaleY = k
+                    }
+                }
                 .cssShadow(Color.Black.copy(alpha = 0.55f), 60.dp, 24.dp, 22.dp, (-16).dp)
-                .clip(shape)
+                .graphicsLayer {
+                    // 10 dp on the card, 22 dp here, as seen on screen
+                    val p = morph.progress
+                    val a = morph.mini[MorphKey.COVER]
+                    val b = morph.full[MorphKey.COVER]
+                    val k = if (p >= 1f || a == null || b == null || b.width <= 0f) 1f
+                    else MorphMath.lerp(a.width, b.width * grow, p.pow(2.2f)) / (b.width * grow)
+                    shape = RoundedCornerShape((MorphMath.lerp(10f, 22f, p) / k).dp)
+                    clip = true
+                }
                 .background(c.tint.copy(alpha = 0.08f)),
         ) {
             val thumb = track.thumb
@@ -305,7 +313,7 @@ private fun Cover(container: AppContainer, track: Track, modifier: Modifier) {
             }
             MenuButton(
                 container, track, 44.dp,
-                Modifier.align(Alignment.BottomEnd).padding(12.dp),
+                Modifier.align(Alignment.BottomEnd).padding(12.dp).graphicsLayer { alpha = MorphMath.step(morph.progress, 0.8f, 0.2f) },
                 Modifier
                     .cssShadow(Color.Black.copy(alpha = 0.38f), 10.dp, 3.dp, 22.dp)
                     .background(Color.White.copy(alpha = 0.94f), CircleShape)
@@ -321,6 +329,7 @@ private fun TitleRow(container: AppContainer, track: Track) {
     val still = LocalAppearance.current.reduceMotion
     val library = container.library.state.collectAsStateWithLifecycle()
     val liked by remember(track.id) { derivedStateOf { library.value.liked.any { it.id == track.id } } }
+    val morph = LocalPlayerMorph.current
     Row(
         Modifier.fillMaxWidth().padding(top = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -328,26 +337,31 @@ private fun TitleRow(container: AppContainer, track: Track) {
     ) {
         IconButton(
             46.dp, if (liked) "Remove from Liked Songs" else "Add to Liked Songs", { container.library.toggleLike(track) },
-            Modifier.graphicsLayer { translationX = -8.dp.toPx() },
+            Modifier.graphicsLayer { translationX = -8.dp.toPx() }.shared(morph, MorphKey.HEART, 21f / 26f, MorphMath::heartAlpha),
         ) {
             val ink = if (liked) c.accent else c.tint.copy(alpha = 0.92f)
             LucideIcon("Heart", 26.dp, ink, fill = if (liked) ink else null)
         }
         key(track.id) {
-            val appear = remember { Animatable(0f) }
+            // during the morph the lines are already on screen (the card's), so they don't fade in again
+            val appear = remember { Animatable(if (Snapshot.withoutReadObservation { morph.progress } < 1f) 1f else 0f) }
             LaunchedEffect(Unit) { appear.animateTo(1f, tween(if (still) 0 else 180, easing = Enter)) }
             Column(Modifier.weight(1f).graphicsLayer { alpha = appear.value }, horizontalAlignment = Alignment.CenterHorizontally) {
                 FitText(
                     remember(track.title) { Format.shortTitle(track.title) },
                     TextStyle(color = c.inkHi, fontSize = 22.sp, lineHeight = 26.4.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.02).em),
+                    Modifier.sharedText(morph, MorphKey.TITLE, 14f / 22f),
                     full = track.title,
                 )
-                FitText(track.artist, TextStyle(color = c.tint.copy(alpha = 0.66f), fontSize = 15.sp, lineHeight = 22.5.sp))
+                FitText(
+                    track.artist, TextStyle(color = c.tint.copy(alpha = 0.66f), fontSize = 15.sp, lineHeight = 22.5.sp),
+                    Modifier.sharedText(morph, MorphKey.ARTIST, 12f / 15f),
+                )
             }
         }
         IconButton(
             46.dp, "Add to a playlist", { container.ui.openPlaylistPicker(listOf(PlayerStore.trackToJson(track))) },
-            Modifier.graphicsLayer { translationX = 8.dp.toPx() },
+            Modifier.graphicsLayer { translationX = 8.dp.toPx() }.reveal(morph),
         ) { LucideIcon("ListPlus", 26.dp, c.tint.copy(alpha = 0.92f)) }
     }
 }

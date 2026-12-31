@@ -1,5 +1,9 @@
 package com.blutheist.music.ui.shell
 
+import androidx.compose.runtime.rememberCoroutineScope
+import com.blutheist.music.ui.MorphMath
+import com.blutheist.music.ui.player.LocalPlayerMorph
+import com.blutheist.music.ui.player.PlayerMorph
 import com.blutheist.music.ui.theme.LocalAppearance
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.BlurEffect
@@ -39,6 +43,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import com.blutheist.music.ui.components.LocalPointerTrail
@@ -136,6 +141,13 @@ fun MobileShell(container: AppContainer, minimize: () -> Unit) {
     val current by remember { derivedStateOf { playerState.value.queue.getOrNull(playerState.value.index) } }
     LaunchedEffect(current?.id) { current?.let { container.lyricsRequests.request(it) } }
     val c = LocalColors.current
+    // the menu bar steps aside while a page scrolls; a new page or the drawer brings it back
+    val bar = remember { BarState() }
+    // not on opening the player: the mini player must stay where the card started
+    val page by remember { derivedStateOf { uiState.value.view to uiState.value.lyricsCenter } }
+    val morphScope = rememberCoroutineScope()
+    val morph = remember { PlayerMorph(morphScope, ui.state.value.nowPlayingOpen) }
+    LaunchedEffect(page, tab, mobile.drawerOpen) { bar.show() }
     val trail = remember { PointerTrail() }
     val menuBounds = remember { MenuBounds() }
     var origin by remember { mutableStateOf(Offset.Zero) }
@@ -143,7 +155,7 @@ fun MobileShell(container: AppContainer, minimize: () -> Unit) {
     val menuOpen by remember { derivedStateOf { uiState.value.contextMenu != null } }
     val still = LocalAppearance.current.reduceMotion
     val blur = animateFloatAsState(if (menuOpen) 1f else 0f, tween(if (still) 0 else 220), label = "menu-blur")
-    CompositionLocalProvider(LocalPointerTrail provides trail, LocalMenuBounds provides menuBounds) {
+    CompositionLocalProvider(LocalPointerTrail provides trail, LocalMenuBounds provides menuBounds, LocalPlayerMorph provides morph) {
     Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInWindow() }.trackPointer(trail) { origin }) {
         Box(
             Modifier.fillMaxSize().graphicsLayer {
@@ -159,7 +171,15 @@ fun MobileShell(container: AppContainer, minimize: () -> Unit) {
                 .imePadding(),
         ) {
             TopBar(container, showSearch, chips = { UpdateChip(container); StreakChip(container) }, search = { SearchRow(container) })
-            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 6.dp)) {
+            Box(
+                Modifier.weight(1f).fillMaxWidth().padding(horizontal = 6.dp).nestedScroll(bar.connection).graphicsLayer {
+                    // the page steps back behind the growing player
+                    val p = morph.progress
+                    alpha = 1f - 0.7f * p
+                    scaleX = 1f - 0.04f * p
+                    scaleY = 1f - 0.04f * p
+                },
+            ) {
                 // .m-panel: the page the screens (5-6 onwards) draw into
                 Box(Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp)).background(c.surface)) {
                     val glow by remember { derivedStateOf { uiState.value.view.name.let { it != ViewName.ARTIST && it != ViewName.SETTINGS } } }
@@ -204,7 +224,14 @@ fun MobileShell(container: AppContainer, minimize: () -> Unit) {
                 }
             }
             MiniPlayer(container, keyboard)
-            if (!keyboard) {
+            if (!keyboard) HidingBar(bar) {
+                Box(
+                    Modifier.graphicsLayer {
+                        val p = morph.progress
+                        translationY = 110.dp.toPx() * p
+                        alpha = 1f - MorphMath.smooth(p * 3.5f)
+                    },
+                ) {
                 BottomNav(
                     tab = tab,
                     drawerOpen = mobile.drawerOpen,
@@ -213,6 +240,7 @@ fun MobileShell(container: AppContainer, minimize: () -> Unit) {
                     onTab = nav.memory::switchTab,
                     onMenu = { nav.mobile.setDrawer(!nav.mobile.state.value.drawerOpen) },
                 )
+                }
             }
         }
         PlayerScreen(container) // z 100: under the menu, the dialog and the queue

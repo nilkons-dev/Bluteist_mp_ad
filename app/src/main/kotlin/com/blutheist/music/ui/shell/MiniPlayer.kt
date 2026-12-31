@@ -1,5 +1,10 @@
 package com.blutheist.music.ui.shell
 
+import kotlin.math.abs
+import com.blutheist.music.ui.MorphMath
+import com.blutheist.music.ui.player.LocalPlayerMorph
+import com.blutheist.music.ui.player.MorphKey
+import com.blutheist.music.ui.player.miniAnchor
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -112,6 +117,7 @@ fun MiniPlayer(container: AppContainer, keyboard: Boolean) {
     val liked by remember(t.id) { derivedStateOf { library.value.liked.any { it.id == t.id } } }
 
     val c = LocalColors.current
+    val morph = LocalPlayerMorph.current
     val dark = LocalAppearance.current.dark
     val target = if (leaving) Triple(0f, 0.96f, 0f) else MiniMath.pulled(pull)
     val moving = !leaving && pull != 0f
@@ -133,8 +139,10 @@ fun MiniPlayer(container: AppContainer, keyboard: Boolean) {
                 translationY = ty.dp.toPx() + away * size.height
                 scaleX = scale
                 scaleY = scale
-                this.alpha = alpha
+                // the full player draws the card while the morph runs
+                this.alpha = if (morph.progress > 0f) 0f else alpha
             }
+            .miniAnchor(morph, MorphKey.CARD)
             .cssShadow(if (dark) Color.Black.copy(alpha = 0.7f) else Color(58, 44, 18).copy(alpha = 0.3f), if (dark) 24.dp else 22.dp, 8.dp, 16.dp, if (dark) (-8).dp else (-6).dp)
             .clip(shape)
             .background(c.mini.copy(alpha = 0.97f))
@@ -159,19 +167,42 @@ fun MiniPlayer(container: AppContainer, keyboard: Boolean) {
                             var dy = 0f
                             var slid = false
                             var up = false
-                            while (true) {
-                                val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                                if (change.isConsumed) break
-                                val d = change.positionChange()
-                                dx += d.x.toDp().value
-                                dy += d.y.toDp().value
-                                if (!change.pressed) { up = true; break }
-                                if (!slid && (dx * dx + dy * dy) > viewConfiguration.touchSlop.toDp().value.let { it * it }) slid = true
-                                if (slid) {
-                                    pull = MiniMath.pull(dx, dy)
-                                    change.consume()
+                            var opening = false // an upward drag: the finger grows the card
+                            var last = down.uptimeMillis
+                            var velocity = 0f // dp per ms
+                            val distance = morph.mini[MorphKey.CARD]?.top?.toDp()?.value ?: 600f
+                            try {
+                                while (true) {
+                                    val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                                    if (change.isConsumed) break
+                                    val d = change.positionChange()
+                                    dx += d.x.toDp().value
+                                    dy += d.y.toDp().value
+                                    if (!change.pressed) {
+                                        if (change.uptimeMillis - last > 80) velocity = 0f
+                                        up = true
+                                        break
+                                    }
+                                    velocity = 0.4f * velocity + 0.6f * d.y.toDp().value / maxOf(8L, change.uptimeMillis - last)
+                                    last = change.uptimeMillis
+                                    if (!slid && (dx * dx + dy * dy) > viewConfiguration.touchSlop.toDp().value.let { it * it }) {
+                                        slid = true
+                                        opening = dy < 0f && -dy > abs(dx)
+                                    }
+                                    if (slid) {
+                                        if (opening) morph.drag(MorphMath.drag(0f, dy, distance))
+                                        else pull = MiniMath.pull(dx, dy).coerceAtLeast(0f)
+                                        change.consume()
+                                    }
+                                }
+                            } finally {
+                                if (opening) {
+                                    val open = up && MorphMath.opens(0f, morph.progress, velocity)
+                                    morph.release(open, -velocity * 1000f / distance)
+                                    if (open != container.ui.state.value.nowPlayingOpen) container.ui.toggleNowPlaying()
                                 }
                             }
+                            if (opening) return@awaitEachGesture
                             if (!up) { pull = 0f; return@awaitEachGesture }
                             if (!slid) { container.ui.toggleNowPlaying(); return@awaitEachGesture }
                             val what = MiniMath.release(dx, dy)
@@ -184,7 +215,6 @@ fun MiniPlayer(container: AppContainer, keyboard: Boolean) {
                             }
                             pull = 0f
                             when (what) {
-                                MiniMath.Release.OPEN -> container.ui.toggleNowPlaying()
                                 MiniMath.Release.NEXT -> container.player.next(true)
                                 MiniMath.Release.PREV -> container.player.prev()
                                 else -> Unit
@@ -195,7 +225,7 @@ fun MiniPlayer(container: AppContainer, keyboard: Boolean) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Box(Modifier.size(46.dp).clip(RoundedCornerShape(10.dp)).background(c.tint.copy(alpha = 0.08f))) {
+                Box(Modifier.size(46.dp).miniAnchor(morph, MorphKey.COVER).clip(RoundedCornerShape(10.dp)).background(c.tint.copy(alpha = 0.08f))) {
                     val thumb = t.thumb
                     if (!thumb.isNullOrEmpty()) {
                         key(t.id) { SmoothImg(remember(thumb) { ArtworkUrl.upgrade(thumb, 200) }, Modifier.fillMaxSize()) }
@@ -210,34 +240,35 @@ fun MiniPlayer(container: AppContainer, keyboard: Boolean) {
                         FitText(
                             remember(t.title) { Format.shortTitle(t.title) },
                             TextStyle(color = c.inkHi, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold),
+                            Modifier.miniAnchor(morph, MorphKey.TITLE),
                             full = t.title,
                         )
-                        FitText(t.artist, TextStyle(color = Color(0xFFB3B3B3), fontSize = 12.sp, lineHeight = 16.sp))
+                        FitText(t.artist, TextStyle(color = Color(0xFFB3B3B3), fontSize = 12.sp, lineHeight = 16.sp), Modifier.miniAnchor(morph, MorphKey.ARTIST))
                     }
                 }
             }
             val ink = c.tint.copy(alpha = 0.9f)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Press(38.dp, 44.dp, if (liked) "Remove from Liked Songs" else "Add to Liked Songs", { container.library.toggleLike(t) }) {
+                Press(38.dp, 44.dp, if (liked) "Remove from Liked Songs" else "Add to Liked Songs", { container.library.toggleLike(t) }, Modifier.miniAnchor(morph, MorphKey.HEART)) {
                     LucideIcon("Heart", 21.dp, if (liked) c.accent else ink, fill = if (liked) c.accent else null)
                 }
-                Press(38.dp, 44.dp, "Previous song", { container.player.prev() }) { LucideIcon("SkipBack", 22.dp, ink, fill = ink) }
+                Press(38.dp, 44.dp, "Previous song", { container.player.prev() }, Modifier.miniAnchor(morph, MorphKey.PREV)) { LucideIcon("SkipBack", 22.dp, ink, fill = ink) }
                 val pulse = if (buffering) pulseAlpha() else 1f
                 Press(
                     42.dp, 40.dp, if (playing) "Pause" else "Play", { container.player.toggle() },
-                    Modifier.padding(horizontal = 1.dp).graphicsLayer { this.alpha = pulse }, c.inkHi,
+                    Modifier.padding(horizontal = 1.dp).miniAnchor(morph, MorphKey.PLAY).graphicsLayer { this.alpha = pulse }, c.inkHi,
                 ) {
                     if (playing) LucideIcon("Pause", 20.dp, c.onPrimary, fill = c.onPrimary)
                     else LucideIcon("Play", 20.dp, c.onPrimary, Modifier.offset(x = 1.dp), fill = c.onPrimary)
                 }
-                Press(38.dp, 44.dp, "Next song", { container.player.next(true) }) { LucideIcon("SkipForward", 22.dp, ink, fill = ink) }
+                Press(38.dp, 44.dp, "Next song", { container.player.next(true) }, Modifier.miniAnchor(morph, MorphKey.NEXT)) { LucideIcon("SkipForward", 22.dp, ink, fill = ink) }
                 // menu coordinates are dp from the window's top-left (the web app's CSS px)
                 var at by remember { mutableStateOf(0f to 0f) }
                 val density = LocalDensity.current.density
                 Press(
                     38.dp, 44.dp, "More options (like, download, add to a playlist)",
                     { container.ui.openContextMenu(at.first, at.second, container.trackActions.trackMenuItems(t)) },
-                    Modifier.onGloballyPositioned { val p = it.positionInWindow(); at = p.x / density to p.y / density },
+                    Modifier.miniAnchor(morph, MorphKey.MORE).onGloballyPositioned { val p = it.positionInWindow(); at = p.x / density to p.y / density },
                 ) { LucideIcon("MoreHorizontal", 22.dp, ink) }
             }
         }
@@ -278,6 +309,7 @@ private fun SeekRow(container: AppContainer) {
     val state = container.player.state.collectAsStateWithLifecycle()
     var scrub by remember { mutableStateOf<Float?>(null) } // 0..1 while dragged
     val c = LocalColors.current
+    val morph = LocalPlayerMorph.current
     val duration = state.value.duration
     val shown = scrub?.takeIf { duration > 0 }?.let { it * duration } ?: state.value.position
     val fraction = if (duration > 0) (shown / duration).coerceIn(0.0, 1.0).toFloat() else 0f
@@ -288,11 +320,12 @@ private fun SeekRow(container: AppContainer) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        BasicText(Format.fmtTime(shown), Modifier.widthIn(min = 34.dp), style = time)
+        BasicText(Format.fmtTime(shown), Modifier.miniAnchor(morph, MorphKey.ELAPSED).widthIn(min = 34.dp), style = time)
         BoxWithConstraints(
             Modifier
                 .weight(1f)
                 .height(22.dp)
+                .miniAnchor(morph, MorphKey.SEEK)
                 .semantics { contentDescription = "Seek" }
                 .pointerInput(Unit) {
                     awaitEachGesture {
@@ -328,7 +361,7 @@ private fun SeekRow(container: AppContainer) {
                     .background(c.inkHi, CircleShape),
             )
         }
-        BasicText("-" + Format.fmtTime(maxOf(0.0, duration - shown)), Modifier.widthIn(min = 34.dp), style = time.copy(textAlign = TextAlign.End))
+        BasicText("-" + Format.fmtTime(maxOf(0.0, duration - shown)), Modifier.miniAnchor(morph, MorphKey.TOTAL).widthIn(min = 34.dp), style = time.copy(textAlign = TextAlign.End))
     }
 }
 
