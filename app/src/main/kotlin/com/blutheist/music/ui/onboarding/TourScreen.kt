@@ -24,20 +24,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
@@ -55,7 +50,6 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.blutheist.music.R
 import com.blutheist.music.ui.TourMath
-import com.blutheist.music.ui.cssShadow
 import com.blutheist.music.ui.theme.LocalAppearance
 import com.blutheist.music.ui.theme.LocalColors
 import kotlinx.coroutines.launch
@@ -175,6 +169,7 @@ fun TourScreen(onExit: () -> Unit, onDone: () -> Unit) {
             }
             TourNav(
                 page, light, reduce,
+                real = system,
                 onPage = ::go,
                 onNext = { if (last) finish() else go(page + 1) },
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = lift)
@@ -198,6 +193,7 @@ private fun TourNav(
     page: Int,
     light: Boolean,
     reduce: Boolean,
+    real: Density,
     onPage: (Int) -> Unit,
     onNext: () -> Unit,
     modifier: Modifier,
@@ -240,110 +236,66 @@ private fun TourNav(
             }
         }
         Spacer(Modifier.weight(1f))
-        NextButton(page, light, reduce, onNext)
+        // real dp, not preview units: the button has the size of the menu bar's pill on every phone
+        CompositionLocalProvider(LocalDensity provides real) { NextButton(page, light, reduce, onNext) }
     }
 }
 
-/** The capsule button. Its arrow circle sits on the left on the first page and on the right after it. */
+/**
+ * A flat capsule in the colours and height of the menu bar's selected tab (`ui/shell/BottomNav.kt`).
+ * Its arrow sits on the left on the first page and on the right after it.
+ */
 @Composable
 private fun NextButton(page: Int, light: Boolean, reduce: Boolean, onClick: () -> Unit) {
     val last = page == SLIDES.lastIndex
+    val fill = if (light) Color(0xFF111113) else Color.White
+    val ink = if (light) Color(0xFFFAF7F0) else Color.Black
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val width by animateDpAsState(if (last) 180.dp else 128.dp, motion(reduce, 500, SLIDE), label = "width")
+    val width by animateDpAsState(if (last) 148.dp else 112.dp, motion(reduce, 500, SLIDE), label = "width")
     val moved = animateFloatAsState(if (page > 0) 1f else 0f, motion(reduce, 550, GLIDE), label = "arrow")
-    val sink = animateDpAsState(if (pressed) 3.dp else 0.dp, motion(reduce, 150, EASE), label = "press")
-    val nudge = animateFloatAsState(if (pressed) 2f else 0f, motion(reduce, 250, SLIDE), label = "nudge")
+    val press = animateFloatAsState(if (pressed) 0.96f else 1f, motion(reduce, 150, EASE), label = "press")
 
     Box(
         Modifier
-            .graphicsLayer { translationY = sink.value.toPx() }
-            .width(width).height(50.dp)
-            .cssShadow(Color.Black.copy(alpha = if (light) 0.6f else 1f), if (light) 22.dp else 24.dp, 12.dp, 25.dp, (-8).dp)
-            .drawBehind {
-                val corner = CornerRadius(size.height / 2f)
-                // the solid edge under the button; on the dark theme the button sinks into it
-                val edge = if (light) 3.dp.toPx() else (3.dp - sink.value).toPx()
-                drawRoundRect(
-                    if (light) Color.Black else Color(0xFF70737A),
-                    topLeft = Offset(0f, edge), size = size, cornerRadius = corner,
-                )
-                drawRoundRect(
-                    Brush.verticalGradient(
-                        if (light) listOf(Color(0xFF34363C), Color(0xFF0B0C0E)) else listOf(Color.White, Color(0xFFDFE1E5)),
-                    ),
-                    cornerRadius = corner,
-                )
-                rim(1.dp.toPx(), if (light) Color.White.copy(alpha = 0.25f) else Color.White)
-                if (!light) rim(2.dp.toPx(), Color.Black.copy(alpha = 0.33f * (sink.value / 3.dp)))
+            .graphicsLayer {
+                scaleX = press.value
+                scaleY = press.value
             }
+            .width(width).height(46.dp)
+            .background(fill, CircleShape)
             .clickable(source, null, role = Role.Button, onClick = onClick),
     ) {
         Box(
-            Modifier.matchParentSize().graphicsLayer { translationX = (20.dp - 40.dp * moved.value).toPx() },
+            Modifier.matchParentSize().graphicsLayer { translationX = (13.dp - 26.dp * moved.value).toPx() },
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 if (last) "Let’s Listen" else "Next",
-                color = if (light) Color.White else Color(0xFF0B0C0E),
-                fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false,
+                color = ink, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
             )
         }
-        Box(
-            Modifier
-                .padding(start = 4.dp, top = 4.dp)
-                .graphicsLayer { translationX = (width - 50.dp).toPx() * moved.value }
-                .size(42.dp)
-                .cssShadow(Color.Black.copy(alpha = if (light) 0.8f else 0.67f), 9.dp, 4.dp, 21.dp, (-2).dp)
-                .drawBehind {
-                    if (!light) {
-                        drawCircle(
-                            Color.Black.copy(alpha = 0.25f), size.minDimension / 2f + 0.5.dp.toPx(),
-                            style = Stroke(1.dp.toPx()),
-                        )
-                    }
-                    drawCircle(
-                        Brush.radialGradient(
-                            0f to if (light) Color.White else Color(0xFF4A4E56),
-                            0.55f to if (light) Color(0xFFEEF0F3) else Color(0xFF14161A),
-                            1f to if (light) Color(0xFFCFD2D8) else Color(0xFF050607),
-                            center = Offset(size.width * 0.3f, size.height * 0.15f),
-                            radius = size.width * 1.2f,
-                        ),
-                    )
-                    rim(1.dp.toPx(), Color.White.copy(alpha = if (light) 1f else 0.35f))
-                    rim(-2.dp.toPx(), Color.Black.copy(alpha = if (light) 0.13f else 0.6f))
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            val arrow = remember {
-                Path().apply {
-                    moveTo(5f, 12f)
-                    lineTo(18f, 12f)
-                    moveTo(12.5f, 6f)
-                    lineTo(18.5f, 12f)
-                    lineTo(12.5f, 18f)
-                }
+        val arrow = remember {
+            Path().apply {
+                moveTo(5f, 12f)
+                lineTo(19f, 12f)
+                moveTo(13f, 6f)
+                lineTo(19f, 12f)
+                lineTo(13f, 18f)
             }
-            Canvas(Modifier.size(20.dp).graphicsLayer { translationX = nudge.value.dp.toPx() }) {
-                scale(size.width / 24f, Offset.Zero) {
-                    drawPath(
-                        arrow, if (light) Color(0xFF0B0C0E) else Color.White,
-                        style = Stroke(2.3f, cap = StrokeCap.Round, join = StrokeJoin.Round),
-                    )
-                }
+        }
+        Canvas(
+            Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 18.dp)
+                .graphicsLayer { translationX = (width - 56.dp).toPx() * moved.value }
+                .size(20.dp),
+        ) {
+            scale(size.width / 24f, Offset.Zero) {
+                drawPath(arrow, ink, style = Stroke(1.9f, cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
         }
     }
-}
-
-/** CSS `inset 0 dy 0 colour` on a capsule or circle: a thin crescent on the top (dy > 0) or bottom edge. */
-private fun DrawScope.rim(dy: Float, colour: Color) {
-    val shape = Path().apply {
-        addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(size.minDimension / 2f)))
-    }
-    val shifted = Path().apply { addPath(shape, Offset(0f, dy)) }
-    drawPath(Path.combine(PathOperation.Difference, shape, shifted), colour)
 }
 
 /** Text of a page fades in and rises 8 units when its page is chosen. */
