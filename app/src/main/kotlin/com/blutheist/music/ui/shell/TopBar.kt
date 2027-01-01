@@ -102,7 +102,6 @@ private fun Brand(container: AppContainer) {
     Row(
         Modifier
             .height(40.dp)
-            .clip(CircleShape)
             .semantics { contentDescription = "Meuesta" }
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button) {
                 // goHome(): clear the query, drop the dropdown and the focus, then Home

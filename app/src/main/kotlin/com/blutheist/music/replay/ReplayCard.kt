@@ -1,5 +1,8 @@
 package com.blutheist.music.replay
 
+import androidx.compose.ui.graphics.asAndroidPath
+import com.blutheist.music.ui.components.MeuestaMark
+import com.blutheist.music.ui.components.MeuestaMarkBounds
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -120,8 +123,9 @@ class ReplayCard(
 
         // ---- header ----
         logo(c, PAD, 92f, 56f)
-        BitmapFactory.decodeResource(app.resources, R.drawable.blutheist_wordmark, BitmapFactory.Options().apply { inScaled = false })?.let {
-            c.drawBitmap(it, null, RectF(PAD + 84, 104f, PAD + 84 + 32f * (1346f / 274f), 136f), Paint(Paint.FILTER_BITMAP_FLAG))
+        app.getDrawable(R.drawable.blutheist_wordmark)?.let {
+            it.setBounds((PAD + 84).toInt(), 104, (PAD + 84 + 32f * (1346f / 274f)).toInt(), 136)
+            it.draw(c)
         }
         // Android splits letter spacing around each glyph, the web puts it after: shift by half.
         text(800, 30f, Color.WHITE, 8f, Paint.Align.RIGHT).let { c.drawText("ENCORE", W - PAD + 4, 118f, it) }
@@ -364,35 +368,11 @@ class ReplayCard(
 
     /** brand/blutheist-logo.svg (viewBox 0 80 1254 1040) as paths, [height] tall. */
     private fun logo(c: Canvas, x: Float, y: Float, height: Float) {
-        val star = Path().apply {
-            moveTo(627f, 100f)
-            cubicTo(627f, 250f, 650f, 310f, 740f, 360f); cubicTo(880f, 435f, 1010f, 490f, 1100f, 555f)
-            cubicTo(1150f, 590f, 1190f, 596f, 1240f, 596f); cubicTo(1190f, 596f, 1150f, 604f, 1100f, 640f)
-            cubicTo(1010f, 705f, 880f, 760f, 740f, 835f); cubicTo(650f, 885f, 627f, 945f, 627f, 1100f)
-            cubicTo(627f, 945f, 604f, 885f, 514f, 835f); cubicTo(374f, 760f, 244f, 705f, 154f, 640f)
-            cubicTo(104f, 604f, 64f, 596f, 15f, 596f); cubicTo(64f, 596f, 104f, 590f, 154f, 555f)
-            cubicTo(244f, 490f, 374f, 435f, 514f, 360f); cubicTo(604f, 310f, 627f, 250f, 627f, 100f)
-            close()
-        }
-        val eye = Path().apply {
-            moveTo(268f, 600f)
-            cubicTo(420f, 494f, 540f, 466f, 627f, 466f); cubicTo(714f, 466f, 834f, 494f, 985f, 600f)
-            cubicTo(834f, 706f, 714f, 734f, 627f, 734f); cubicTo(540f, 734f, 420f, 706f, 268f, 600f)
-            close()
-        }
-        val pupil = Path().apply {
-            moveTo(627f, 466f)
-            cubicTo(627f, 540f, 680f, 595f, 750f, 600f); cubicTo(680f, 605f, 627f, 660f, 627f, 735f)
-            cubicTo(627f, 660f, 574f, 605f, 505f, 600f); cubicTo(574f, 595f, 627f, 540f, 627f, 466f)
-            close()
-        }
-        val iris = Path().apply { addCircle(627f, 600f, 155f, Path.Direction.CW) }
-        iris.op(pupil, Path.Op.DIFFERENCE)
-        iris.op(eye, Path.Op.INTERSECT)
-        star.op(eye, Path.Op.DIFFERENCE)
-        star.op(iris, Path.Op.UNION)
-        val s = height / 1040f
-        star.transform(Matrix().apply { setTranslate(0f, -80f); postScale(s, s); postTranslate(x, y) })
-        c.drawPath(star, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+        val k = height / MeuestaMarkBounds.height
+        c.save()
+        c.translate(x - MeuestaMarkBounds.left * k, y - MeuestaMarkBounds.top * k)
+        c.scale(k, k)
+        c.drawPath(MeuestaMark.asAndroidPath(), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+        c.restore()
     }
 }

@@ -79,8 +79,6 @@ data class Settings(
 class SettingsStore(
     private val files: DataFiles,
     private val scope: CoroutineScope,
-    /** The launch animation reads this before the app is up (original: localStorage `blutheist.introSound`). */
-    private val onIntroSound: (Boolean) -> Unit = {},
 ) {
     companion object {
         const val NAME = "settings"
@@ -153,7 +151,6 @@ class SettingsStore(
     fun setMatchLanguage(v: String) = set { it.copy(matchLanguage = v) }
     fun setReduceAnimation(v: Boolean) = set { it.copy(reduceAnimation = v) }
     fun setThemeMode(v: ThemeMode) = set { it.copy(themeMode = v) }
-    fun setIntroSound(v: Boolean) { runQuietly { onIntroSound(v) }; set { it.copy(introSound = v) } }
     fun setReduceDynamicBlur(v: Boolean) = set { it.copy(reduceDynamicBlur = v) }
     fun setLiquidGlass(v: Boolean) = set { it.copy(liquidGlass = v) }
     fun setFullBleedArtwork(v: Boolean) = set { it.copy(fullBleedArtwork = v) }

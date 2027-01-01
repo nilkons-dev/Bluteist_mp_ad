@@ -125,10 +125,7 @@ class AppContainer(private val app: Application) {
 
     // ---- stores ----
     val room = RoomStore()
-    val settings = SettingsStore(files, scope, onIntroSound = { on ->
-        // read by the launch animation before the stores are up (the original's localStorage `blutheist.introSound`)
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_INTRO_SOUND, on).apply()
-    })
+    val settings = SettingsStore(files, scope)
     val recents = RecentsStore(files, scope)
     val listening = ListeningStore(files, scope)
     val journal = JournalStore(files, scope)
@@ -582,7 +579,6 @@ class AppContainer(private val app: Application) {
 
     companion object {
         const val PREFS = "blutheist"
-        const val KEY_INTRO_SOUND = "introSound"
         /** the theme mode, for the launch animation's first frame (stores are not up yet) */
         const val KEY_INTRO_THEME = "introTheme"
         const val UPDATE_NOTICE_ID = "bytune-update-notice"

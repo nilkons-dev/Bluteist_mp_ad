@@ -109,15 +109,6 @@ private fun sound(container: AppContainer, s: Settings): List<SetGroup> {
             ),
         ),
         SetGroup(
-            "Opening",
-            rows = listOf(
-                SetRow(
-                    "Clapperboard", "Launch sound", "The soft spatial sound under the opening animation (best on headphones). On by default",
-                    toggle = Flip(s.introSound, set::setIntroSound),
-                ),
-            ),
-        ),
-        SetGroup(
             "Equalizer",
             rows = listOf(
                 SetRow(

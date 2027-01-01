@@ -9,10 +9,6 @@ import kotlin.math.atan2
 import kotlin.math.PI
 import com.blutheist.music.util.runQuietly
 import android.content.Context
-import android.media.AudioAttributes
-import android.media.MediaPlayer
-import android.os.Handler
-import android.os.Looper
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -49,17 +45,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.blutheist.music.AppContainer
-import com.blutheist.music.R
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 private const val START = 0.5
@@ -194,7 +184,6 @@ fun IntroScreen(
     done: () -> Unit,
 ) {
     val context = LocalContext.current
-    val owner = LocalLifecycleOwner.current
     val show = remember { Show() }
     val fade = remember { Animatable(1f) }
     val origin = remember { arrayOf(Offset.Zero) }
@@ -202,40 +191,13 @@ fun IntroScreen(
     var passing by remember { mutableStateOf(false) } // handed over: touches go to the app
     val appReady = rememberUpdatedState(showApp)
     val finished = rememberUpdatedState(done)
-    val sound = remember { arrayOf<MediaPlayer?>(null) }
-
-    fun hush() {
-        sound[0]?.let { runQuietly { it.release() } }
-        sound[0] = null
-    }
-    DisposableEffect(owner) {
-        val watch = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_STOP) hush() }
-        owner.lifecycle.addObserver(watch)
-        onDispose {
-            owner.lifecycle.removeObserver(watch)
-            targets.hidden = false
-            // the last notes ring out a few seconds after the picture has gone
-            Handler(Looper.getMainLooper()).postDelayed({ hush() }, 7000)
-        }
-    }
+    DisposableEffect(Unit) { onDispose { targets.hidden = false } }
 
     LaunchedEffect(Unit) {
         val reduced = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
         show.still = reduced
-        val wantsSound = !reduced && context.getSharedPreferences(AppContainer.PREFS, Context.MODE_PRIVATE)
-            .getBoolean(AppContainer.KEY_INTRO_SOUND, true)
-        if (wantsSound) {
-            sound[0] = withTimeoutOrNull(600) {
-                withContext(Dispatchers.IO) {
-                    val media = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
-                    runCatching { MediaPlayer.create(context, R.raw.intro_sound, media, 0) }.getOrNull()
-                }
-            }
-        }
         coroutineScope {
             val clock = if (reduced) null else launch {
-                runQuietly { sound[0]?.start() }
                 var first = 0L
                 while (true) {
                     withFrameNanos { now ->
