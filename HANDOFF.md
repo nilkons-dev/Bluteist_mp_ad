@@ -121,11 +121,11 @@ The owner reported on 30 December 2026 that phases 1 and 2 work on the phone.
 ### Push commands (Phase 3; zip in Downloads)
 PowerShell:
 ```powershell
-$z="$HOME\Downloads\Blutheist-phase3.zip"; $d="$env:TEMP\blu-$(Get-Random)"; if (Test-Path $z) { git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git $d; if ($LASTEXITCODE -eq 0) { Expand-Archive $z -DestinationPath $d -Force; git -C $d add -A; git -C $d commit -m "Phase 3: YouTube Music in the menu and library, Spotify link in search"; git -C $d push origin HEAD:main } } else { Write-Host "Zip not found: $z" }
+$z="$HOME\Downloads\Blutheist-phase3.zip"; $d="$env:TEMP\blu-$(Get-Random)"; if (Test-Path $z) { git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git $d; if ($LASTEXITCODE -eq 0) { Expand-Archive $z -DestinationPath $d -Force; Remove-Item "$d\app\src\main\res\raw\intro_sound.*","$d\app\src\main\res\drawable-nodpi\blutheist_wordmark.png","$d\app\src\main\res\mipmap-*\ic_launcher_foreground.png" -ErrorAction SilentlyContinue; git -C $d add -A; git -C $d commit -m "Phase 3: YouTube Music in the menu and library, Spotify link in search"; git -C $d push origin HEAD:main } } else { Write-Host "Zip not found: $z" }
 ```
 Termux (once: `pkg install git unzip && termux-setup-storage`):
 ```sh
-z=~/storage/downloads/Blutheist-phase3.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && git add -A && git commit -m "Phase 3: YouTube Music in the menu and library, Spotify link in search" && git push origin HEAD:main; cd ~
+z=~/storage/downloads/Blutheist-phase3.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && rm -f app/src/main/res/raw/intro_sound.* app/src/main/res/drawable-nodpi/blutheist_wordmark.png app/src/main/res/mipmap-*/ic_launcher_foreground.png && git add -A && git commit -m "Phase 3: YouTube Music in the menu and library, Spotify link in search" && git push origin HEAD:main; cd ~
 ```
 The commands overlay files only: add `git rm` for any file a change deletes.
 
@@ -160,11 +160,11 @@ The owner confirmed fix phases 1 and 2 (build and phone).
 ### Push commands (fix phase 4; zip in Downloads)
 PowerShell:
 ```powershell
-$z="$HOME\Downloads\Blutheist-fix4.zip"; $d="$env:TEMP\blu-$(Get-Random)"; if (Test-Path $z) { git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git $d; if ($LASTEXITCODE -eq 0) { Expand-Archive $z -DestinationPath $d -Force; git -C $d add -A; git -C $d commit -m "Fix 4: songs of a pasted list link in search"; git -C $d push origin HEAD:main } } else { Write-Host "Zip not found: $z" }
+$z="$HOME\Downloads\Blutheist-fix4.zip"; $d="$env:TEMP\blu-$(Get-Random)"; if (Test-Path $z) { git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git $d; if ($LASTEXITCODE -eq 0) { Expand-Archive $z -DestinationPath $d -Force; Remove-Item "$d\app\src\main\res\raw\intro_sound.*","$d\app\src\main\res\drawable-nodpi\blutheist_wordmark.png","$d\app\src\main\res\mipmap-*\ic_launcher_foreground.png" -ErrorAction SilentlyContinue; git -C $d add -A; git -C $d commit -m "Fix 4: songs of a pasted list link in search"; git -C $d push origin HEAD:main } } else { Write-Host "Zip not found: $z" }
 ```
 Termux (once: `pkg install git unzip && termux-setup-storage`):
 ```sh
-z=~/storage/downloads/Blutheist-fix4.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && git add -A && git commit -m "Fix 4: songs of a pasted list link in search" && git push origin HEAD:main; cd ~
+z=~/storage/downloads/Blutheist-fix4.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && rm -f app/src/main/res/raw/intro_sound.* app/src/main/res/drawable-nodpi/blutheist_wordmark.png app/src/main/res/mipmap-*/ic_launcher_foreground.png && git add -A && git commit -m "Fix 4: songs of a pasted list link in search" && git push origin HEAD:main; cd ~
 ```
 ## 5d. Capsule menu bar (owner's design, 30 December 2026; waiting for CI and phone test)
 The owner supplied an HTML mock and asked for an exact native copy. Fix phases 3 and 4 were confirmed first.
@@ -176,11 +176,11 @@ The owner supplied an HTML mock and asked for an exact native copy. Fix phases 3
 ### Push commands (menu bar; zip in Downloads)
 PowerShell:
 ```powershell
-$z="$HOME\Downloads\Blutheist-nav1.zip"; $d="$env:TEMP\blu-$(Get-Random)"; if (Test-Path $z) { git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git $d; if ($LASTEXITCODE -eq 0) { Expand-Archive $z -DestinationPath $d -Force; git -C $d add -A; git -C $d commit -m "New capsule menu bar, faster tab switching"; git -C $d push origin HEAD:main } } else { Write-Host "Zip not found: $z" }
+$z="$HOME\Downloads\Blutheist-nav1.zip"; $d="$env:TEMP\blu-$(Get-Random)"; if (Test-Path $z) { git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git $d; if ($LASTEXITCODE -eq 0) { Expand-Archive $z -DestinationPath $d -Force; Remove-Item "$d\app\src\main\res\raw\intro_sound.*","$d\app\src\main\res\drawable-nodpi\blutheist_wordmark.png","$d\app\src\main\res\mipmap-*\ic_launcher_foreground.png" -ErrorAction SilentlyContinue; git -C $d add -A; git -C $d commit -m "New capsule menu bar, faster tab switching"; git -C $d push origin HEAD:main } } else { Write-Host "Zip not found: $z" }
 ```
 Termux (once: `pkg install git unzip && termux-setup-storage`):
 ```sh
-z=~/storage/downloads/Blutheist-nav1.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && git add -A && git commit -m "New capsule menu bar, faster tab switching" && git push origin HEAD:main; cd ~
+z=~/storage/downloads/Blutheist-nav1.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && rm -f app/src/main/res/raw/intro_sound.* app/src/main/res/drawable-nodpi/blutheist_wordmark.png app/src/main/res/mipmap-*/ic_launcher_foreground.png && git add -A && git commit -m "New capsule menu bar, faster tab switching" && git push origin HEAD:main; cd ~
 ```
 ## 5e. Fixes after the first phone test of 5d (waiting for CI and phone test)
 - Bar icons were deformed: Compose `PathParser` cannot read packed SVG arc flags; the data is spaced now.
@@ -191,11 +191,11 @@ z=~/storage/downloads/Blutheist-nav1.zip; d=$(mktemp -d) && test -f "$z" && git 
 ### Push commands (menu fixes; zip in Downloads)
 PowerShell:
 ```powershell
-$z="$HOME\Downloads\Blutheist-nav2.zip"; $d="$env:TEMP\blu-$(Get-Random)"; if (Test-Path $z) { git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git $d; if ($LASTEXITCODE -eq 0) { Expand-Archive $z -DestinationPath $d -Force; git -C $d add -A; git -C $d commit -m "Fix menu bar icons, tap on release, three-dot sheet"; git -C $d push origin HEAD:main } } else { Write-Host "Zip not found: $z" }
+$z="$HOME\Downloads\Blutheist-nav2.zip"; $d="$env:TEMP\blu-$(Get-Random)"; if (Test-Path $z) { git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git $d; if ($LASTEXITCODE -eq 0) { Expand-Archive $z -DestinationPath $d -Force; Remove-Item "$d\app\src\main\res\raw\intro_sound.*","$d\app\src\main\res\drawable-nodpi\blutheist_wordmark.png","$d\app\src\main\res\mipmap-*\ic_launcher_foreground.png" -ErrorAction SilentlyContinue; git -C $d add -A; git -C $d commit -m "Fix menu bar icons, tap on release, three-dot sheet"; git -C $d push origin HEAD:main } } else { Write-Host "Zip not found: $z" }
 ```
 Termux (once: `pkg install git unzip && termux-setup-storage`):
 ```sh
-z=~/storage/downloads/Blutheist-nav2.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && git add -A && git commit -m "Fix menu bar icons, tap on release, three-dot sheet" && git push origin HEAD:main; cd ~
+z=~/storage/downloads/Blutheist-nav2.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && rm -f app/src/main/res/raw/intro_sound.* app/src/main/res/drawable-nodpi/blutheist_wordmark.png app/src/main/res/mipmap-*/ic_launcher_foreground.png && git add -A && git commit -m "Fix menu bar icons, tap on release, three-dot sheet" && git push origin HEAD:main; cd ~
 ```
 ## 5f. Mini player morph and scroll-hiding menu bar (approved by the owner, 31 December 2026)
 
@@ -263,11 +263,11 @@ Read p only inside `layout`, `graphicsLayer` or draw lambdas, never in compositi
 ### Push commands (morph phase 4; zip in Downloads)
 PowerShell:
 ```powershell
-$z="$HOME\Downloads\Blutheist-morph5.zip"; $d="$env:TEMP\blu-$(Get-Random)"; if (Test-Path $z) { git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git $d; if ($LASTEXITCODE -eq 0) { Expand-Archive $z -DestinationPath $d -Force; git -C $d add -A; git -C $d commit -m "Mini player morph, phases 1-4"; git -C $d push origin HEAD:main } } else { Write-Host "Zip not found: $z" }
+$z="$HOME\Downloads\Blutheist-morph5.zip"; $d="$env:TEMP\blu-$(Get-Random)"; if (Test-Path $z) { git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git $d; if ($LASTEXITCODE -eq 0) { Expand-Archive $z -DestinationPath $d -Force; Remove-Item "$d\app\src\main\res\raw\intro_sound.*","$d\app\src\main\res\drawable-nodpi\blutheist_wordmark.png","$d\app\src\main\res\mipmap-*\ic_launcher_foreground.png" -ErrorAction SilentlyContinue; git -C $d add -A; git -C $d commit -m "Mini player morph, phases 1-4"; git -C $d push origin HEAD:main } } else { Write-Host "Zip not found: $z" }
 ```
 Termux (once: `pkg install git unzip && termux-setup-storage`):
 ```sh
-z=~/storage/downloads/Blutheist-morph5.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && git add -A && git commit -m "Mini player morph, phases 1-4" && git push origin HEAD:main; cd ~
+z=~/storage/downloads/Blutheist-morph5.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && rm -f app/src/main/res/raw/intro_sound.* app/src/main/res/drawable-nodpi/blutheist_wordmark.png app/src/main/res/mipmap-*/ic_launcher_foreground.png && git add -A && git commit -m "Mini player morph, phases 1-4" && git push origin HEAD:main; cd ~
 ```
 
 ## 5g. Rebrand to Meuesta (requested 1 January 2027) - CURRENT WORK
@@ -277,27 +277,28 @@ Owner's assets are in `docs/brand/`. One phase per delivery: update this file an
 - Open question for the owner: the player's eye play button (`EyeTransport.kt`, uses `EyeBrand`) still has the old logo shape; do not change without approval.
 - Phase 3 (done, not yet built): replaced intro (`ui/intro/IntroScreen.kt`, letters/spark PNGs) with `docs/brand/logo-intro.html`. Logo only, NO wordmark; same on-screen logo size as the current intro; check the onboarding hand-off that targets logo/wordmark.
 - Phase 4 (done, not yet built): owner feedback - intro sound removed completely, top bar logo no longer clipped, wordmark and launcher foreground are vectors, docs images 4K.
-- Phase 5: sweep leftovers, HANDOFF/MASTER_PROMPT titles, unused assets.
+- Phase 5 (done, not yet built): top bar mark 28 dp, wordmark letters 19 dp, baseline-aligned (owner found it too big).
+- Phase 6: sweep leftovers, HANDOFF/MASTER_PROMPT titles, unused assets.
 Keep unchanged: applicationId, Kotlin package, `blutheist://` schemes, `Music/Blutheist` folder, publisher "Bluetheist" (ask owner before changing the last two). Drawable file names stay `blutheist_*` until phase 4.
 
 ### Push commands (rebrand phase 1; zip in Downloads)
 PowerShell:
 ```powershell
-$z="$HOME\Downloads\Meuesta-p1.zip"; $d="$env:TEMP\mu-$(Get-Random)"; if (Test-Path $z) { git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git $d; if ($LASTEXITCODE -eq 0) { Expand-Archive $z -DestinationPath $d -Force; git -C $d add -A; git -C $d commit -m "Rebrand phase 1: Meuesta icon, wordmark, README"; git -C $d push origin HEAD:main } } else { Write-Host "Zip not found: $z" }
+$z="$HOME\Downloads\Meuesta-p1.zip"; $d="$env:TEMP\mu-$(Get-Random)"; if (Test-Path $z) { git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git $d; if ($LASTEXITCODE -eq 0) { Expand-Archive $z -DestinationPath $d -Force; Remove-Item "$d\app\src\main\res\raw\intro_sound.*","$d\app\src\main\res\drawable-nodpi\blutheist_wordmark.png","$d\app\src\main\res\mipmap-*\ic_launcher_foreground.png" -ErrorAction SilentlyContinue; git -C $d add -A; git -C $d commit -m "Rebrand phase 1: Meuesta icon, wordmark, README"; git -C $d push origin HEAD:main } } else { Write-Host "Zip not found: $z" }
 ```
 Termux:
 ```sh
-z=~/storage/downloads/Meuesta-p1.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && git add -A && git commit -m "Rebrand phase 1: Meuesta icon, wordmark, README" && git push origin HEAD:main; cd ~
+z=~/storage/downloads/Meuesta-p1.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && rm -f app/src/main/res/raw/intro_sound.* app/src/main/res/drawable-nodpi/blutheist_wordmark.png app/src/main/res/mipmap-*/ic_launcher_foreground.png && git add -A && git commit -m "Rebrand phase 1: Meuesta icon, wordmark, README" && git push origin HEAD:main; cd ~
 ```
 
-### Push commands (rebrand phase 4; zip in Downloads)
+### Push commands (rebrand phase 5; zip in Downloads)
 PowerShell:
 ```powershell
-$z="$HOME\Downloads\Meuesta-p4.zip"; $d="$env:TEMP\mu-$(Get-Random)"; if (Test-Path $z) { git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git $d; if ($LASTEXITCODE -eq 0) { Expand-Archive $z -DestinationPath $d -Force; git -C $d add -A; git -C $d commit -m "Rebrand phase 4: silent intro, sharp logo, clip fix"; git -C $d push origin HEAD:main } } else { Write-Host "Zip not found: $z" }
+$z="$HOME\Downloads\Meuesta-p5.zip"; $d="$env:TEMP\mu-$(Get-Random)"; if (Test-Path $z) { git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git $d; if ($LASTEXITCODE -eq 0) { Expand-Archive $z -DestinationPath $d -Force; Remove-Item "$d\app\src\main\res\raw\intro_sound.*","$d\app\src\main\res\drawable-nodpi\blutheist_wordmark.png","$d\app\src\main\res\mipmap-*\ic_launcher_foreground.png" -ErrorAction SilentlyContinue; git -C $d add -A; git -C $d commit -m "Rebrand phase 5: smaller aligned top bar logo"; git -C $d push origin HEAD:main } } else { Write-Host "Zip not found: $z" }
 ```
 Termux:
 ```sh
-z=~/storage/downloads/Meuesta-p4.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && git add -A && git commit -m "Rebrand phase 4: silent intro, sharp logo, clip fix" && git push origin HEAD:main; cd ~
+z=~/storage/downloads/Meuesta-p5.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && rm -f app/src/main/res/raw/intro_sound.* app/src/main/res/drawable-nodpi/blutheist_wordmark.png app/src/main/res/mipmap-*/ic_launcher_foreground.png && git add -A && git commit -m "Rebrand phase 5: smaller aligned top bar logo" && git push origin HEAD:main; cd ~
 ```
 
 ## 6. Fixed decisions
@@ -326,4 +327,4 @@ z=~/storage/downloads/Meuesta-p4.zip; d=$(mktemp -d) && test -f "$z" && git clon
 
 The older step-by-step log (in Bangla) remains in the Git history of this file.
 
-Note: `tools/gen_icons.mjs` still draws the OLD icon; do not run it (rewrite or delete in phase 5).
+Note: `tools/gen_icons.mjs` still draws the OLD icon; do not run it (rewrite or delete in phase 6).

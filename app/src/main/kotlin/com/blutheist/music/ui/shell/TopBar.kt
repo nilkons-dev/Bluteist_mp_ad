@@ -1,5 +1,6 @@
 package com.blutheist.music.ui.shell
 
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -115,21 +116,25 @@ private fun Brand(container: AppContainer) {
     ) {
         val intro = LocalIntroTargets.current
         val light = !LocalAppearance.current.dark
-        EyeLogo(
-            height = 36.dp,
-            reduce = { settings.state.value.reduceAnimation },
-            modifier = Modifier
-                .onGloballyPositioned { intro?.mark = it.boundsInWindow() }
-                .graphicsLayer { alpha = if (intro?.hidden == true) 0f else 1f }
-                .invert(light),
-        )
-        Image(
-            painterResource(R.drawable.blutheist_wordmark),
-            contentDescription = null,
-            Modifier.height(26.dp)
-                .onGloballyPositioned { intro?.word = it.boundsInWindow() }
-                .invert(light),
-        )
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            EyeLogo(
+                height = 28.dp,
+                reduce = { settings.state.value.reduceAnimation },
+                modifier = Modifier
+                    .onGloballyPositioned { intro?.mark = it.boundsInWindow() }
+                    .graphicsLayer { alpha = if (intro?.hidden == true) 0f else 1f }
+                    .invert(light),
+            )
+            Image(
+                painterResource(R.drawable.blutheist_wordmark),
+                contentDescription = null,
+                Modifier.height(23.6.dp)
+                    // the picture has 2.3 dp of air under the letters: this puts their baseline on the mark's foot
+                    .offset(y = 2.3.dp)
+                    .onGloballyPositioned { intro?.word = it.boundsInWindow() }
+                    .invert(light),
+            )
+        }
     }
 }
 
