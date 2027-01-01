@@ -316,7 +316,8 @@ z=~/storage/downloads/Meuesta-final.zip; d=$(mktemp -d) && test -f "$z" && git c
 Owner's HTML preview; reference CSS in `docs/design/onboarding-preview.css`. One phase per delivery.
 - `ui/onboarding/TourScreen.kt`: all sizes are preview units (290 x 600) scaled with a local `Density`.
 - `MainActivity`: pref `AppContainer.KEY_TOUR` is set while the sign-in screen is up and cleared when the tour ends, so existing installs never see it. To see it again, clear the app data.
-- Posters: `res/drawable-nodpi/tour_(dark|light)_(1..3).webp`, 1440 x 3008 from the owner's 1838 x 3840 files.
+- Posters: `res/drawable-nodpi/tour_(dark|light)_(1..3).webp`, 1440 x 3008 from the 1838 x 3840 images in the owner's preview (blurred bottom).
+- 1 January 2027: tour phase 2 runs on the owner's phone. He reported the text was hard to read: the preview's blur and fade are baked into its images. The six `tour_*.webp` files now come from the images embedded in the owner's preview HTML (not from the clean 4K posters). Do not replace them with unblurred art. Waiting for the phone test.
 - Phase 1 (written, not compiled): posters, `TourScreen.kt` pager and texts, wired after the sign-in screen. Temporary text-only Next button.
 - Phase 2 (written 1 January 2027, not compiled for Android, not phone-tested): dots, Skip (jumps to the last page), Next capsule with sliding arrow circle, "Let's Listen" widening, text rise-in, circular exit. Sizes and timing from `docs/design/onboarding-preview.css`.
   - Exit: the preview grows a solid "You're all set" layer; in the app the same circle is a hole that shows `MobileShell` underneath (`MainActivity`, `TourScreen(onExit, onDone)`). Reduced motion skips it.
@@ -334,6 +335,16 @@ $z="$HOME\Downloads\Meuesta-tour2.zip"; $d="$env:TEMP\mu-$(Get-Random)"; if (Tes
 Termux:
 ```sh
 z=~/storage/downloads/Meuesta-tour2.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && git add -A && git commit -m "Feature tour phase 2: controls and circle exit" && git push origin HEAD:main; cd ~
+```
+
+### Push commands (tour blur fix, includes rebrand phase 6; zip in Downloads)
+PowerShell:
+```powershell
+$z="$HOME\Downloads\Meuesta-blur.zip"; $d="$env:TEMP\mu-$(Get-Random)"; if (Test-Path $z) { git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git $d; if ($LASTEXITCODE -eq 0) { Expand-Archive $z -DestinationPath $d -Force; Remove-Item "$d\app\src\main\res\raw\intro_sound.*","$d\app\src\main\res\drawable-nodpi\blutheist_wordmark.png","$d\app\src\main\res\mipmap-*\ic_launcher_foreground.png","$d\app\src\main\res\drawable-nodpi\blutheist_letters.png","$d\app\src\main\res\drawable-nodpi\blutheist_spark.png","$d\app\src\main\res\drawable\blutheist_wordmark.xml","$d\tools\gen_icons.mjs" -ErrorAction SilentlyContinue; git -C $d add -A; git -C $d commit -m "Tour posters with the preview blur"; git -C $d push origin HEAD:main } } else { Write-Host "Zip not found: $z" }
+```
+Termux:
+```sh
+z=~/storage/downloads/Meuesta-blur.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && rm -f app/src/main/res/raw/intro_sound.* app/src/main/res/drawable-nodpi/blutheist_wordmark.png app/src/main/res/mipmap-*/ic_launcher_foreground.png app/src/main/res/drawable-nodpi/blutheist_letters.png app/src/main/res/drawable-nodpi/blutheist_spark.png app/src/main/res/drawable/blutheist_wordmark.xml tools/gen_icons.mjs && git add -A && git commit -m "Tour posters with the preview blur" && git push origin HEAD:main; cd ~
 ```
 
 ## 6. Fixed decisions
