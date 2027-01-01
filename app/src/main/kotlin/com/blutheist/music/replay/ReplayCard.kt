@@ -123,7 +123,7 @@ class ReplayCard(
 
         // ---- header ----
         logo(c, PAD, 92f, 56f)
-        app.getDrawable(R.drawable.blutheist_wordmark)?.let {
+        app.getDrawable(R.drawable.meuesta_wordmark)?.let {
             it.setBounds((PAD + 84).toInt(), 104, (PAD + 84 + 32f * (1346f / 274f)).toInt(), 136)
             it.draw(c)
         }

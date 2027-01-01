@@ -1,4 +1,4 @@
-# HANDOFF — Blutheist (native Android)
+# HANDOFF — Meuesta (native Android)
 
 This file is the source of truth for the project. A person or an AI should be able to continue from it without any earlier chat.
 
@@ -11,7 +11,7 @@ This file is the source of truth for the project. A person or an AI should be ab
 - Repository: `nilkons-dev/Bluteist_mp_ad` (public). `main` is the native app. `native` holds an older porting snapshot; `old-app-backup` holds the original Electron/React app.
 
 ## 2. What the app is
-Blutheist is a music player for Android 8.0+: streaming search and playback, synced lyrics, offline downloads, local folders, a 10-band equalizer, live spectrum, crossfade, playlists, Spotify/CSV/text playlist import, listening replay ("Encore"), dark and light themes, backup and restore.
+Meuesta (published by Blutheist; formerly named Blutheist) is a music player for Android 8.0+: streaming search and playback, synced lyrics, offline downloads, local folders, a 10-band equalizer, live spectrum, crossfade, playlists, Spotify/CSV/text playlist import, listening replay ("Encore"), dark and light themes, backup and restore.
 
 It is a native rewrite of the original app (Electron + React + TypeScript, shipped on Android as a Capacitor WebView with Node.js). The goal was the same features, UI and animations with better performance and security.
 
@@ -270,16 +270,17 @@ Termux (once: `pkg install git unzip && termux-setup-storage`):
 z=~/storage/downloads/Blutheist-morph5.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && rm -f app/src/main/res/raw/intro_sound.* app/src/main/res/drawable-nodpi/blutheist_wordmark.png app/src/main/res/mipmap-*/ic_launcher_foreground.png && git add -A && git commit -m "Mini player morph, phases 1-4" && git push origin HEAD:main; cd ~
 ```
 
-## 5g. Rebrand to Meuesta (requested 1 January 2027) - phase 6 pending
+## 5g. Rebrand to Meuesta (requested 1 January 2027) - all phases written
 Owner's assets are in `docs/brand/`. One phase per delivery: update this file and MASTER_PROMPT.md, send zip and both commands.
 - Phase 1 (done, not yet built): launcher icons, in-app wordmark PNG, docs images, README, app label, APK name.
 - Phase 2 (done, not yet built): every user-visible "Blutheist" string -> "Meuesta" (and affected tests); redraw in-app logo `ui/components/EyeLogo.kt` from the new mark.
-- Open question for the owner: the player's eye play button (`EyeTransport.kt`, uses `EyeBrand`) still has the old logo shape; do not change without approval.
+- The player's eye play button (`EyeTransport.kt`, uses `EyeBrand`) keeps the old shape for now (owner, 1 January 2027). The owner will send a new design preview later.
 - Phase 3 (done, not yet built): replaced intro (`ui/intro/IntroScreen.kt`, letters/spark PNGs) with `docs/brand/logo-intro.html`. Logo only, NO wordmark; same on-screen logo size as the current intro; check the onboarding hand-off that targets logo/wordmark.
 - Phase 4 (done, not yet built): owner feedback - intro sound removed completely, top bar logo no longer clipped, wordmark and launcher foreground are vectors, docs images 4K.
 - Phase 5 (done, not yet built): top bar mark 28 dp, wordmark letters 19 dp, baseline-aligned (owner found it too big).
-- Phase 6: sweep leftovers, HANDOFF/MASTER_PROMPT titles, unused assets.
-Keep unchanged: applicationId, Kotlin package, `blutheist://` schemes, `Music/Blutheist` folder, publisher "Bluetheist" (ask owner before changing the last two). Drawable file names stay `blutheist_*` until phase 4.
+- Phase 6 (written, not compiled): titles, Gradle project name, NOTICE, publisher spelling "Blutheist" in README, wordmark drawable renamed to `meuesta_wordmark`, removed unused `blutheist_letters.png`, `blutheist_spark.png` and `tools/gen_icons.mjs`.
+App name: Meuesta. Company and publisher: Blutheist (owner, 1 January 2027).
+Keep unchanged: applicationId, Kotlin package, internal class names, `blutheist://` schemes, `Music/Blutheist` folder (existing downloads live there).
 
 ### Push commands (rebrand phase 1; zip in Downloads)
 PowerShell:
@@ -301,6 +302,16 @@ Termux:
 z=~/storage/downloads/Meuesta-p5.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && rm -f app/src/main/res/raw/intro_sound.* app/src/main/res/drawable-nodpi/blutheist_wordmark.png app/src/main/res/mipmap-*/ic_launcher_foreground.png && git add -A && git commit -m "Rebrand phase 5: smaller aligned top bar logo" && git push origin HEAD:main; cd ~
 ```
 
+### Push commands (rebrand phase 6 with tour phase 2; zip in Downloads)
+PowerShell:
+```powershell
+$z="$HOME\Downloads\Meuesta-final.zip"; $d="$env:TEMP\mu-$(Get-Random)"; if (Test-Path $z) { git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git $d; if ($LASTEXITCODE -eq 0) { Expand-Archive $z -DestinationPath $d -Force; Remove-Item "$d\app\src\main\res\raw\intro_sound.*","$d\app\src\main\res\drawable-nodpi\blutheist_wordmark.png","$d\app\src\main\res\mipmap-*\ic_launcher_foreground.png","$d\app\src\main\res\drawable-nodpi\blutheist_letters.png","$d\app\src\main\res\drawable-nodpi\blutheist_spark.png","$d\app\src\main\res\drawable\blutheist_wordmark.xml","$d\tools\gen_icons.mjs" -ErrorAction SilentlyContinue; git -C $d add -A; git -C $d commit -m "Meuesta: feature tour controls and rebrand cleanup"; git -C $d push origin HEAD:main } } else { Write-Host "Zip not found: $z" }
+```
+Termux:
+```sh
+z=~/storage/downloads/Meuesta-final.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && rm -f app/src/main/res/raw/intro_sound.* app/src/main/res/drawable-nodpi/blutheist_wordmark.png app/src/main/res/mipmap-*/ic_launcher_foreground.png app/src/main/res/drawable-nodpi/blutheist_letters.png app/src/main/res/drawable-nodpi/blutheist_spark.png app/src/main/res/drawable/blutheist_wordmark.xml tools/gen_icons.mjs && git add -A && git commit -m "Meuesta: feature tour controls and rebrand cleanup" && git push origin HEAD:main; cd ~
+```
+
 ## 5h. Feature tour after sign-in (requested 1 January 2027) - CURRENT WORK
 Owner's HTML preview; reference CSS in `docs/design/onboarding-preview.css`. One phase per delivery.
 - `ui/onboarding/TourScreen.kt`: all sizes are preview units (290 x 600) scaled with a local `Density`.
@@ -312,8 +323,8 @@ Owner's HTML preview; reference CSS in `docs/design/onboarding-preview.css`. One
   - Circle radius: `ui/TourMath.kt` (+ `TourMathTest`).
   - Checked here: Kotlin syntax check, 48 pure test classes. Compose code was **not** type-checked.
   - Phone test (clear app data first): both themes; swipe, dots, Skip, Next, Back; arrow slide and "Let's Listen"; exit circle (stutter when the app appears under it?); gesture and 3-button navigation.
-- Open question for the owner: slide 3 advertises Rooms, but the app shows "Coming soon" for Room (section 6). Change the text only with approval.
-- Next: wait for the CI result and phone test, then rebrand phase 6 (section 5g).
+- Owner decision (1 January 2027): keep the Rooms sentence on slide 3; Rooms will be added later.
+- Next: wait for the CI result and phone test.
 
 ### Push commands (tour phase 2; zip in Downloads)
 PowerShell:
@@ -350,5 +361,3 @@ z=~/storage/downloads/Meuesta-tour2.zip; d=$(mktemp -d) && test -f "$z" && git c
 8. Update this file after each change.
 
 The older step-by-step log (in Bangla) remains in the Git history of this file.
-
-Note: `tools/gen_icons.mjs` still draws the OLD icon; do not run it (rewrite or delete in phase 6).

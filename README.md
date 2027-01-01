@@ -7,7 +7,7 @@
 
 ### Beyond Music. Beyond Ordinary.
 
-A professional music application for Android, by **Bluetheist**.
+A professional music application for Android, by **Blutheist**.
 
 ![Platform](https://img.shields.io/badge/platform-Android%208.0%2B-111111)
 ![Version](https://img.shields.io/badge/version-2.0.0-1f6feb)
@@ -78,6 +78,6 @@ KOTLINC_HOME=/path/to/kotlinc tools/kotlin-pure-tests.sh
 
 **Built with Purpose. Designed for Music. Defined by You.**
 
-© 2026 Bluetheist. All rights reserved.
+© 2026 Blutheist. All rights reserved.
 
 </div>

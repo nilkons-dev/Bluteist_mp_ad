@@ -126,7 +126,7 @@ private fun Brand(container: AppContainer) {
                     .invert(light),
             )
             Image(
-                painterResource(R.drawable.blutheist_wordmark),
+                painterResource(R.drawable.meuesta_wordmark),
                 contentDescription = null,
                 Modifier.height(23.6.dp)
                     // the picture has 2.3 dp of air under the letters: this puts their baseline on the mark's foot

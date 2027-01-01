@@ -248,7 +248,7 @@ private fun AboutWindow(container: AppContainer) {
                 }
             }
             Image(
-                painterResource(R.drawable.blutheist_wordmark),
+                painterResource(R.drawable.meuesta_wordmark),
                 contentDescription = "Meuesta",
                 Modifier.padding(top = 14.dp).height(30.dp),
                 contentScale = ContentScale.Fit,

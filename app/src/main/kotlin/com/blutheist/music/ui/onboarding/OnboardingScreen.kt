@@ -108,7 +108,7 @@ fun OnboardingScreen(container: AppContainer, resume: Boolean) {
             val reduce = LocalAppearance.current.reduceMotion
             EyeLogo(32.dp, { reduce }, Modifier.onGloballyPositioned { targets?.mark = it.boundsInRoot() })
             Image(
-                painterResource(R.drawable.blutheist_wordmark), "Meuesta",
+                painterResource(R.drawable.meuesta_wordmark), "Meuesta",
                 Modifier.height(20.dp).onGloballyPositioned { targets?.word = it.boundsInRoot() },
                 colorFilter = if (c.base.red > 0.5f) ColorFilter.tint(c.inkHi) else null,
             )
