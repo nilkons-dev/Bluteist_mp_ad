@@ -581,6 +581,7 @@ class AppContainer(private val app: Application) {
         const val PREFS = "blutheist"
         /** the theme mode, for the launch animation's first frame (stores are not up yet) */
         const val KEY_INTRO_THEME = "introTheme"
+        const val KEY_TOUR = "tourPending"
         const val UPDATE_NOTICE_ID = "bytune-update-notice"
         const val KEY_AUTOPLAY_OFFERED = "autoplayOffered"
     }

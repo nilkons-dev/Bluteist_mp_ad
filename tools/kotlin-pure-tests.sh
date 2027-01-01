@@ -43,6 +43,7 @@ run ui.WallMathTest $M/ui/WallMath.kt $M/ui/CoverDrum.kt $T/ui/WallMathTest.kt
 run ui.shell.TabMemoryTest $M/ui/shell/TabMemory.kt $M/ui/shell/BackOrder.kt $T/ui/shell/TabMemoryTest.kt
 run ui.BarMathTest $M/ui/BarMath.kt $T/ui/BarMathTest.kt
 run ui.MorphMathTest $M/ui/MorphMath.kt $T/ui/MorphMathTest.kt
+run ui.TourMathTest $M/ui/TourMath.kt $T/ui/TourMathTest.kt
 run ui.MiniMathTest $M/ui/MiniMath.kt $T/ui/MiniMathTest.kt
 run ui.PlayerMathTest $M/ui/player/PlayerMath.kt $T/ui/PlayerMathTest.kt
 run ui.DrawerMathTest $M/ui/DrawerMath.kt $T/ui/DrawerMathTest.kt

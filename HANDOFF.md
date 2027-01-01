@@ -270,7 +270,7 @@ Termux (once: `pkg install git unzip && termux-setup-storage`):
 z=~/storage/downloads/Blutheist-morph5.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && rm -f app/src/main/res/raw/intro_sound.* app/src/main/res/drawable-nodpi/blutheist_wordmark.png app/src/main/res/mipmap-*/ic_launcher_foreground.png && git add -A && git commit -m "Mini player morph, phases 1-4" && git push origin HEAD:main; cd ~
 ```
 
-## 5g. Rebrand to Meuesta (requested 1 January 2027) - CURRENT WORK
+## 5g. Rebrand to Meuesta (requested 1 January 2027) - phase 6 pending
 Owner's assets are in `docs/brand/`. One phase per delivery: update this file and MASTER_PROMPT.md, send zip and both commands.
 - Phase 1 (done, not yet built): launcher icons, in-app wordmark PNG, docs images, README, app label, APK name.
 - Phase 2 (done, not yet built): every user-visible "Blutheist" string -> "Meuesta" (and affected tests); redraw in-app logo `ui/components/EyeLogo.kt` from the new mark.
@@ -299,6 +299,30 @@ $z="$HOME\Downloads\Meuesta-p5.zip"; $d="$env:TEMP\mu-$(Get-Random)"; if (Test-P
 Termux:
 ```sh
 z=~/storage/downloads/Meuesta-p5.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && rm -f app/src/main/res/raw/intro_sound.* app/src/main/res/drawable-nodpi/blutheist_wordmark.png app/src/main/res/mipmap-*/ic_launcher_foreground.png && git add -A && git commit -m "Rebrand phase 5: smaller aligned top bar logo" && git push origin HEAD:main; cd ~
+```
+
+## 5h. Feature tour after sign-in (requested 1 January 2027) - CURRENT WORK
+Owner's HTML preview; reference CSS in `docs/design/onboarding-preview.css`. One phase per delivery.
+- `ui/onboarding/TourScreen.kt`: all sizes are preview units (290 x 600) scaled with a local `Density`.
+- `MainActivity`: pref `AppContainer.KEY_TOUR` is set while the sign-in screen is up and cleared when the tour ends, so existing installs never see it. To see it again, clear the app data.
+- Posters: `res/drawable-nodpi/tour_(dark|light)_(1..3).webp`, 1440 x 3008 from the owner's 1838 x 3840 files.
+- Phase 1 (written, not compiled): posters, `TourScreen.kt` pager and texts, wired after the sign-in screen. Temporary text-only Next button.
+- Phase 2 (written 1 January 2027, not compiled for Android, not phone-tested): dots, Skip (jumps to the last page), Next capsule with sliding arrow circle, "Let's Listen" widening, text rise-in, circular exit. Sizes and timing from `docs/design/onboarding-preview.css`.
+  - Exit: the preview grows a solid "You're all set" layer; in the app the same circle is a hole that shows `MobileShell` underneath (`MainActivity`, `TourScreen(onExit, onDone)`). Reduced motion skips it.
+  - Circle radius: `ui/TourMath.kt` (+ `TourMathTest`).
+  - Checked here: Kotlin syntax check, 48 pure test classes. Compose code was **not** type-checked.
+  - Phone test (clear app data first): both themes; swipe, dots, Skip, Next, Back; arrow slide and "Let's Listen"; exit circle (stutter when the app appears under it?); gesture and 3-button navigation.
+- Open question for the owner: slide 3 advertises Rooms, but the app shows "Coming soon" for Room (section 6). Change the text only with approval.
+- Next: wait for the CI result and phone test, then rebrand phase 6 (section 5g).
+
+### Push commands (tour phase 2; zip in Downloads)
+PowerShell:
+```powershell
+$z="$HOME\Downloads\Meuesta-tour2.zip"; $d="$env:TEMP\mu-$(Get-Random)"; if (Test-Path $z) { git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git $d; if ($LASTEXITCODE -eq 0) { Expand-Archive $z -DestinationPath $d -Force; git -C $d add -A; git -C $d commit -m "Feature tour phase 2: controls and circle exit"; git -C $d push origin HEAD:main } } else { Write-Host "Zip not found: $z" }
+```
+Termux:
+```sh
+z=~/storage/downloads/Meuesta-tour2.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && git add -A && git commit -m "Feature tour phase 2: controls and circle exit" && git push origin HEAD:main; cd ~
 ```
 
 ## 6. Fixed decisions

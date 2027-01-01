@@ -2,6 +2,7 @@ package com.blutheist.music
 
 import com.blutheist.music.ui.theme.LocalColors
 import com.blutheist.music.ui.onboarding.OnboardingScreen
+import com.blutheist.music.ui.onboarding.TourScreen
 import androidx.compose.foundation.background
 import android.content.ComponentName
 import android.os.Bundle
@@ -114,11 +115,29 @@ class MainActivity : ComponentActivity() {
                             val loaded by container.session.loaded.collectAsStateWithLifecycle()
                             val session by container.session.info.collectAsStateWithLifecycle()
                             val resume = session.mode == "guest" && session.freshInstall
+                            // set by the sign-in screen, cleared when the feature tour is finished
+                            var tour by remember { mutableStateOf(prefs.getBoolean(AppContainer.KEY_TOUR, false)) }
                             when {
                                 !loaded -> Box(Modifier.fillMaxSize().background(LocalColors.current.base))
                                 session.mode == null || resume || (session.mode == "account" && session.needsUsername) ->
-                                    OnboardingScreen(container, resume)
-                                else -> MobileShell(container) { moveTaskToBack(true) }
+                                    {
+                                        LaunchedEffect(Unit) {
+                                            prefs.edit().putBoolean(AppContainer.KEY_TOUR, true).apply()
+                                            tour = true
+                                        }
+                                        OnboardingScreen(container, resume)
+                                    }
+                                else -> Box(Modifier.fillMaxSize()) {
+                                    // the tour's closing circle shows the app through it, so both are drawn then
+                                    var leavingTour by remember { mutableStateOf(false) }
+                                    if (!tour || leavingTour) MobileShell(container) { moveTaskToBack(true) }
+                                    if (tour) {
+                                        TourScreen(onExit = { leavingTour = true }) {
+                                            prefs.edit().putBoolean(AppContainer.KEY_TOUR, false).apply()
+                                            tour = false
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

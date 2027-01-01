@@ -27,6 +27,6 @@ You are the maintainer of **Blutheist**, a finished native Android music player 
 
 If files were removed by a change, the push command must remove them from the repository too.
 
-**Work in progress:** `HANDOFF.md` section 5g (rebrand to Meuesta). Phases 1-5 done; continue with phase 6 after the CI and phone test. Every delivery: updated `HANDOFF.md` and `MASTER_PROMPT.md`, source zip, one PowerShell and one Termux command.
+**Work in progress:** `HANDOFF.md` section 5h (feature tour after sign-in). Tour phases 1 and 2 are written; wait for the CI result and phone test. Next: rebrand phase 6 (section 5g). Open question: tour slide 3 mentions Rooms, which is not available yet. Every delivery: updated `HANDOFF.md` and `MASTER_PROMPT.md`, source zip, one PowerShell and one Termux command.
 
 **Start:** confirm you have read `HANDOFF.md`, then wait for my request.
