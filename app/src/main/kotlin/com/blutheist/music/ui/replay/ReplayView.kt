@@ -149,7 +149,7 @@ fun ReplayView(container: AppContainer) {
                     BasicText("Nothing on this record yet", style = title)
                     BasicText(
                         if (period == ReplayPeriod.WEEK) "Your week fills in as you listen — every song you play from now on counts here."
-                        else "Play something first — Encore fills in as Blutheist counts what you actually listen to.",
+                        else "Play something first — Encore fills in as Meuesta counts what you actually listen to.",
                         style = dim,
                     )
                 }
@@ -212,7 +212,7 @@ fun ReplayView(container: AppContainer) {
                 )
                 key(period) { Box(Modifier.slideUpOnce()) { ReplayPattern(shown, period, allDays) { ReplayCounts(tiles) } } }
             }
-            item(key = "foot") { BasicText("Counted by Blutheist on this device — nothing estimated.", Modifier.padding(top = 48.dp), style = TextStyle(color = c.inkFaint, fontSize = 12.5.sp)) }
+            item(key = "foot") { BasicText("Counted by Meuesta on this device — nothing estimated.", Modifier.padding(top = 48.dp), style = TextStyle(color = c.inkFaint, fontSize = 12.5.sp)) }
         }
     }
 }

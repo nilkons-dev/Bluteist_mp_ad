@@ -126,7 +126,7 @@ internal fun FolderBrowserSheet(container: AppContainer, onDone: (String?) -> Un
                     if (busy) item { BasicText("Loading\u2026", pad, style = note) }
                     error?.let { item { BasicText(it, pad, style = note) } }
                     if (!busy && now != null && !now.readable) item {
-                        BasicText("Blutheist can't read this folder. Allow music access in the system prompt, or pick another folder.", pad, style = note)
+                        BasicText("Meuesta can't read this folder. Allow music access in the system prompt, or pick another folder.", pad, style = note)
                     }
                     if (!busy && now != null) items(now.dirs, key = { it.path }) { d ->
                         Row(

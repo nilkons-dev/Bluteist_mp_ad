@@ -20,6 +20,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -83,12 +84,35 @@ private suspend fun tween(a: Float, b: Float, ms: Int, e: (Float) -> Float, appl
     }
 }
 
-private val body: Path by lazy { PathParser().parsePathString(EyeBrand.BODY).toPath() }
-private val almond: Path by lazy { PathParser().parsePathString(EyeBrand.ALMOND).toPath() }
-private val pupil: Path by lazy { PathParser().parsePathString(EyeBrand.PUPIL).toPath() }
+private const val VIEW_X = 407f
+private const val VIEW_Y = 281f
+private const val VIEW_W = 557f
+private const val VIEW_H = 692f
+private const val EYE_X = 682f
+private const val EYE_Y = 500f
+private const val EYE_TOP = 458f
+
+private fun parse(d: String): Path = PathParser().parsePathString(d).toPath()
+
+private val body: Path by lazy {
+    parse(
+        "M407 361L610 293C638 283.5 662 281 690 281C776 281 847 350 847 420Q847 432 846 443C912 444 964 493 964 557" +
+            "C964 621 910 673 842 673Q828 673 815 672V969H701V816A15 15 0 0 0 671 816V958A19.5 15 0 0 1 632 958V785" +
+            "A15.5 15.5 0 0 0 601 785V958A19 15 0 0 1 563 958V457C530 450 505 468 485 497L407 624Z" +
+            "M407 626H537V969H407Z",
+    )
+}
+private val almond: Path by lazy { parse("M580 458H783C776 512 735 554 682 554C629 554 588 512 580 458Z") }
+private val pupil: Path by lazy { parse("M639 472H725C723 492 705 507 682 507C659 507 641 492 639 472Z") }
+
+/** The still Meuesta mark (eye open), in the artwork's coordinates; [MeuestaMarkBounds] is what it covers. */
+internal val MeuestaMark: Path by lazy {
+    Path.combine(PathOperation.Union, Path.combine(PathOperation.Difference, body, almond), pupil)
+}
+internal val MeuestaMarkBounds = Rect(VIEW_X, VIEW_Y, VIEW_X + VIEW_W, VIEW_Y + VIEW_H)
 
 /**
- * The Blutheist logo, alive (components/EyeLogo.tsx): the pupil follows the finger, the eye blinks now and then and glances
+ * The Meuesta logo, alive (components/EyeLogo.tsx): the pupil follows the finger, the eye blinks now and then and glances
  * about when left alone, and a tap closes it, opens it and turns the pupil red for a few seconds. The loops run only while
  * the app is on screen, and the frame loop only while something moves, so an idle logo costs nothing.
  * [reduce] = the Reduce animation setting; [height] is the logo's height (the width follows the artwork's proportions).
@@ -98,7 +122,7 @@ fun EyeLogo(height: Dp, reduce: () -> Boolean, modifier: Modifier = Modifier, in
     val trail = LocalPointerTrail.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val s = remember { EyeState() }
-    val width = height * (EyeBrand.VIEW_W / EyeBrand.VIEW_H)
+    val width = height * (VIEW_W / VIEW_H)
 
     LaunchedEffect(interactive, trail) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -155,34 +179,34 @@ fun EyeLogo(height: Dp, reduce: () -> Boolean, modifier: Modifier = Modifier, in
     Canvas(
         modifier
             .size(width, height)
-            .semantics { contentDescription = "Blutheist" }
+            .semantics { contentDescription = "Meuesta" }
             .onGloballyPositioned { s.bounds = it.boundsInWindow() }
             .then(tap),
     ) {
-        val k = size.height / EyeBrand.VIEW_H
-        // the pupil's glow: the original's drop-shadow, a pulse that breathes while the red is on
+        val k = size.height / VIEW_H
+        // the pupil's glow: a pulse that breathes while the red is on
         val pulse = s.red * (0.85f + 0.15f * sin(s.clock / 260f))
         val red = s.red
-        withTransform({ scale(k, k, Offset.Zero); translate(0f, -EyeBrand.VIEW_TOP) }) {
+        withTransform({ scale(k, k, Offset.Zero); translate(-VIEW_X, -VIEW_Y) }) {
             drawPath(body, Color.White)
+            // the lid comes down from the straight top edge of the eye
             withTransform({
-                translate(0f, EyeBrand.CY)
-                scale(1f, max(s.lid, 0.025f), Offset.Zero)
-                translate(0f, -EyeBrand.CY)
+                translate(0f, EYE_TOP)
+                scale(1f, max(s.lid, 0.04f), Offset.Zero)
+                translate(0f, -EYE_TOP)
             }) {
                 drawPath(almond, Color.Black)
                 clipPath(almond) {
-                    withTransform({ translate(s.px, s.py) }) {
-                        drawCircle(Color.White, 155f, Offset(EyeBrand.CX, EyeBrand.CY))
+                    withTransform({ translate(s.px * 0.32f, s.py * 0.25f) }) {
                         if (red > 0.01f) {
-                            val sigma = (26f * pulse * k).coerceAtLeast(0.1f)
+                            val sigma = (14f * pulse * k).coerceAtLeast(0.1f)
                             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                                 color = Color(255, 30, 30, (pulse.coerceIn(0f, 1f) * 255).roundToInt()).toArgb()
                                 maskFilter = BlurMaskFilter((sigma * 2f / k).coerceAtLeast(0.5f), BlurMaskFilter.Blur.NORMAL)
                             }
                             drawIntoCanvas { it.nativeCanvas.drawPath(pupil.asAndroidPath(), paint) }
                         }
-                        drawPath(pupil, Color((255 * red).roundToInt(), (20 * red).roundToInt(), (20 * red).roundToInt()))
+                        drawPath(pupil, Color(255, (255 - 235 * red).roundToInt(), (255 - 235 * red).roundToInt()))
                     }
                 }
             }
@@ -210,10 +234,10 @@ private class EyeState {
     /** Aim the pupil at a point of the window (the logo's own centre is the origin of the look). */
     fun look(p: Offset) {
         if (bounds.width <= 0f || bounds.height <= 0f) return
-        val sx = (p.x - bounds.left) / bounds.width * EyeBrand.VIEW_W - EyeBrand.CX
-        val sy = EyeBrand.VIEW_TOP + (p.y - bounds.top) / bounds.height * EyeBrand.VIEW_H - EyeBrand.CY
+        val sx = (p.x - bounds.left) / bounds.width * VIEW_W + VIEW_X - EYE_X
+        val sy = VIEW_Y + (p.y - bounds.top) / bounds.height * VIEW_H - EYE_Y
         val d = hypot(sx, sy).takeIf { it != 0f } ?: 1f
-        val k = min(1f, d / 450f)
+        val k = min(1f, d / 300f)
         tx = sx / d * k * 88f
         ty = sy / d * k * 34f
         kick()

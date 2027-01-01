@@ -128,7 +128,7 @@ internal fun MatchedPlaylistView(container: AppContainer, spotifyId: String?, im
         else -> (if (missing == 0) "Every song was found" else if (missing == 1) "1 song wasn't available and was left out" else "$missing songs weren't available and were left out") +
             (if (failed > 0) ". $failed couldn't be checked" else "") + "."
     }
-    val cut = playlist?.takeIf { it.total > songs.size }?.let { "The playlist has ${it.total} songs; Blutheist could read the first ${songs.size}." }
+    val cut = playlist?.takeIf { it.total > songs.size }?.let { "The playlist has ${it.total} songs; Meuesta could read the first ${songs.size}." }
     val head = if (loading) "Reading the playlist from Spotify" else listOfNotNull(Format.plural(songs.size - missing, "song", "songs"), by).joinToString(" \u00b7 ")
     val facts = listOfNotNull(head, listOfNotNull(progress, cut).joinToString(" ").takeIf { it.isNotEmpty() }).joinToString("\n")
     val covers = listOf(playlist?.thumb) + songs.map { it.thumb } + if (done) matched.map { it.thumb } else emptyList()

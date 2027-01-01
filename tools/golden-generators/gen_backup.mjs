@@ -46,9 +46,9 @@ for (let i = 0; i < 60; i++) { const v = gains(); cases.push({ op: "backupEqGain
 
 // the document half of backupImport(), written out as in backup.ts
 function prepare(doc, current) {
-  if (!doc || typeof doc !== "object" || Array.isArray(doc)) return { error: "That doesn't look like a Blutheist backup" };
+  if (!doc || typeof doc !== "object" || Array.isArray(doc)) return { error: "That doesn't look like a Meuesta backup" };
   if (doc.app !== "bytune") return { error: "That backup is from another app" };
-  if (typeof doc.version !== "number" || doc.version > 1) return { error: "That backup was written by a newer version of Blutheist" };
+  if (typeof doc.version !== "number" || doc.version > 1) return { error: "That backup was written by a newer version of Meuesta" };
   let library = null, player = null;
   try {
     library = doc.library != null ? B.storeEnvelopeFromBackup(doc.library, "library") : null;

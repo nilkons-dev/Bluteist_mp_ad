@@ -240,7 +240,7 @@ fun UpdateChip(container: AppContainer) {
         UpdateStatus.Ready -> "Restart to update"
         else -> "Update"
     }
-    Chip("$label: Blutheist $version", 32.dp, Modifier.background(c.accent), {
+    Chip("$label: Meuesta $version", 32.dp, Modifier.background(c.accent), {
         val page = if (u.status == UpdateStatus.Available) container.updater.installUpdate() else null
         if (page != null) runQuietly { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page))) }
         else container.ui.openSettings("about")

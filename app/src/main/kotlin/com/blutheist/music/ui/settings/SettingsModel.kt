@@ -17,7 +17,7 @@ object SettingsModel {
         Category("display", "Display", "Motion, glass and how covers show"),
         Category("library", "Library", "Your music folders and downloads"),
         Category("data", "Your data", "Your listening, your backups and a fresh start"),
-        Category("about", "About", "The version you're running and where Blutheist lives"),
+        Category("about", "About", "The version you're running and where Meuesta lives"),
     )
 
     /** An unknown or missing param lands on Account. */

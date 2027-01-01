@@ -488,7 +488,7 @@ private fun BrowseRow(container: AppContainer, item: BrowseItem, onOpened: () ->
             else -> null
         }
         if (name != null) container.ui.navigate(View(name, item.browseId))
-        else container.ui.toast("This result isn't browsable on Blutheist desktop")
+        else container.ui.toast("This result isn't browsable on Meuesta desktop")
     }
     val label = when (item.type) {
         "album" -> "Album"

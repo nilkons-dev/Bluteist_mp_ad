@@ -20,7 +20,7 @@ class DiscordPresenceTest {
 
     @Test fun playingCard() {
         val a = DiscordPresence.buildActivity(song, 1_000_000)
-        assertEquals("Blutheist \u00B7 Song", a.getValue("name").jsonPrimitive.content)
+        assertEquals("Meuesta \u00B7 Song", a.getValue("name").jsonPrimitive.content)
         assertEquals("Artist \u00B7 44.1 kHz", a.getValue("state").jsonPrimitive.content)
         val times = a.getValue("timestamps").jsonObject
         assertEquals("950", times.getValue("start").jsonPrimitive.content)

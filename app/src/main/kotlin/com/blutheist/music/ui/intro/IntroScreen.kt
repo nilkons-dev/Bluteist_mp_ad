@@ -238,7 +238,7 @@ fun IntroScreen(
                     awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
                 },
             )
-            .semantics { contentDescription = "Opening Blutheist" }
+            .semantics { contentDescription = "Opening Meuesta" }
             .graphicsLayer { alpha = fade.value },
     ) {
         val stage = Stage(this.size.width, this.size.height, density)

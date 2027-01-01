@@ -207,7 +207,7 @@ class Accounts(
     /* ---------------- display name ---------------- */
 
     private fun nameError(message: String): Exception =
-        if (Regex("schema cache|could not find the table|does not exist", RegexOption.IGNORE_CASE).containsMatchIn(message)) IllegalStateException("Display names aren't set up on Blutheist's server yet.")
+        if (Regex("schema cache|could not find the table|does not exist", RegexOption.IGNORE_CASE).containsMatchIn(message)) IllegalStateException("Display names aren't set up on Meuesta's server yet.")
         else IllegalStateException(message)
 
     private suspend fun fetchDisplayName(userId: String): String? = try {

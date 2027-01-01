@@ -50,7 +50,7 @@ pub fn envelope(state: Map<String, Value>) -> Value {
 
 /// A whole-store section (library, player) as an envelope, or the document's "malformed section" error.
 pub fn store_envelope_from_backup(raw: &Value, name: &str) -> Result<Value, String> {
-    let bad = || format!("That doesn't look like a Blutheist backup (malformed {name} section)");
+    let bad = || format!("That doesn't look like a Meuesta backup (malformed {name} section)");
     let o = raw.as_object().ok_or_else(bad)?;
     let state = o.get("state").filter(|s| s.is_object()).ok_or_else(bad)?;
     let version = o.get("version").and_then(|v| v.as_f64()).filter(|v| v.is_finite()).ok_or_else(bad)?;
@@ -114,13 +114,13 @@ pub fn searches_from_backup(raw: &Value) -> Value {
 /// Everything a restore will write, or the first error the original would throw (checked in its order).
 /// `{error}` | `{settings, library?, player?, recentSearches?, listening?: [...], months}`.
 pub fn prepare_import(doc: &Value, current_settings: &Value) -> Value {
-    let Some(o) = doc.as_object() else { return json!({ "error": "That doesn't look like a Blutheist backup" }) };
+    let Some(o) = doc.as_object() else { return json!({ "error": "That doesn't look like a Meuesta backup" }) };
     if o.get("app").and_then(|x| x.as_str()) != Some("bytune") {
         return json!({ "error": "That backup is from another app" });
     }
     match o.get("version").and_then(|v| v.as_f64()) {
         Some(v) if v <= BACKUP_VERSION => {}
-        _ => return json!({ "error": "That backup was written by a newer version of Blutheist" }),
+        _ => return json!({ "error": "That backup was written by a newer version of Meuesta" }),
     }
     let present = |k: &str| o.get(k).filter(|v| !v.is_null());
     let library = match present("library").map(|v| store_envelope_from_backup(v, "library")).transpose() {

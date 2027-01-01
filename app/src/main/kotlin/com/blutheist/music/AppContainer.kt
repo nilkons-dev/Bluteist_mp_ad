@@ -291,9 +291,9 @@ class AppContainer(private val app: Application) {
     private object NoRooms : RoomBackend {
         override val userId: String? = null
         override val isAccount: Boolean = false
-        override suspend fun rpc(fn: String, args: JsonObject?): JsonElement = throw RoomRpcException("Rooms need a Blutheist account")
+        override suspend fun rpc(fn: String, args: JsonObject?): JsonElement = throw RoomRpcException("Rooms need a Meuesta account")
         override suspend fun listen(roomId: String, onState: (JsonElement) -> Unit, onStatus: (ChannelStatus) -> Unit): AutoCloseable =
-            throw RoomRpcException("Rooms need a Blutheist account")
+            throw RoomRpcException("Rooms need a Meuesta account")
     }
     val rooms: Rooms by lazy {
         Rooms(
@@ -385,7 +385,7 @@ class AppContainer(private val app: Application) {
         ui.openDialog(
             com.blutheist.music.data.DialogRequest(
                 title = "Disconnect YouTube Music?",
-                body = "Blutheist forgets your YouTube Music session and its playlists here. Playlists you saved to your library stay.",
+                body = "Meuesta forgets your YouTube Music session and its playlists here. Playlists you saved to your library stay.",
                 confirmLabel = "Disconnect", danger = true,
                 onConfirm = { mainScope.launch { runQuietly { ytMusicHub.disconnect(); hiddenLists.clear("yt"); ui.toast("YouTube Music disconnected") } } },
             ),
@@ -417,7 +417,7 @@ class AppContainer(private val app: Application) {
         ui.openDialog(
             com.blutheist.music.data.DialogRequest(
                 title = "Disconnect Spotify?",
-                body = "Blutheist forgets your Spotify session and its playlists here. Playlists you saved to your library stay.",
+                body = "Meuesta forgets your Spotify session and its playlists here. Playlists you saved to your library stay.",
                 confirmLabel = "Disconnect", danger = true,
                 onConfirm = { mainScope.launch { runQuietly { spotifyHub.disconnect(); hiddenLists.clear("sp"); ui.toast("Spotify disconnected") } } },
             ),

@@ -261,7 +261,7 @@ class Supabase(
 
     /** One Realtime (Phoenix) socket joined to a private broadcast channel; "state" broadcasts go to [onState]. */
     private suspend fun openChannel(name: String, onState: (JsonElement) -> Unit, onStatus: (ChannelStatus) -> Unit): AutoCloseable {
-        val token = freshToken() ?: throw SupabaseException("Rooms need a Blutheist account: sign in first.")
+        val token = freshToken() ?: throw SupabaseException("Rooms need a Meuesta account: sign in first.")
         val wsUrl = root.newBuilder().addPathSegments("realtime/v1/websocket").addQueryParameter("apikey", anonKey).addQueryParameter("vsn", "1.0.0").build()
             .toString().replaceFirst("https://", "wss://").replaceFirst("http://", "ws://")
         val topic = "realtime:$name"

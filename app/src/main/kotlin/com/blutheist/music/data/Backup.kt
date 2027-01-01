@@ -71,7 +71,7 @@ class Backup(
     /** Restores a backup from its text; returns how many months of listening it held. Throws [BackupException] with the shown message. */
     suspend fun import(text: String, sizeBytes: Long = text.length.toLong()): Int {
         if (sizeBytes > MAX_BACKUP_BYTES) throw BackupException("That backup file is too large to import")
-        val raw = try { Json.parseToJsonElement(text) } catch (_: Exception) { throw BackupException("That doesn't look like a Blutheist backup") }
+        val raw = try { Json.parseToJsonElement(text) } catch (_: Exception) { throw BackupException("That doesn't look like a Meuesta backup") }
         // The write section is serialized with account switches, resets and store writes (the picker and the parse stay outside,
         // so browsing for a file never holds the queue).
         return transition.serialize {

@@ -81,7 +81,7 @@ class Spotify(
         const val MAX_SONGS = 5000
         const val MAX_PLAYLISTS = 1000
         const val LIKED_ID = "liked"
-        const val CHANGED = "Spotify changed something, so Blutheist couldn't read it. Try again later, or reconnect Spotify."
+        const val CHANGED = "Spotify changed something, so Meuesta couldn't read it. Try again later, or reconnect Spotify."
         const val EXPIRED = "Your Spotify session has ended. Connect Spotify again."
         const val CANVAZ = "https://spclient.wg.spotify.com/canvaz-cache/v0/canvases"
         const val SPOTIFY_APP_UA = "Spotify/9.0.34.593 iOS/18.4 (iPhone15,3)"

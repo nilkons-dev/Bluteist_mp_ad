@@ -95,7 +95,7 @@ class Rooms(
         if (now() - lastHeard > AWAY_MS) "You were away too long and left the room." else otherwise
 
     private fun requireAccount() {
-        if (!backend.isAccount) throw IllegalStateException("Rooms need a Blutheist account: sign in first.")
+        if (!backend.isAccount) throw IllegalStateException("Rooms need a Meuesta account: sign in first.")
     }
 
     private suspend fun rpc(fn: String, args: JsonObject? = null): JsonElement {
@@ -106,7 +106,7 @@ class Rooms(
             val m = e.message ?: ""
             // The migration isn't on the server yet: PostgREST can't find the function.
             if (Regex("schema cache|could not find the function|does not exist", RegexOption.IGNORE_CASE).containsMatchIn(m)) {
-                throw IllegalStateException("Rooms aren't set up on Blutheist's server yet.")
+                throw IllegalStateException("Rooms aren't set up on Meuesta's server yet.")
             }
             throw IllegalStateException(m)
         }

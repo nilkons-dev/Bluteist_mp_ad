@@ -146,7 +146,7 @@ fun libraryGroups(container: AppContainer, s: Settings, actions: LibraryActions)
                 ),
                 SetRow(
                     "FileMusic", "Export compatible downloads",
-                    "Also save them into your Music library (Music/Blutheist), so other players can use the files. Otherwise downloads stay inside Blutheist",
+                    "Also save them into your Music library (Music/Blutheist), so other players can use the files. Otherwise downloads stay inside Meuesta",
                     control = if (s.exportDownloads) exported else null,
                     toggle = Flip(s.exportDownloads, set::setExportDownloads),
                 ),

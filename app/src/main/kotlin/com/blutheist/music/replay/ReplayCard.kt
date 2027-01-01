@@ -77,7 +77,7 @@ class ReplayCard(
 
     /** Writes the card where the share sheet can offer it (cacheDir/exports). */
     suspend fun export(png: ByteArray, name: String): File = withContext(Dispatchers.IO) {
-        val safe = name.replace(Regex("[\\\\/:*?\"<>|\\u0000-\\u001f]+"), " ").trim().take(100).ifEmpty { "Blutheist Replay" }
+        val safe = name.replace(Regex("[\\\\/:*?\"<>|\\u0000-\\u001f]+"), " ").trim().take(100).ifEmpty { "Meuesta Replay" }
         File(app.cacheDir, "exports").apply { mkdirs() }.resolve("$safe.png").apply { writeBytes(png) }
     }
 
@@ -174,7 +174,7 @@ class ReplayCard(
 
         // ---- footer ----
         c.drawRect(PAD, 1792f, W - PAD, 1794f, Paint().apply { color = white(.12f) })
-        c.drawText("Your listening, counted by Blutheist", PAD, 1850f, text(500, 26f, white(.6f)))
+        c.drawText("Your listening, counted by Meuesta", PAD, 1850f, text(500, 26f, white(.6f)))
         logo(c, W - PAD - 36, 1822f, 36f * (1040f / 1254f))
 
         val out = ByteArrayOutputStream()

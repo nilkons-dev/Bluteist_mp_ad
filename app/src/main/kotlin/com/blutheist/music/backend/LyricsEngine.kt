@@ -565,7 +565,7 @@ class LyricsEngine(
         const val IDENTIFY_TIMEOUT_MS = 2500L
         const val ISRC_CACHE_MAX = 500
         const val SWEEP_CEILING_MS = 12_000L
-        const val GENIUS_AGENT = "Blutheist"
+        const val GENIUS_AGENT = "Meuesta"
         const val MX_BASE = "https://apic.musixmatch.com/ws/1.1"
         const val MX_APP_ID = "mobile-app-v1.0"
         const val MX_FALLBACK_SECRET = "f09016176ba43a1cfd1031fbd6b3d26c"

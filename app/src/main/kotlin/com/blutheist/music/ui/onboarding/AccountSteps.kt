@@ -55,7 +55,7 @@ internal fun AccountWays(container: AppContainer, modifier: Modifier, go: (Strin
         Way("Cloud", "Continue with Google", if (busy) "Finish in your browser" else "Sign in or sign up through your browser", !busy) {
             run { if (signInGoogle()) go("pickusername", false) }
         }
-        Way("KeyRound", "Sign in", "With your Blutheist username and password", !busy) { go("signin", false) }
+        Way("KeyRound", "Sign in", "With your Meuesta username and password", !busy) { go("signin", false) }
     }
 }
 
@@ -161,7 +161,7 @@ internal fun AccountStep(container: AppContainer, step: String, go: (String, Boo
     } else {
         Pill("Continue with Google", !busy, Modifier.padding(top = 8.dp)) { run { if (signInGoogle()) go("pickusername", false) } }
         Text(
-            if (signup) "Already have an account? Sign in" else "New to Blutheist? Create an account",
+            if (signup) "Already have an account? Sign in" else "New to Meuesta? Create an account",
             Modifier.clickable(null, null, enabled = !busy) { go(if (signup) "signin" else "signup", false) }.padding(vertical = 14.dp),
             color = c.inkDim, fontSize = 14.sp,
         )

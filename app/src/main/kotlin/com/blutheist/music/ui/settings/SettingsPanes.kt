@@ -94,7 +94,7 @@ private fun sound(container: AppContainer, s: Settings): List<SetGroup> {
             "Streaming",
             rows = listOf(
                 SetRow(
-                    "Wifi", "Streaming quality", "The highest quality Blutheist streams", words = SettingsLabels.streamQuality.values.joinToString(" "),
+                    "Wifi", "Streaming quality", "The highest quality Meuesta streams", words = SettingsLabels.streamQuality.values.joinToString(" "),
                     body = { Choice("Streaming quality", s.streamingQuality, StreamQuality.entries, ::stream, set::setStreamingQuality) },
                 ),
             ),

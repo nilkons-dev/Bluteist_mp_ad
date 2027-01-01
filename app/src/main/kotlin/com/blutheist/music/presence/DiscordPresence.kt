@@ -59,8 +59,8 @@ object DiscordPresence {
      */
     const val LOGO_URL = "https://raw.githubusercontent.com/nilkons-dev/Bluteist_mp_ad/main/docs/logo.png"
     const val PROJECT_URL = "https://github.com/nilkons-dev/Bluteist_mp_ad"
-    const val BUTTON_LISTEN = "Listen On Blutheist"
-    const val BUTTON_GET = "Get Blutheist"
+    const val BUTTON_LISTEN = "Listen On Meuesta"
+    const val BUTTON_GET = "Get Meuesta"
 
     const val MAX_FIELD = 120
     const val MAX_STATE = 125
@@ -83,11 +83,11 @@ object DiscordPresence {
     private fun field(value: String): String = if (value.length >= 2) value else value.padEnd(2, '\u200B')
 
     fun activityName(title: String): String =
-        if (title.isBlank()) "Blutheist" else "Blutheist \u00B7 " + clip(title)
+        if (title.isBlank()) "Meuesta" else "Meuesta \u00B7 " + clip(title)
 
     /** Artist and quality share one line: Discord on phones drops everything after a newline. */
     fun stateLine(artist: String, album: String?, quality: String): String {
-        val head = artist.trim().ifEmpty { album?.trim()?.takeIf { it.isNotEmpty() } ?: "Blutheist" }
+        val head = artist.trim().ifEmpty { album?.trim()?.takeIf { it.isNotEmpty() } ?: "Meuesta" }
         return clip(if (quality.isEmpty()) head else "$head \u00B7 $quality", MAX_STATE)
     }
 
@@ -129,7 +129,7 @@ object DiscordPresence {
         val videoId = song.videoId?.trim().orEmpty()
         val quality = qualityLine(song.audio)
         val base = stateLine(song.artist, song.album, quality)
-        val smallText = listOfNotNull("Blutheist", "Paused".takeIf { !song.playing }, quality.takeIf { it.isNotEmpty() })
+        val smallText = listOfNotNull("Meuesta", "Paused".takeIf { !song.playing }, quality.takeIf { it.isNotEmpty() })
             .joinToString(" \u00B7 ")
 
         return buildJsonObject {

@@ -4,7 +4,7 @@ package com.blutheist.music.ui.settings
 internal object AboutText {
     const val TAGLINE = "Beyond Music. Beyond Ordinary."
     const val INTRO =
-        "Blutheist is a thoughtfully engineered music player built around the art of listening. Combining a refined dark interface with powerful audio features, it delivers a seamless environment where your music takes center stage. Every element is designed with purpose, bringing together performance, personalization, and simplicity to create a listening experience that feels entirely your own."
+        "Meuesta is a thoughtfully engineered music player built around the art of listening. Combining a refined dark interface with powerful audio features, it delivers a seamless environment where your music takes center stage. Every element is designed with purpose, bringing together performance, personalization, and simplicity to create a listening experience that feels entirely your own."
     val SECTIONS = listOf(
         "Your Music, Your Library" to
             "Take complete control of your music collection. Organize your tracks, curate personal playlists, save your favorites, and access your downloaded music through a unified library designed for effortless navigation and complete convenience.",

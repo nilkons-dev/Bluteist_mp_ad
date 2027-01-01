@@ -82,7 +82,7 @@ class OpenedFiles(
             _updated.tryEmit(Unit)
         }
         if (opened.unplayable.isNotEmpty()) {
-            ui.toast("Blutheist can't play ${opened.unplayable.distinct().joinToString(" or ")} files", ToastKind.WARNING)
+            ui.toast("Meuesta can't play ${opened.unplayable.distinct().joinToString(" or ")} files", ToastKind.WARNING)
         }
     }
 }

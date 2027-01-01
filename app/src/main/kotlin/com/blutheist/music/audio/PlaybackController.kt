@@ -664,7 +664,7 @@ class PlaybackController(
         consecutiveFailures += 1
         val local = isLocal(track)
         val unreadable = local && err != LOCAL_MISSING
-        val localGoneMsg = if (unreadable) "Couldn't play \"${Format.shortTitle(track.title)}\": Blutheist can't play this file's format."
+        val localGoneMsg = if (unreadable) "Couldn't play \"${Format.shortTitle(track.title)}\": Meuesta can't play this file's format."
         else "Couldn't play \"${track.title}\" — its local file can't be reached on this device. Re-add the folder in Local Music to relink your songs."
         if (state.playing && consecutiveFailures <= MAX_SKIPS) {
             if (local) {
@@ -681,7 +681,7 @@ class PlaybackController(
     // ============================ media session ============================
     private fun updateMediaSession(track: Track?) {
         if (track == null) return
-        engine.setNowPlaying(NowPlaying(track.title, track.artist, track.album ?: "Blutheist", lockArt(track.thumb), track.duration * 1000L))
+        engine.setNowPlaying(NowPlaying(track.title, track.artist, track.album ?: "Meuesta", lockArt(track.thumb), track.duration * 1000L))
     }
 
 

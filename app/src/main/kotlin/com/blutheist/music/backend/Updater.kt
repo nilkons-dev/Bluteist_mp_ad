@@ -97,7 +97,7 @@ class Updater(
             if (!auto) set { it.copy(status = UpdateStatus.Checking, error = null) }
             try {
                 val (code, location) = withContext(Dispatchers.IO) {
-                    http.newCall(Request.Builder().url("$releases/latest").header("User-Agent", "Blutheist/${_state.value.current}").build()).execute().use { it.code to it.header("location") }
+                    http.newCall(Request.Builder().url("$releases/latest").header("User-Agent", "Meuesta/${_state.value.current}").build()).execute().use { it.code to it.header("location") }
                 }
                 val tag = tagFromLocation(location) ?: throw IllegalStateException("GitHub answered $code")
                 val version = newerVersion(tag, _state.value.current)

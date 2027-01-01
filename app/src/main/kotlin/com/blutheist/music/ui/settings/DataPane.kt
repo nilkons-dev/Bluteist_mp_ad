@@ -98,11 +98,11 @@ private fun askReset(container: AppContainer) {
     val guest = container.accounts.sessionInfo().mode == "guest"
     container.ui.openDialog(
         DialogRequest(
-            title = if (guest) "You're using Blutheist as a guest" else "Reset local data?",
+            title = if (guest) "You're using Meuesta as a guest" else "Reset local data?",
             body = if (guest) {
                 "Your data lives only on this device. Deleting it now can't be undone. There's no cloud backup."
             } else {
-                "Your local Blutheist data will be removed from this device. Your account and cloud backup won't be deleted. " +
+                "Your local Meuesta data will be removed from this device. Your account and cloud backup won't be deleted. " +
                     "Sign in again and everything restores. Downloaded audio files are not touched."
             },
             confirmLabel = if (guest) "Delete anyway" else "Reset local data",

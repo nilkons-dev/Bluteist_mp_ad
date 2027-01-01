@@ -62,7 +62,7 @@ fun AboutPane(modifier: Modifier = Modifier) {
         EyeLogo(51.dp, reduce = { true }, interactive = false)
         Spacer(Modifier.height(13.dp))
         Image(
-            painterResource(R.drawable.blutheist_wordmark), "Blutheist", Modifier.height(30.dp),
+            painterResource(R.drawable.blutheist_wordmark), "Meuesta", Modifier.height(30.dp),
             contentScale = ContentScale.Fit, colorFilter = if (light) invert else null,
         )
         BasicText(

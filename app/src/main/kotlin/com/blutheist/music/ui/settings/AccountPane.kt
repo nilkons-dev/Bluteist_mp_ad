@@ -93,9 +93,9 @@ private fun editName(container: AppContainer) {
         DialogRequest(
             title = if (session.displayName.isNullOrEmpty()) "Add a display name" else "Change display name",
             body = if (session.mode == "account") {
-                "What people see in rooms and around Blutheist. Up to 30 characters."
+                "What people see in rooms and around Meuesta. Up to 30 characters."
             } else {
-                "Shown around Blutheist on this device. Up to 30 characters."
+                "Shown around Meuesta on this device. Up to 30 characters."
             },
             initialValue = session.displayName.orEmpty(),
             placeholder = "Display name",
@@ -304,8 +304,8 @@ fun accountGroups(container: AppContainer, s: Settings, density: Float): List<Se
     val labels = { code: String -> if (code.isEmpty()) "Any" else code.replaceFirstChar { it.uppercase() } }
     groups += SetGroup(
         "Connected services",
-        note = "Connecting signs in to Spotify in a window of its own. Blutheist keeps that session on this device for this " +
-            "Blutheist account, encrypted, and never uploads it. It reads your playlists the way Spotify's web player does, which " +
+        note = "Connecting signs in to Spotify in a window of its own. Meuesta keeps that session on this device for this " +
+            "Meuesta account, encrypted, and never uploads it. It reads your playlists the way Spotify's web player does, which " +
             "isn't an official Spotify feature: it may stop working, and it isn't allowed by Spotify's terms. Songs are found to play. " +
             "YouTube Music works the same way: your Google session stays encrypted on this device, it isn't an official feature, " +
             "and it could put your account at risk.",
@@ -331,7 +331,7 @@ fun accountGroups(container: AppContainer, s: Settings, density: Float): List<Se
         rows = listOfNotNull(
             SetRow(
                 "Radio", "Connect Discord",
-                if (s.discordEnabled) "On. What you play shows on your Discord profile" else "Off. Blutheist stays off your Discord profile",
+                if (s.discordEnabled) "On. What you play shows on your Discord profile" else "Off. Meuesta stays off your Discord profile",
                 toggle = Flip(s.discordEnabled, set::setDiscordEnabled),
             ),
             if (!s.discordEnabled) null else SetRow(
@@ -349,7 +349,7 @@ fun accountGroups(container: AppContainer, s: Settings, density: Float): List<Se
                     onClick = {
                         container.ui.openDialog(
                             DialogRequest(
-                                title = "Sign out of Blutheist?",
+                                title = "Sign out of Meuesta?",
                                 body = "Your account data is safely backed up to the cloud. You can sign in again any time to restore it.",
                                 confirmLabel = "Sign out",
                                 onConfirm = { run(container, "Signed out") { container.flows.signOut() } },

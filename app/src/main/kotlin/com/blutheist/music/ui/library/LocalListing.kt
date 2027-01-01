@@ -56,6 +56,6 @@ object LocalListing {
         if (n == 0) return null
         val names = formats.map { it.first }
         val list = if (names.size > 1) "${names.dropLast(1).joinToString(", ")} or ${names.last()}" else names[0]
-        return "$n file${if (n == 1) "" else "s"} left out: Blutheist can't play $list files."
+        return "$n file${if (n == 1) "" else "s"} left out: Meuesta can't play $list files."
     }
 }

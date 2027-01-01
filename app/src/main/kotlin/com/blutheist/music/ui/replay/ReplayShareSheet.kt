@@ -129,7 +129,7 @@ fun ReplayShareSheet(
                 colors = tone to tone,
             )
             val png = container.replayCard.render(input)
-            val file = container.replayCard.export(png, "Blutheist Encore $label")
+            val file = container.replayCard.export(png, "Meuesta Encore $label")
             val image = withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(png, 0, png.size).asImageBitmap() }
             card = DrawnCard(file, image)
         } catch (e: CancellationException) {

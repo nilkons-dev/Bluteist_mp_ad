@@ -49,7 +49,7 @@ object LyricsViewMath {
     private val CAPTIONS = Regex("YouTube Captions", RegexOption.IGNORE_CASE)
     private val MUSIC = Regex("YouTube Music", RegexOption.IGNORE_CASE)
 
-    fun sourceName(source: String): String = MUSIC.replaceFirst(CAPTIONS.replaceFirst(source, "Captions"), "Blutheist")
+    fun sourceName(source: String): String = MUSIC.replaceFirst(CAPTIONS.replaceFirst(source, "Captions"), "Meuesta")
 
     /** The unsynced treatment's text: the plain lyrics, else the synced lines' own words. */
     fun staticText(plain: String?, lineTexts: List<String>): String? {

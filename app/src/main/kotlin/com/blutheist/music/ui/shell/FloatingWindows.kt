@@ -40,8 +40,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -66,7 +64,8 @@ import com.blutheist.music.BuildConfig
 import com.blutheist.music.R
 import com.blutheist.music.data.Floating
 import com.blutheist.music.ui.components.EqualizerBoard
-import com.blutheist.music.ui.components.EyeBrand
+import com.blutheist.music.ui.components.MeuestaMark
+import com.blutheist.music.ui.components.MeuestaMarkBounds
 import com.blutheist.music.ui.components.Switch
 import com.blutheist.music.ui.components.press
 import com.blutheist.music.ui.cssShadow
@@ -219,16 +218,6 @@ private fun EqualizerWindow(container: AppContainer) {
     }
 }
 
-/** assets/brand/blutheist-logo.svg: the eye-and-spark mark, masks worked out as path operations. */
-private val Mark: Path by lazy {
-    fun parse(d: String) = PathParser().parsePathString(d).toPath()
-    val almond = parse(EyeBrand.ALMOND)
-    val ring = Path().apply { addOval(androidx.compose.ui.geometry.Rect(Offset(EyeBrand.CX, EyeBrand.CY), 155f)) }
-    val outer = Path.combine(PathOperation.Difference, parse(EyeBrand.BODY), almond)
-    val iris = Path.combine(PathOperation.Difference, Path.combine(PathOperation.Intersect, ring, almond), parse(EyeBrand.PUPIL))
-    Path.combine(PathOperation.Union, outer, iris)
-}
-
 private val Invert = ColorFilter.colorMatrix(
     ColorMatrix(floatArrayOf(-1f, 0f, 0f, 0f, 255f, 0f, -1f, 0f, 0f, 255f, 0f, 0f, -1f, 0f, 255f, 0f, 0f, 0f, 1f, 0f)),
 )
@@ -247,17 +236,20 @@ private fun AboutWindow(container: AppContainer) {
     val spark = remember { PathParser().parsePathString(SPARK).toPath() }
     fun body(size: Float, line: Float, color: Color, weight: FontWeight = FontWeight.Normal) =
         TextStyle(color = color, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight, textAlign = TextAlign.Center)
-    Shell(container, "About Blutheist", 460.dp) {
+    Shell(container, "About Meuesta", 460.dp) {
         Column(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             androidx.compose.foundation.Canvas(Modifier.size(72.dp)) {
-                val k = size.width / EyeBrand.VIEW_W
-                translate(top = (size.height - EyeBrand.VIEW_H * k) / 2f - EyeBrand.VIEW_TOP * k) {
-                    scale(k, k, Offset.Zero) { drawPath(Mark, if (light) Color.Black else Color.White) }
+                val r = MeuestaMarkBounds
+                val k = size.height / r.height
+                translate(left = (size.width - r.width * k) / 2f) {
+                    scale(k, k, Offset.Zero) {
+                        translate(-r.left, -r.top) { drawPath(MeuestaMark, if (light) Color.Black else Color.White) }
+                    }
                 }
             }
             Image(
                 painterResource(R.drawable.blutheist_wordmark),
-                contentDescription = "Blutheist",
+                contentDescription = "Meuesta",
                 Modifier.padding(top = 14.dp).height(30.dp),
                 contentScale = ContentScale.Fit,
                 colorFilter = if (light) Invert else null,
@@ -265,7 +257,7 @@ private fun AboutWindow(container: AppContainer) {
             BasicText("Version ${BuildConfig.VERSION_NAME}", Modifier.padding(top = 12.dp), style = body(12.5f, 18.75f, c.inkDim).copy(letterSpacing = 0.04.em))
             BasicText("Beyond Music. Beyond Ordinary.", Modifier.padding(top = 8.dp), style = body(15f, 22.5f, c.inkHi, FontWeight.SemiBold).copy(letterSpacing = 0.01.em))
             BasicText(
-                "Blutheist is a thoughtfully engineered music player built around the art of listening. Combining a refined dark interface with powerful audio features, it delivers a seamless environment where your music takes center stage. Every element is designed with purpose, bringing together performance, personalization, and simplicity to create a listening experience that feels entirely your own.",
+                "Meuesta is a thoughtfully engineered music player built around the art of listening. Combining a refined dark interface with powerful audio features, it delivers a seamless environment where your music takes center stage. Every element is designed with purpose, bringing together performance, personalization, and simplicity to create a listening experience that feels entirely your own.",
                 Modifier.padding(top = 14.dp),
                 style = body(13.5f, 22.275f, c.inkDim),
             )

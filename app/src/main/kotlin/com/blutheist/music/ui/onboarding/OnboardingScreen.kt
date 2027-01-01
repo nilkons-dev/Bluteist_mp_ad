@@ -108,7 +108,7 @@ fun OnboardingScreen(container: AppContainer, resume: Boolean) {
             val reduce = LocalAppearance.current.reduceMotion
             EyeLogo(32.dp, { reduce }, Modifier.onGloballyPositioned { targets?.mark = it.boundsInRoot() })
             Image(
-                painterResource(R.drawable.blutheist_wordmark), "Blutheist",
+                painterResource(R.drawable.blutheist_wordmark), "Meuesta",
                 Modifier.height(20.dp).onGloballyPositioned { targets?.word = it.boundsInRoot() },
                 colorFilter = if (c.base.red > 0.5f) ColorFilter.tint(c.inkHi) else null,
             )
@@ -147,7 +147,7 @@ fun OnboardingScreen(container: AppContainer, resume: Boolean) {
                         val tooLong = AccountValidators.normalizeDisplayName(name).let { it.codePointCount(0, it.length) } > AccountValidators.DISPLAY_NAME_MAX
                         ObField(
                             "Display name", name, { name = it }, Modifier.enter(d(2), from),
-                            hint = "Shown around Blutheist",
+                            hint = "Shown around Meuesta",
                             status = if (tooLong) "Up to ${AccountValidators.DISPLAY_NAME_MAX} characters" else "",
                             tone = if (tooLong) FieldTone.WARN else FieldTone.NONE,
                             enabled = !busy, autoFocus = true, ime = ImeAction.Done,

@@ -316,7 +316,7 @@ internal fun LocalView(container: AppContainer) {
             if (!allowed) AccessBanner { fixAccess() }
             EmptyState(
                 "FolderOpen", "Play your own files",
-                body = "Import one folder or a whole organised parent \u2014 Blutheist keeps each folder as its own collection, " +
+                body = "Import one folder or a whole organised parent \u2014 Meuesta keeps each folder as its own collection, " +
                     "with tags and cover art, on your machine only.",
                 action = {
                     Btn(
@@ -530,7 +530,7 @@ private fun AccessBanner(onFix: () -> Unit) {
         Column(Modifier.weight(1f)) {
             BasicText("Allow access to your music", style = TextStyle(color = c.inkHi, fontSize = 14.sp, fontWeight = FontWeight.SemiBold))
             BasicText(
-                "Android hasn't let Blutheist read the songs on this phone yet.",
+                "Android hasn't let Meuesta read the songs on this phone yet.",
                 Modifier.padding(top = 2.dp), style = TextStyle(color = c.inkDim, fontSize = 12.5.sp),
             )
         }

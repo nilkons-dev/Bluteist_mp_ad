@@ -134,7 +134,7 @@ internal fun SpotifyView(container: AppContainer) {
                 else -> status.name?.let { "Connected as $it" } ?: "Connected"
             }
             val facts = when {
-                off -> problem ?: "Sign in to Spotify in a window of its own, and your playlists and Liked Songs show up here, played in Blutheist."
+                off -> problem ?: "Sign in to Spotify in a window of its own, and your playlists and Liked Songs show up here, played in Meuesta."
                 spotify.playlists.isNotEmpty() -> Format.plural(own.size, "playlist", "playlists") + if (liked != null) " and your Liked Songs" else ""
                 refreshing -> "Reading your library"
                 else -> "No playlists yet"
@@ -177,7 +177,7 @@ internal fun SpotifyView(container: AppContainer) {
         }
         item(key = "note") {
             BasicText(
-                "Songs play in Blutheist, matched by title, artist and length. Blutheist reads your playlists the way Spotify's web player does, which isn't an official Spotify feature, so it may stop working.",
+                "Songs play in Meuesta, matched by title, artist and length. Meuesta reads your playlists the way Spotify's web player does, which isn't an official Spotify feature, so it may stop working.",
                 Modifier.padding(start = 14.dp, end = 14.dp, top = 40.dp),
                 style = TextStyle(color = c.inkFaint, fontSize = 12.sp, lineHeight = 19.5.sp),
             )

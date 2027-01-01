@@ -74,7 +74,7 @@ internal fun Turntable(
                 style = TextStyle(color = Color.White, fontSize = 60.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 60.sp, letterSpacing = (-0.04).em),
             )
             BasicText(
-                if (count > 0) "A Blutheist mix from its top playlists · $count songs" else if (mixing) "Mixing its top playlists…" else "",
+                if (count > 0) "A Meuesta mix from its top playlists · $count songs" else if (mixing) "Mixing its top playlists…" else "",
                 Modifier.heightIn(min = 20.dp).padding(bottom = 16.dp),
                 style = TextStyle(color = Color.White.copy(alpha = 0.72f), fontSize = 14.sp),
             )

@@ -7,5 +7,5 @@ import kotlinx.coroutines.CoroutineExceptionHandler
  * it, one unexpected exception in any coroutine of these scopes ends the process.
  */
 val LogFailures = CoroutineExceptionHandler { _, error ->
-    runQuietly { android.util.Log.e("Blutheist", "background task failed", error) }
+    runQuietly { android.util.Log.e("Meuesta", "background task failed", error) }
 }

@@ -457,7 +457,7 @@ internal fun CreatePill(container: AppContainer, owner: String = "create-drawer"
             MenuItem(label = "Playlist", note = "Create a playlist with songs", icon = "ListPlus", action = { newPlaylist() }),
             MenuItem(label = "Folder", note = "Organize your playlists", icon = "Folder", action = { container.collectionPages.askForNewFolder() }),
             MenuItem(label = "Import from Spotify or YouTube", note = "Spotify, YT Music, Mix link or song list", icon = "ClipboardList", action = { container.sharing.askToImportPlaylist() }),
-            MenuItem(label = "Import a file", note = ".csv, .txt, .m3u8 or Blutheist .json", icon = "FileUp", action = { container.sharing.importPlaylistFile() }),
+            MenuItem(label = "Import a file", note = ".csv, .txt, .m3u8 or Meuesta .json", icon = "FileUp", action = { container.sharing.importPlaylistFile() }),
         )
         val at = spot[0]
         ui.openContextMenu(maxOf(12f, at.left / density), at.bottom / density + 8f, items, owner = owner)
