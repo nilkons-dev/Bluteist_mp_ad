@@ -129,7 +129,6 @@ private fun Brand(container: AppContainer) {
             contentDescription = null,
             Modifier.height(26.dp)
                 .onGloballyPositioned { intro?.word = it.boundsInWindow() }
-                .graphicsLayer { alpha = if (intro?.hidden == true) 0f else 1f }
                 .invert(light),
         )
     }

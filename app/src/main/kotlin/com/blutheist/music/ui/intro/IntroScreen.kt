@@ -1,5 +1,12 @@
 package com.blutheist.music.ui.intro
 
+import kotlin.random.Random
+import kotlin.math.sin
+import kotlin.math.hypot
+import kotlin.math.exp
+import kotlin.math.cos
+import kotlin.math.atan2
+import kotlin.math.PI
 import com.blutheist.music.util.runQuietly
 import android.content.Context
 import android.media.AudioAttributes
@@ -27,17 +34,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathMeasure
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.PathParser
@@ -45,10 +45,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -56,7 +54,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.blutheist.music.AppContainer
 import com.blutheist.music.R
-import com.blutheist.music.ui.IntroMath
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -65,59 +62,129 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-private const val ALMOND = "M268 600C420 494 540 466 627 466C714 466 834 494 985 600C834 706 714 734 627 734C540 734 420 706 268 600Z"
-private const val BODY = "M627 100C627 250 650 310 740 360C880 435 1010 490 1100 555C1150 590 1190 596 1240 596C1190 596 1150 604 1100 640C1010 705 880 760 740 835C650 885 627 945 627 1100C627 945 604 885 514 835C374 760 244 705 154 640C104 604 64 596 15 596C64 596 104 590 154 555C244 490 374 435 514 360C604 310 627 250 627 100Z"
-private const val STAR = "M627 466C627 540 680 595 750 600C680 605 627 660 627 735C627 660 574 605 505 600C574 595 627 540 627 466Z"
+private const val START = 0.5
+private const val END = 2.2
+private const val SPEED = 0.68
 
 private val Glide = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)
-private val Rise = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
-private val Ripple = CubicBezierEasing(0.215f, 0.61f, 0.355f, 1f)
-private val EaseOut = CubicBezierEasing(0f, 0f, 0.58f, 1f)
 private val EaseInOut = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
 
-private fun CubicBezierEasing.at(t: Double) = transform(t.toFloat()).toDouble()
-
-private const val PULSE_AT = 2570.0 // of the wordmark's own clock
-private const val PULSE_MS = 2800.0
+private fun seg(t: Double, a: Double, b: Double) = ((t - a) / (b - a)).coerceIn(0.0, 1.0)
+private fun smooth(x: Double) = x * x * x * (x * (x * 6 - 15) + 10)
+private fun spring(x: Double, damp: Double, freq: Double) = if (x >= 1.0) 1.0 else 1 - exp(-damp * x) * cos(freq * x)
 
 /** What changes per frame; read only while drawing. */
 private class Show {
-    var t by mutableDoubleStateOf(0.0)
-    var px by mutableDoubleStateOf(0.0)
-    var py by mutableDoubleStateOf(0.0)
+    var t by mutableDoubleStateOf(START)
     var still by mutableStateOf(false) // reduced motion: the final picture
-    var resting by mutableStateOf<Pair<Double, Double>?>(null) // sparkle scale, turn while easing to rest
-    var restBy by mutableDoubleStateOf(0.0)
-    var fly by mutableStateOf<Pair<Rect, Rect>?>(null) // targets, once the glide begins
+    var fly by mutableStateOf<Rect?>(null) // the top bar's logo, once the glide begins
     var glide by mutableDoubleStateOf(0.0)
     var ground by mutableDoubleStateOf(0.999)
+}
 
-    fun pulse(): Pair<Double, Double> {
-        val tw = t - IntroMath.WORD_AT - PULSE_AT
-        if (still || tw <= 0) return 1.0 to 0.0
-        val p = IntroMath.io((tw % PULSE_MS) / PULSE_MS)
-        val o = doubleArrayOf(0.0, 0.5, 1.0)
-        return IntroMath.frames(p, o, doubleArrayOf(1.0, 1.18, 1.0)) to IntroMath.frames(p, o, doubleArrayOf(0.0, 20.0, 0.0))
+/** The animation's shapes, in the HTML's coordinates. One per play, so the ink spreads differently each time. */
+private class IntroArt {
+    private fun parse(d: String) = PathParser().parsePathString(d).toPath()
+    private val seed = DoubleArray(3) { Random.nextDouble() * 2 * PI }
+    private val body = parse(
+        "M407 361L610 293C638 283.5 662 281 690 281C776 281 847 350 847 420Q847 432 846 443C912 444 964 493 964 557" +
+            "C964 621 910 673 842 673Q828 673 815 672V969H701V816A15 15 0 0 0 671 816V830H632V785A15.5 15.5 0 0 0 601 785" +
+            "V830H563V457C530 450 505 468 485 497L407 624ZM407 626H537V969H407Z",
+    )
+    private val eye = parse("M580 458H783C776 512 735 554 682 554C629 554 588 512 580 458Z")
+    private val lidClip = parse("M576 454H787C780 514 737 558 682 558C627 558 584 514 576 454Z")
+    private val blob = Path()
+    private val tooth = Path()
+    private val pupil = Path()
+    private val lid = Path()
+    private val leftStart = reach(582.0, 832.0)
+    private val rightStart = reach(651.5, 832.0)
+
+    private fun radius(q: Double, t: Double): Double {
+        val n = 0.55 * sin(2 * q + seed[0]) + 0.3 * sin(3 * q + seed[1]) + 0.15 * sin(5 * q + seed[2])
+        val delay = 0.08 * (1 + n)
+        val a = q + PI / 2
+        val triangle = 1 + 0.2 * cos(3 * a) + 0.04 * cos(6 * a)
+        val x = seg(t, 0.5 + delay, 1.7 + delay)
+        return 560 * (1 + (triangle - 1) * minOf(1.0, x * 3)) * spring(x, 5.0, 7.0)
+    }
+
+    /** The moment the ink reaches a point. */
+    private fun reach(x: Double, y: Double): Double {
+        var t = 0.5
+        while (t < 1.5 && radius(atan2(y - 627, x - 686), t) < hypot(x - 686, y - 627)) t += 0.005
+        return t
+    }
+
+    private fun DrawScope.drawTooth(x1: Float, x2: Float, t: Double, start: Double, ink: Color) {
+        val x = seg(t, start, start + 1.05)
+        val e = spring(x, 4.2, 12.0).toFloat()
+        val y = 828f + 125f * e
+        val k = 14f * (e - 1f)
+        val swell = if (x < 1.0) (11 * exp(-3 * x) * sin(12 * x)).toFloat() else 0f
+        val m = (y + 828f) / 2f
+        val cy = y + 26f * minOf(1f, e * 2f)
+        tooth.reset()
+        tooth.moveTo(x1, 828f)
+        tooth.lineTo(x2, 828f)
+        tooth.cubicTo(x2 - k, m, x2 + swell, m, x2 + swell, y)
+        tooth.cubicTo(x2 + swell, cy, x1 - swell, cy, x1 - swell, y)
+        tooth.cubicTo(x1 - swell, m, x1 + k, m, x1, 828f)
+        tooth.close()
+        drawPath(tooth, ink)
+    }
+
+    fun DrawScope.draw(t: Double, ink: Color, hole: Color) {
+        blob.reset()
+        for (i in 0 until 180) {
+            val q = i / 180.0 * PI * 2
+            val r = radius(q, t)
+            val px = (686 + r * cos(q)).toFloat()
+            val py = (627 + r * sin(q)).toFloat()
+            if (i == 0) blob.moveTo(px, py) else blob.lineTo(px, py)
+        }
+        blob.close()
+        clipPath(blob) {
+            drawPath(body, ink)
+            drawTooth(563f, 601f, t, leftStart, ink)
+            drawTooth(632f, 671f, t, rightStart, ink)
+        }
+        if (t < 1.2) return
+
+        drawPath(eye, hole)
+        val u = seg(t, 1.24, 1.94)
+        val drop = spring(u, 4.2, 12.0)
+        val b = (472 + 35 * drop).toFloat()
+        val c = (472 + 20 * drop).toFloat()
+        val half = (43 * (1 - 0.15 * maxOf(0.0, drop - 1))).toFloat()
+        pupil.reset()
+        pupil.moveTo(682f - half, 448f)
+        pupil.lineTo(682f + half, 448f)
+        pupil.lineTo(682f + half, 472f)
+        pupil.cubicTo(682f + half - 2f, c, 682f + half - 20f, b, 682f, b)
+        pupil.cubicTo(682f - half + 20f, b, 682f - half + 2f, c, 682f - half, 472f)
+        pupil.close()
+        clipPath(eye) { drawPath(pupil, ink) }
+
+        // half-lidded, then a blink
+        val shut = when {
+            t >= 1.79 -> 1.02 * (1 - smooth(seg(t, 1.79, 1.93)))
+            t >= 1.68 -> 0.2 + 0.82 * smooth(seg(t, 1.68, 1.77))
+            else -> 1 - 0.8 * smooth(seg(t, 1.2, 1.38))
+        }
+        val y = (452 + 14 * shut).toFloat()
+        val mid = (452 + 106 * shut).toFloat()
+        lid.reset()
+        lid.moveTo(570f, 440f)
+        lid.lineTo(793f, 440f)
+        lid.lineTo(793f, y)
+        lid.quadraticTo(682f, 2 * mid - y, 570f, y)
+        lid.close()
+        clipPath(lidClip) { drawPath(lid, ink) }
     }
 }
 
-/** Where everything sits on a screen of this size (intro.css, the phone's sizes). */
-private class Stage(val width: Float, val height: Float, val density: Float) {
-    val stack = minOf(width * 0.64f, height * 0.40f, 340f * density)
-    private val logoHeight = stack * 1040f / 1254f
-    private val wordWidth = stack * 0.82f
-    private val wordHeight = wordWidth * 274f / 1346f
-    val wrap = 14f * density + wordHeight + 8f * density
-    private val top = (height - logoHeight - wrap) / 2f
-    private val left = (width - stack) / 2f
-    val logo = Rect(left, top, left + stack, top + logoHeight)
-    val word = Rect(left + stack * 0.09f, logo.bottom + 14f * density, left + stack * 0.09f + wordWidth, logo.bottom + 14f * density + wordHeight)
-}
-
-/**
- * index.html `#intro` + public/intro.js + src/intro.ts: the eye draws itself and opens, the wordmark rises,
- * the sparkle flares; then the app is composed underneath and the two fly onto its top bar.
- */
+/** docs/brand/logo-intro.html: the ink spreads into the Meuesta mark, the teeth stretch, the eye opens; then the mark flies onto the top bar. Logo only, no wordmark. */
 @Composable
 fun IntroScreen(
     container: AppContainer,
@@ -130,8 +197,6 @@ fun IntroScreen(
     val owner = LocalLifecycleOwner.current
     val show = remember { Show() }
     val fade = remember { Animatable(1f) }
-    val letters = ImageBitmap.imageResource(R.drawable.blutheist_letters)
-    val spark = ImageBitmap.imageResource(R.drawable.blutheist_spark)
     val origin = remember { arrayOf(Offset.Zero) }
     val size = remember { mutableStateOf(IntSize.Zero) }
     var passing by remember { mutableStateOf(false) } // handed over: touches go to the app
@@ -172,27 +237,16 @@ fun IntroScreen(
             val clock = if (reduced) null else launch {
                 runQuietly { sound[0]?.start() }
                 var first = 0L
-                var last = 0L
                 while (true) {
                     withFrameNanos { now ->
-                        if (first == 0L) { first = now; last = now }
-                        val t = (now - first) / 1e6 / IntroMath.SPEED
-                        val ms = (now - last) / 1e6
-                        show.px = IntroMath.follow(show.px, IntroMath.gazeX(t), ms)
-                        show.py = IntroMath.follow(show.py, IntroMath.gazeY(t), ms)
-                        show.t = t
-                        last = now
+                        if (first == 0L) first = now
+                        show.t = minOf(START + (now - first) / 1e9 * SPEED, END)
                     }
                 }
             }
             if (clock != null) {
-                withTimeoutOrNull(15_000) { snapshotFlow { show.t >= IntroMath.END }.first { it } }
-                // finish(): the sparkle eases from wherever its pulse is
-                show.resting = show.pulse()
+                withTimeoutOrNull(15_000) { snapshotFlow { show.t >= END }.first { it } }
                 clock.cancel()
-                launch {
-                    Animatable(0f).animateTo(1f, tween(260, easing = EaseOut)) { show.restBy = value.toDouble() }
-                }
             }
             appReady.value()
             withTimeoutOrNull(12_000) { container.ready.await() }
@@ -200,19 +254,18 @@ fun IntroScreen(
             if (!still) {
                 delay(280)
                 // drawn under the dark ground first, so nothing is built while the logo flies
-                withTimeoutOrNull(1500) { snapshotFlow { targets.mark.height > 0f && targets.word.height > 0f }.first { it } }
+                withTimeoutOrNull(1500) { snapshotFlow { targets.mark.height > 0f }.first { it } }
                 withFrameNanos { }
                 withFrameNanos { }
             }
             passing = true
             withTimeoutOrNull(1500) {
                 val mark = targets.mark
-                val word = targets.word
-                if (still || mark.height <= 0f || word.height <= 0f || size.value.height == 0) {
+                if (still || mark.height <= 0f || size.value.height == 0) {
                     fade.animateTo(0f, tween(160))
                 } else {
                     targets.hidden = true
-                    show.fly = mark.translate(-origin[0]) to word.translate(-origin[0])
+                    show.fly = mark.translate(-origin[0])
                     launch { Animatable(0.999f).animateTo(0f, tween(500, easing = EaseInOut)) { show.ground = value.toDouble() } }
                     Animatable(0f).animateTo(1f, tween(700, easing = Glide)) { show.glide = value.toDouble() }
                     targets.hidden = false
@@ -224,11 +277,7 @@ fun IntroScreen(
         finished.value()
     }
 
-    val paths = remember {
-        listOf(ALMOND, BODY, STAR).map { PathParser().parsePathString(it).toPath() }
-    }
-    val measure = remember { PathMeasure().apply { setPath(paths[1], false) } }
-    val trace = remember { Path() }
+    val art = remember { IntroArt() }
     Canvas(
         Modifier
             .fillMaxSize()
@@ -241,194 +290,28 @@ fun IntroScreen(
             .semantics { contentDescription = "Opening Meuesta" }
             .graphicsLayer { alpha = fade.value },
     ) {
-        val stage = Stage(this.size.width, this.size.height, density)
-        val t = if (show.still) IntroMath.END else show.t
-        val ground = if (light) Color(0xFFFAF7F0) else Color.Black
-        val ink = if (light) Color(0xFF111113) else Color.White
-        val hole = if (light) Color(0xFFFAF7F0) else Color.Black
-        drawRect(ground, alpha = show.ground.toFloat())
-
-        val shift = if (show.still) 0f else {
-            (stage.wrap / 2f * (1.0 - Rise.at(IntroMath.progress(t, IntroMath.RIPPLE_AT, 1800.0)))).toFloat()
-        }
-        val unit = stage.stack / 1254f
+        drawRect(if (light) Color(0xFFF9F9F0) else Color.Black, alpha = show.ground.toFloat())
+        val ink = if (light) Color(0xFF050505) else Color(0xFFF5F3E8)
+        val hole = if (light) Color(0xFFF9F9F0) else Color.Black
+        // the same height as the previous intro logo: min(64% width, 40% height, 340 dp) x 1040/1254
+        val h = minOf(this.size.width * 0.64f, this.size.height * 0.40f, 340f * density) * 1040f / 1254f
+        val w = h * 557f / 692f
+        val from = Rect(Offset((this.size.width - w) / 2f, (this.size.height - h) / 2f), Size(w, h))
         val fly = show.fly
         val g = show.glide.toFloat()
-
-        // ripple: its own layer under the logo, not scaled with it
-        if (!show.still && t >= IntroMath.RIPPLE_AT) {
-            val p = Ripple.at(IntroMath.progress(t, IntroMath.RIPPLE_AT, 1300.0)).toFloat()
-            if (p < 1f) {
-                drawCircle(
-                    ink,
-                    radius = 100f * unit * (1f + 5.2f * p),
-                    center = Offset(stage.logo.left + 627f * unit, stage.logo.top + shift + (600f - 80f) * unit),
-                    alpha = 0.55f * (1f - p),
-                    style = Stroke(3.dp.toPx()),
-                )
-            }
-        }
-
-        // the logo
+        val t = if (show.still) END else show.t
         withTransform({
             if (fly != null) {
-                val from = stage.logo
-                val k = fly.first.height / from.height
-                translate(
-                    (fly.first.center.x - from.left - k * (from.center.x - from.left)) * g,
-                    (fly.first.center.y - from.top - k * (from.center.y - from.top)) * g,
-                )
-                scale(1f + (k - 1f) * g, 1f + (k - 1f) * g, from.topLeft)
+                val k = 1f + (fly.height / h - 1f) * g
+                translate((fly.center.x - from.center.x) * g, (fly.center.y - from.center.y) * g)
+                scale(k, k, from.center)
             }
-            translate(0f, shift)
-            val grow = if (show.still) 1f else IntroMath.logoScale(t).toFloat()
-            scale(grow, grow, stage.logo.center)
-            translate(stage.logo.left, stage.logo.top)
-            scale(unit, unit, Offset.Zero)
-            translate(0f, -80f)
+            translate(from.left, from.top)
+            scale(h / 692f, h / 692f, Offset.Zero)
+            translate(-407f, -281f)
         }) {
-            val body = if (show.still) 1f else IntroMath.bodyOpacity(t).toFloat()
-            if (body > 0f) drawPath(paths[1], ink, alpha = body)
-            val line = if (show.still) 0f else IntroMath.outlineOpacity(t).toFloat()
-            val drawn = 1f - IntroMath.outlineOffset(t).toFloat()
-            if (line > 0f && drawn > 0f) {
-                trace.reset()
-                measure.getSegment(0f, drawn * measure.length, trace, true)
-                drawPath(trace, ink, alpha = line, style = Stroke(5f, join = StrokeJoin.Round))
-            }
-            if (show.still || t >= IntroMath.EYE_AT) {
-                val lid = if (show.still) 1f else IntroMath.lid(t).toFloat()
-                withTransform({ scale(1f, lid, Offset(627f, 600f)) }) {
-                    drawPath(paths[0], hole)
-                    clipPath(paths[0]) {
-                        val drop = if (show.still) 0.0 else IntroMath.pupilDrop(t)
-                        withTransform({ translate(show.px.toFloat(), (show.py + drop).toFloat()) }) {
-                            drawCircle(ink, 155f, Offset(627f, 600f))
-                            drawPath(paths[2], hole)
-                        }
-                    }
-                }
-            }
-        }
-
-        // the wordmark, in the picture's own pixels
-        if (show.still || t >= IntroMath.WORD_AT) {
-            val tw = t - IntroMath.WORD_AT
-            val box = stage.word
-            val k = box.width / 1346f
-            withTransform({
-                if (fly != null) {
-                    val s = fly.second.height / box.height
-                    translate((fly.second.left - box.left) * g, (fly.second.center.y - box.top - s * (box.height / 2f)) * g)
-                    scale(1f + (s - 1f) * g, 1f + (s - 1f) * g, box.topLeft)
-                }
-                translate(box.left, box.top + shift)
-                scale(k, k, Offset.Zero)
-            }) {
-                wordmark(show, tw, letters, spark, ink, light, 2.dp.toPx() / k)
-            }
-        }
-    }
-}
-
-private fun DrawScope.wordmark(
-    show: Show,
-    tw: Double,
-    letters: ImageBitmap,
-    spark: ImageBitmap,
-    ink: Color,
-    light: Boolean,
-    hair: Float,
-) {
-    val still = show.still
-    val tint = if (light) ColorFilter.tint(ink) else null // the pictures are white
-
-    if (!still) { // the halo: an ellipse 70% / 10% beyond the box
-        val q = EaseOut.at(IntroMath.progress(tw, 0.0, 2000.0)).toFloat()
-        val centre = Offset(673f, 137f)
-        val rx = 1346f * 0.6f
-        val grow = 0.6f + 0.4f * q
-        withTransform({ scale(grow, grow * (274f * 1.2f) / rx, centre) }) {
-            drawCircle(
-                Brush.radialGradient(0f to ink.copy(alpha = 0.13f), 0.72f to ink.copy(alpha = 0f), 1f to ink.copy(alpha = 0f), center = centre, radius = rx),
-                rx, centre, alpha = q,
-            )
-        }
-    }
-
-    for (k in 0..8) {
-        val x = IntroMath.sliceX(k)
-        val w = IntroMath.sliceW(k)
-        val slide = if (still) 1.0 else Rise.at(IntroMath.progress(tw, k * 80.0, 1600.0))
-        val rise = if (still) 1.0 else Rise.at(IntroMath.progress(tw, k * 80.0, 1250.0))
-        val lit = 950.0 + k * 70.0
-        val alpha = when {
-            still -> 1.0
-            tw >= lit -> 0.45 + 0.55 * EaseInOut.at(IntroMath.progress(tw, lit, 800.0))
-            else -> 0.45 * rise
-        }
-        if (alpha <= 0.0) continue
-        val dx = ((4 - k) * 0.16 * (1 - slide) * w).toFloat()
-        clipRect(x + dx, 0f, x + w + dx, 274f) {
-            val foot = Offset(x + dx, 274f)
-            withTransform({
-                translate(0f, (274.0 * 1.15 * (1 - rise)).toFloat())
-                rotate((9.0 * (1 - rise)).toFloat(), foot)
-                val s = (1.08 - 0.08 * rise).toFloat()
-                scale(s, s, foot)
-                translate(dx, 0f)
-            }) {
-                drawImage(
-                    letters,
-                    srcOffset = IntOffset(x, 0), srcSize = IntSize(w, 274),
-                    dstOffset = IntOffset(x, 0), dstSize = IntSize(w, 274),
-                    alpha = alpha.toFloat(), colorFilter = tint,
-                )
-            }
-        }
-    }
-
-    // the sparkle: flares in, then its holder pulses
-    val o = doubleArrayOf(0.0, 0.55, 1.0)
-    val p = if (still) 1.0 else Rise.at(IntroMath.progress(tw, 1170.0, 1200.0))
-    val rest = show.resting
-    val (ps, pr) = if (rest != null) {
-        val left = 1 - show.restBy
-        (1 + (rest.first - 1) * left) to rest.second * left
-    } else {
-        show.pulse()
-    }
-    val grown = (IntroMath.frames(p, o, doubleArrayOf(0.0, 1.6, 1.0)) * ps).toFloat()
-    val glint = IntroMath.frames(p, o, doubleArrayOf(0.0, 1.0, 1.0)).toFloat()
-    if (grown > 0f && glint > 0f) {
-        val at = IntOffset(981, 0)          // left 72.9%
-        val wide = IntSize(105, 99)         // 7.8% × 36.1%
-        val centre = Offset(at.x + wide.width / 2f, at.y + wide.height / 2f)
-        withTransform({
-            rotate((IntroMath.frames(p, o, doubleArrayOf(-200.0, 15.0, 0.0)) + pr).toFloat(), centre)
-            scale(grown, grown, centre)
-        }) {
-            drawImage(spark, dstOffset = at, dstSize = wide, alpha = glint, colorFilter = tint)
-        }
-    }
-
-    if (!still) { // the flare across the sparkle
-        val f = EaseOut.at(IntroMath.progress(tw, 1320.0, 1200.0))
-        val stops = doubleArrayOf(0.0, 0.35, 1.0)
-        val alpha = IntroMath.frames(f, stops, doubleArrayOf(0.0, 1.0, 0.0)).toFloat()
-        val half = (IntroMath.frames(f, stops, doubleArrayOf(0.0, 1.0, 1.15)) * 1346 * 0.7 / 2).toFloat()
-        if (alpha > 0f && half > 0f) {
-            val cx = 1346f * 0.767f
-            val cy = 274f * 0.182f
-            drawRect(
-                Brush.horizontalGradient(
-                    0f to ink.copy(alpha = 0f), 0.5f to ink, 1f to ink.copy(alpha = 0f),
-                    startX = cx - half, endX = cx + half,
-                ),
-                topLeft = Offset(cx - half, cy - hair / 2f),
-                size = Size(half * 2f, hair),
-                alpha = alpha,
-            )
+            val grow = (1.08 - 0.08 * smooth(seg(t, 0.0, 2.0))).toFloat()
+            withTransform({ scale(grow, grow, Offset(686f, 627f)) }) { art.run { draw(t, ink, hole) } }
         }
     }
 }
