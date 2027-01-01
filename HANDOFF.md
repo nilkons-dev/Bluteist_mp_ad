@@ -270,6 +270,24 @@ Termux (once: `pkg install git unzip && termux-setup-storage`):
 z=~/storage/downloads/Blutheist-morph5.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && git add -A && git commit -m "Mini player morph, phases 1-4" && git push origin HEAD:main; cd ~
 ```
 
+## 5g. Rebrand to Meuesta (requested 1 January 2027) - CURRENT WORK
+Owner's assets are in `docs/brand/`. One phase per delivery: update this file and MASTER_PROMPT.md, send zip and both commands.
+- Phase 1 (done, not yet built): launcher icons, in-app wordmark PNG, docs images, README, app label, APK name.
+- Phase 2: every user-visible "Blutheist" string -> "Meuesta" (and affected tests); redraw in-app logo `ui/components/EyeLogo.kt` from the new mark.
+- Phase 3: replace intro (`ui/intro/IntroScreen.kt`, letters/spark PNGs) with `docs/brand/logo-intro.html`. Logo only, NO wordmark; same on-screen logo size as the current intro; check the onboarding hand-off that targets logo/wordmark.
+- Phase 4: sweep leftovers, HANDOFF/MASTER_PROMPT titles, unused assets.
+Keep unchanged: applicationId, Kotlin package, `blutheist://` schemes, `Music/Blutheist` folder, publisher "Bluetheist" (ask owner before changing the last two). Drawable file names stay `blutheist_*` until phase 4.
+
+### Push commands (rebrand phase 1; zip in Downloads)
+PowerShell:
+```powershell
+$z="$HOME\Downloads\Meuesta-p1.zip"; $d="$env:TEMP\mu-$(Get-Random)"; if (Test-Path $z) { git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git $d; if ($LASTEXITCODE -eq 0) { Expand-Archive $z -DestinationPath $d -Force; git -C $d add -A; git -C $d commit -m "Rebrand phase 1: Meuesta icon, wordmark, README"; git -C $d push origin HEAD:main } } else { Write-Host "Zip not found: $z" }
+```
+Termux:
+```sh
+z=~/storage/downloads/Meuesta-p1.zip; d=$(mktemp -d) && test -f "$z" && git clone --depth 1 https://github.com/nilkons-dev/Bluteist_mp_ad.git "$d/r" && unzip -oq "$z" -d "$d/r" && cd "$d/r" && git add -A && git commit -m "Rebrand phase 1: Meuesta icon, wordmark, README" && git push origin HEAD:main; cd ~
+```
+
 ## 6. Fixed decisions
 - `ACCOUNTS_ENABLED = false` and `UPDATES_ENABLED = false`, as in the original. Accounts and room modals are unreachable and were not ported; Room shows "Coming soon".
 - `allowBackup = false`. No `RECORD_AUDIO`, `MANAGE_EXTERNAL_STORAGE`, battery-optimisation request or cleartext traffic.

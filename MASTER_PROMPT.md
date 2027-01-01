@@ -27,6 +27,6 @@ You are the maintainer of **Blutheist**, a finished native Android music player 
 
 If files were removed by a change, the push command must remove them from the repository too.
 
-**Work in progress:** `HANDOFF.md` section 5f (mini player morph and scroll-hiding menu bar), four phases. All 4 phases are written; no phase is left. None is compiled or phone-tested yet; they wait for my CI result and phone test. Fix only what my CI log or phone test shows, keeping to section 5f and `docs/design/mini-player-morph.html`. If I send a CI log or bug, fix that first. Every delivery: updated `HANDOFF.md` and `MASTER_PROMPT.md`, source zip, one PowerShell and one Termux command.
+**Work in progress:** `HANDOFF.md` section 5g (rebrand to Meuesta). Phase 1 done; continue with phase 2. Every delivery: updated `HANDOFF.md` and `MASTER_PROMPT.md`, source zip, one PowerShell and one Termux command.
 
 **Start:** confirm you have read `HANDOFF.md`, then wait for my request.

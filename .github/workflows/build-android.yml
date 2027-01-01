@@ -72,7 +72,7 @@ jobs:
         id: apk
         run: |
           version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
-          mkdir dist && cp app/build/outputs/apk/release/app-release.apk "dist/Blutheist-$version.apk"
-          echo "name=Blutheist-$version" >> "$GITHUB_OUTPUT"
+          mkdir dist && cp app/build/outputs/apk/release/app-release.apk "dist/Meuesta-$version.apk"
+          echo "name=Meuesta-$version" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
         with: { name: "${{ steps.apk.outputs.name }}", path: "dist/*.apk", if-no-files-found: error }

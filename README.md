@@ -2,7 +2,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/lockup-dark.png">
-  <img src="docs/lockup-light.png" width="340" alt="Blutheist">
+  <img src="docs/lockup-light.png" width="340" alt="Meuesta">
 </picture>
 
 ### Beyond Music. Beyond Ordinary.
@@ -19,7 +19,7 @@ A professional music application for Android, by **Bluetheist**.
 
 ## About
 
-Blutheist is a thoughtfully engineered music player built around the art of listening. Combining a refined dark interface with powerful audio features, it delivers a seamless environment where your music takes center stage. Every element is designed with purpose, bringing together performance, personalization and simplicity to create a listening experience that feels entirely your own.
+Meuesta is a thoughtfully engineered music player built around the art of listening. Combining a refined dark interface with powerful audio features, it delivers a seamless environment where your music takes center stage. Every element is designed with purpose, bringing together performance, personalization and simplicity to create a listening experience that feels entirely your own.
 
 ## Features
 
@@ -50,7 +50,7 @@ You can start listening without creating an account. Your music library and pers
 
 ## Installation
 
-1. Download the latest `Blutheist-<version>.apk`.
+1. Download the latest `Meuesta-<version>.apk`.
 2. Open the file on your Android device (Android 8.0 or later).
 3. If prompted, allow installation from this source.
 
@@ -60,7 +60,7 @@ An APK signed with a different key cannot be installed over an existing one. If 
 
 **Stack:** Kotlin, Jetpack Compose, Media3 and a Rust core (JNI).
 
-A push to `main`, a `v*` tag or a manual run of the **Build Android APK** workflow produces a signed release APK named `Blutheist-<version>`.
+A push to `main`, a `v*` tag or a manual run of the **Build Android APK** workflow produces a signed release APK named `Meuesta-<version>`.
 
 To use your own signing key, add these repository secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
 
