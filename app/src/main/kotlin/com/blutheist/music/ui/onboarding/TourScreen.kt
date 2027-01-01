@@ -243,7 +243,7 @@ private fun TourNav(
 
 /**
  * A flat capsule in the colours and height of the menu bar's selected tab (`ui/shell/BottomNav.kt`).
- * Its arrow sits on the left on the first page and on the right after it.
+ * Its arrow circle sits on the left on the first page and on the right after it.
  */
 @Composable
 private fun NextButton(page: Int, light: Boolean, reduce: Boolean, onClick: () -> Unit) {
@@ -267,7 +267,7 @@ private fun NextButton(page: Int, light: Boolean, reduce: Boolean, onClick: () -
             .clickable(source, null, role = Role.Button, onClick = onClick),
     ) {
         Box(
-            Modifier.matchParentSize().graphicsLayer { translationX = (13.dp - 26.dp * moved.value).toPx() },
+            Modifier.matchParentSize().graphicsLayer { translationX = (19.dp - 38.dp * moved.value).toPx() },
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -284,15 +284,19 @@ private fun NextButton(page: Int, light: Boolean, reduce: Boolean, onClick: () -
                 lineTo(13f, 18f)
             }
         }
-        Canvas(
+        Box(
             Modifier
                 .align(Alignment.CenterStart)
-                .padding(start = 18.dp)
-                .graphicsLayer { translationX = (width - 56.dp).toPx() * moved.value }
-                .size(20.dp),
+                .padding(start = 4.dp)
+                .graphicsLayer { translationX = (width - 46.dp).toPx() * moved.value }
+                .size(38.dp)
+                .background(ink, CircleShape),
+            contentAlignment = Alignment.Center,
         ) {
-            scale(size.width / 24f, Offset.Zero) {
-                drawPath(arrow, ink, style = Stroke(1.9f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            Canvas(Modifier.size(18.dp)) {
+                scale(size.width / 24f, Offset.Zero) {
+                    drawPath(arrow, fill, style = Stroke(2.2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                }
             }
         }
     }
